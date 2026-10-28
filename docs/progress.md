@@ -20,6 +20,10 @@
 
 顺带查出的本机残留：Windows 凭据库 `zeromu.apiCredentials` 现有 174 条密钥，而整台机器上四个设置库（开发 `data/`、装机 `work/native228/data/`、其工作空间布局备份、`work/t/data/`）里出现过的 `keyId`（含信封内嵌的）一共只有 6 个，其余 171 条是历次验证留下的孤儿——本轮为核凭证保护新起的临时目录又加了 3 条，且 `Bun.secrets` 在 1.4.3 没有 `remove`，探测无法自行回收。清理要取差集后逐条 `cmdkey /delete`，属不可逆删除，未经作者同意没有动手；差集名单已留在本机（不在仓库内）备一次性执行。
 
+同轮逐项重读注册表时发现先前那轮协议与卸载登记修复并不完全：`HKCU\Software\Classes\zeromu\DefaultIcon` 仍指向另一台早期工程副本里某个验收目录下的 `app.ico`——该目录已不存在，且路径里还带着旧工程名。已改为本机实际安装的 `work\native228\app\Resources\app.ico`（该文件存在，153 KB）并复读确认；其余各项本就正确：协议默认值与 `URL Protocol`、`shell\open\command` 指向 `protocolLauncher.exe`、卸载项 `local.zeromu.desktop.stable` 的 DisplayName/DisplayVersion/InstallLocation/DisplayIcon/UninstallString 均指向现有文件。这一项为什么在上次核查中漏掉没能确证：安装包脚本与运行时注册写的都是实际安装路径，而运行时的取舍是只补全缺失的协议键、不覆盖已有注册，所以迁址或历史手工修复之后，个别值可能长期停在旧路径上；具体来历要靠当时的操作记录才能定，这里不编。教训是核查这类登记要逐值读取并核对文件是否存在，只看键在不在或只盯命令项会漏。
+
+另记一处同类未改：`apps/web/src/pages/assets/materialCollection.vue` 的删除素材仍是硬删且文案写明不可撤销。它与画布删除不同类——素材是媒体原件，量大且可能被多处引用，移入回收等于把刚删的体积继续堆在工作空间里，而回收站管理界面已随两级结构撤除。要做需要作者定方向，不自行改。
+
 ## 2026-10-28 撤除 AI 分镜团队与分镜草案通道
 
 作者决定连 AI 侧一起撤。删除 `packages/teams/storyboardTeam` 整个团队包（`team.json`、三名成员文档、内置技能与 readme），删除 Agent 工具 `proposeStoryboardDraft`（`agent/tools/index.ts`，它此前直接调 `proposeStoryboard` 记录操作），并从记录操作联合里删掉 `proposeStoryboard` 与 `acceptStoryboard` 两条及其实现分支。`createProject` 随工具删除成为无用导入，一并去掉。
