@@ -9827,6 +9827,9 @@
   "更新助手已退出，请重新准备更新": [
     "apps/desktop/src/update/windowsUpdater.ts"
   ],
+  "更新包与下载时记录的校验值不一致，已清除该缓存，请重新下载更新": [
+    "apps/desktop/src/update/windowsUpdater.ts"
+  ],
   "旧版本文件暂时无法清理：": [
     "apps/desktop/src/update/windowsUpdater.ts"
   ],

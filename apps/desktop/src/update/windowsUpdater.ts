@@ -115,6 +115,17 @@ export default function createWindowsUpdater(resourcesDirectory: string, lifecyc
     } catch { /* ACT: 缓存损坏可重新下载，不影响用户数据。 */ }
   }
 
+  async function verifyPreparedArchive(prepared: preparedUpdate) {
+    const archivePath = join(extractionDirectory, `${prepared.hash}.tar`);
+    const digest = createHash("sha256");
+    for await (const chunk of file(archivePath).stream()) digest.update(chunk);
+    if (digest.digest("hex") === prepared.archiveSha256) return;
+    // 缓存包与下载时记录的校验值不符：丢弃这份缓存与准备记录，让用户重新下载，不把改动过的包交给更新助手。
+    rmSync(archivePath, { force: true });
+    rmSync(preparedPath, { force: true });
+    throw new Error(t`更新包与下载时记录的校验值不一致，已清除该缓存，请重新下载更新`);
+  }
+
   async function getLocalInfo() {
     if (!localInfo) {
       const info = await file(join(resourcesDirectory, "version.json")).json();
@@ -307,6 +318,8 @@ export default function createWindowsUpdater(resourcesDirectory: string, lifecyc
     const prepared = readPrepared();
     if (!prepared || prepared.hash === localInfo.hash || Bun.semver.order(prepared.version, localInfo.version) < 0
       || (manifest && (prepared.hash !== manifest.hash || prepared.version !== manifest.version))) throw new Error(t`请先下载当前版本的更新包`);
+    // ACT: 校验发生在交给更新助手之前；助手随后自己读同一份 tar，这中间被本机进程替换文件的窗口要靠签名校验才能彻底堵住。
+    await verifyPreparedArchive(prepared);
     busy = true;
     state.error = "";
     const transactionId = randomUUID().replaceAll("-", "");
