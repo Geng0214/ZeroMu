@@ -744,7 +744,6 @@
   "缺少工作目录": "Tiada direktori kerja",
   "缺少旧版本更新缓存": "Cache kemas kini versi lama tiada",
   "确定删除“{0}”？": "Adakah anda pasti mahu memadamkan \"{0}\"?",
-  "确定删除“{0}”？对应的 {1} 文件及独占的节点素材也会被删除，其他画布共用的素材会保留。此操作不可撤销。": "Adakah anda pasti mahu memadamkan \"{0}\"? Fail {1} yang sepadan dan bahan nod eksklusif juga akan dipadamkan dan bahan yang dikongsi oleh kanvas lain akan dikekalkan. Tindakan ini tidak boleh dibuat asal.",
   "确定删除此供应商及其模型？": "Adakah anda pasti mahu memadamkan penyedia ini dan modelnya?",
   "确定删除文件“{0}”？此操作无法撤销。": "Adakah anda pasti mahu memadamkan fail \"{0}\"? Tindakan ini tidak boleh dibuat asal.",
   "确定删除文件夹“{0}”及其全部内容？此操作无法撤销。": "Adakah anda pasti mahu memadamkan folder \"{0}\" dan keseluruhan kandungannya? Tindakan ini tidak boleh dibuat asal.",
