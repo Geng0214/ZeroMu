@@ -58,6 +58,8 @@ bun run package:desktop
 
 产物在 `build/desktop/artifacts/`，安装器为 `zeromu-<版本>-Setup.exe`，并有完整更新包和清单。固定候选时另保留安装器、清单、归档资源及源码摘要；不要混用同版本不同构建。
 
+别把 SDK 自带的 `build/desktop/app/stable-win-x64/zeromu-Setup.exe` 当成发布安装器：它与同目录 `zeromu/bin/launcher.exe` 逐字节相同，在 SDK 的 `win-x64-zeromu-Setup.zip` 里才与 `.installer/zeromu-Setup.tar.zst` 配成一对，不含 WebView2 引导、运行中检查与卸载界面。发布交付物只有 `artifacts/zeromu-<版本>-Setup.exe`；缺 NSIS 时 `release.ts` 会因产物缺失拒绝创建发布快照，不会退化成用 SDK 那份顶替。
+
 桌面普通打包不等于发布。最新候选及实际安装版本只在 [progress](progress.md) 维护。Mac ARM/Intel 构建和签名说明保留在 [历史扩展指南](archive/previousDevelopment.md)，使用前核对当前脚本；本机 Windows 结果不证明 Mac 实机可用。
 
 ## 目录与数据
