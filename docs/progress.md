@@ -22,6 +22,8 @@
 
 同轮逐项重读注册表时发现先前那轮协议与卸载登记修复并不完全：`HKCU\Software\Classes\zeromu\DefaultIcon` 仍指向另一台早期工程副本里某个验收目录下的 `app.ico`——该目录已不存在，且路径里还带着旧工程名。已改为本机实际安装的 `work\native228\app\Resources\app.ico`（该文件存在，153 KB）并复读确认；其余各项本就正确：协议默认值与 `URL Protocol`、`shell\open\command` 指向 `protocolLauncher.exe`、卸载项 `local.zeromu.desktop.stable` 的 DisplayName/DisplayVersion/InstallLocation/DisplayIcon/UninstallString 均指向现有文件。这一项为什么在上次核查中漏掉没能确证：安装包脚本与运行时注册写的都是实际安装路径，而运行时的取舍是只补全缺失的协议键、不覆盖已有注册，所以迁址或历史手工修复之后，个别值可能长期停在旧路径上；具体来历要靠当时的操作记录才能定，这里不编。教训是核查这类登记要逐值读取并核对文件是否存在，只看键在不在或只盯命令项会漏。
 
+不可达代码这条也做了一次系统清点，不再靠逐处眼看：扫遍 751 份自有源码文件（排除 `node_modules`、构建产物、验收目录与随包 vendoring 的 `.hutch` SDK），列出所有跨文件无人引用的导出符号，再区分"本文件内仍在用"与"完全无引用"。结果是完全无引用的只有两处，且都是刻意保留的对外接口——`packages/nodeScaffold/src/nodeInputs.ts` 的 `useNodeTools` 带 `@deprecated`，是给已发布节点源码留的兼容入口；`packages/teamScaffold/index.ts` 的 `createTeamConfig` 写在该包 readme 里，是生成的团队包要用的公共 API，包 `exports` 也把根入口暴露出去。另有二十六处 `export` 只在本文件内使用（如 `redactSecrets`、`moneyText`、`backgroundRemovalModel`），属于多余的导出关键字而非死代码，去掉它们只会制造无意义 diff，不动。
+
 另记一处同类未改：`apps/web/src/pages/assets/materialCollection.vue` 的删除素材仍是硬删且文案写明不可撤销。它与画布删除不同类——素材是媒体原件，量大且可能被多处引用，移入回收等于把刚删的体积继续堆在工作空间里，而回收站管理界面已随两级结构撤除。要做需要作者定方向，不自行改。
 
 保留名与回收目录的边界也在产物上回归核过一遍：`mkdir projectData/drafts`、`PUT write library/metadata.json`、`write promptLibrary/library.json`、`DELETE zeromuWorkspace.json` 四种对受保护路径的操作都返回 409 且给出可执行的解释；同一台实例上 `mkdir zeromuTrash`、把画布改名进 `zeromuTrash/` 返回 200，改名进 `projectData/drafts/` 因该目录根本无法创建而失败——也就是说本轮把 `zeromuTrash` 移出保留名之后，其余保留保护一条都没松动，只有画布回收这一条按设计放行。
