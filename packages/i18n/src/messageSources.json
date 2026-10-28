@@ -9499,6 +9499,9 @@
   "团队文件路径无效": [
     "apps/server/src/utils/teams/install.ts"
   ],
+  "文件名过长，单个名称最多 255 个字符": [
+    "apps/server/src/utils/workspace/files.ts"
+  ],
   "不能通过符号链接操作文件": [
     "apps/server/src/utils/workspace/files.ts"
   ],

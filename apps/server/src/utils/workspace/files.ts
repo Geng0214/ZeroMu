@@ -43,6 +43,10 @@ export async function resolveWorkspacePath(root: string, path: string, allowMiss
     || (process.platform === "win32" && part !== "." && (/[. ]$/.test(part) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))))) {
     throw Object.assign(new Error("文件路径无效"), { status: 400 });
   }
+  // 单个名称超过 255 字符时底层返回的是 ENOENT，会被统一错误处理当成「文件不存在」误导用户，这里先拦下来。
+  if (path.split(/[\\/]/).some(part => part.length > 255)) {
+    throw Object.assign(new Error("文件名过长，单个名称最多 255 个字符"), { status: 400 });
+  }
   const target = resolve(root, path);
   const info = await lstat(target).catch((err: NodeJS.ErrnoException) => { if (err.code === "ENOENT") return null; throw err; });
   if (info?.isSymbolicLink()) throw Object.assign(new Error("不能通过符号链接操作文件"), { status: 403 });
