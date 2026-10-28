@@ -13,23 +13,43 @@ function privateIPv4(value: string) {
     || (a === 198 && (b === 18 || b === 19)) || a >= 224;
 }
 
+// IPv6 字面量展开成八段十六进制；末尾允许点分 IPv4 写法。展不开就按内部地址拒绝。
+function ipv6Groups(host: string) {
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
+  const text = dotted ? `${host.slice(0, dotted.index)}${((+dotted[1] << 8) | +dotted[2]).toString(16)}:${((+dotted[3] << 8) | +dotted[4]).toString(16)}` : host;
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const parse = (part: string) => part === "" ? [] : part.split(":").map(group => Number.parseInt(group, 16));
+  const head = parse(halves[0]);
+  const tail = halves.length === 2 ? parse(halves[1]) : [];
+  if (head.some(group => !isGroup(group)) || tail.some(group => !isGroup(group))) return null;
+  const groups = halves.length === 2 ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill(0), ...tail] : head;
+  return groups.length === 8 ? groups : null;
+}
+function isGroup(value: number) { return Number.isInteger(value) && value >= 0 && value <= 0xffff; }
+// 三类把 IPv4 藏在 IPv6 里的写法：映射前缀（后两段就是 IPv4）、RFC 6052 知名前缀 64:ff9b::/96、6to4 2002::/16。
+function embeddedIPv4(groups: number[]) {
+  const zeros = (count: number) => groups.slice(0, count).every(group => group === 0);
+  if ((groups[5] === 0xffff && zeros(5)) || (groups[4] === 0xffff && zeros(4) && groups[5] === 0)) return tailIPv4(groups, 6);
+  if (groups[0] === 0x0064 && groups[1] === 0xff9b && groups.slice(2, 6).every(group => group === 0)) return tailIPv4(groups, 6);
+  if (groups[0] === 0x2002) return tailIPv4(groups, 1);
+  return "";
+}
+function tailIPv4(groups: number[], offset: number) {
+  const [high, low] = groups.slice(offset, offset + 2);
+  return [(high >> 8) & 255, high & 255, (low >> 8) & 255, low & 255].join(".");
+}
+
 function internalHost(host: string) {
   const bare = host.replace(/^\[|\]$/g, "").toLowerCase();
   if (bare === "localhost" || bare.endsWith(".localhost") || bare === "metadata.google.internal") return true;
-  const mapped = /^::ffff:(.+)$/.exec(bare);
-  if (mapped) {
-    const tail = mapped[1];
-    if (!tail.includes(":")) return privateIPv4(tail);
-    const [high, low] = tail.split(":");
-    const bits = ((Number.parseInt(high, 16) << 16) | Number.parseInt(low, 16)) >>> 0;
-    return privateIPv4([(bits >>> 24) & 255, (bits >>> 16) & 255, (bits >>> 8) & 255, bits & 255].join("."));
-  }
-  if (bare.includes(":")) {
-    if (bare === "::1" || bare === "::") return true;
-    const first = Number.parseInt(bare.split(":")[0] || "0", 16);
-    return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80;
-  }
-  return privateIPv4(bare);
+  if (!bare.includes(":")) return privateIPv4(bare);
+  if (bare === "::1" || bare === "::") return true;
+  const groups = ipv6Groups(bare);
+  if (!groups) return true;
+  const embedded = embeddedIPv4(groups);
+  if (embedded && privateIPv4(embedded)) return true;
+  return (groups[0] & 0xfe00) === 0xfc00 || (groups[0] & 0xffc0) === 0xfe80;
 }
 
 /** 校验为可公开访问的 HTTP(S) 地址，拒绝回环、私网、链路本地与云元数据等字面量目标。 */
