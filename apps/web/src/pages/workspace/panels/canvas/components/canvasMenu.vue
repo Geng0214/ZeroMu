@@ -199,10 +199,10 @@ async function applyCanvas(canvasId: string, directory: string, signal?: AbortSi
         const restore = await ElMessageBox.confirm(`发现 ${new Date(draft.savedAt).toLocaleString()} 的未保存修改，是否恢复？`, "恢复画布", { confirmButtonText: "恢复修改", cancelButtonText: "使用磁盘版本", type: "warning", showClose: false, closeOnClickModal: false, closeOnPressEscape: false }).then(() => true, () => false);
         checkCanvasDirectory(directory, signal);
         // 确认框可能挂起任意久，期间其他窗口已保存同一张画布；恢复前先确认磁盘还是刚才读到的那份。
-        // ACT: Last-Modified 粒度 1 秒，同一秒内的并发写入判不出来；彻底防需要 If-Unmodified-Since 或画布版本号。
+        // ACT: 比对用服务端毫秒修改时间，缺头时退到整秒的 Last-Modified；同一毫秒内的并发写入仍判不出来。
         const latest = await files.readJsonInfo<Partial<NonNullable<Canvas["flow"]>> & { toonflowCanvas?: boolean }>(nextCanvas.id);
         checkCanvasDirectory(directory, signal);
-        const changed = latest.modifiedAt !== disk.modifiedAt;
+        const changed = (latest.mtime ?? latest.modifiedAt) !== (disk.mtime ?? disk.modifiedAt);
         if (restore && changed) {
           // 此时写入会覆盖其他窗口刚保存的结果，因此保留本地备份，改用最新磁盘版本打开。
           ElMessage.warning("该画布已被其他窗口保存，本地备份未恢复，已改用磁盘版本");

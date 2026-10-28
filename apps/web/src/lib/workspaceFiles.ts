@@ -117,7 +117,12 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
 
   async function readJsonInfo<T = unknown>(path: string, signal?: AbortSignal) {
     const response = await client.get<string>("/read", { params: { directory: getDirectory(), path }, responseType: "text", transformResponse: [], signal, timeout: 15000 });
-    return { data: JSON.parse(response.data) as T, modifiedAt: response.headers["last-modified"] as string | undefined };
+    // mtime 是服务端给出的毫秒级修改时间，用于判断两次读取之间文件是否被别的窗口改写。
+    return {
+      data: JSON.parse(response.data) as T,
+      modifiedAt: response.headers["last-modified"] as string | undefined,
+      mtime: Number(response.headers["x-toonflow-mtime"]) || undefined,
+    };
   }
 
   async function write(path: string, content: string | Blob | ArrayBuffer, exclusive = false, signal?: AbortSignal) {
