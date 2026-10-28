@@ -5363,6 +5363,9 @@
   "使用磁盘版本": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
+  "该画布已被其他窗口保存，本地备份未恢复，已改用磁盘版本": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+  ],
   "切换画布失败": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
@@ -6440,6 +6443,9 @@
   "你选中的是文件夹，但这里需要的是文件。请重新选择具体文件。": [
     "apps/server/src/app.ts"
   ],
+  "[启动失败]": [
+    "apps/server/src/index.ts"
+  ],
   "此接口仅在桌面客户端中可用": [
     "apps/server/src/lib/desktop.ts"
   ],
@@ -6882,6 +6888,9 @@
     "apps/server/src/utils/mcp/control.ts",
     "packages/mcp/src/index.ts"
   ],
+  "文件正在零幕中打开，请使用画布或文档工具修改，关闭后再执行文件操作": [
+    "apps/server/src/utils/mcp/control.ts"
+  ],
   "零幕页面已断开，请重新调用 getAppState": [
     "apps/server/src/utils/mcp/control.ts"
   ],
@@ -7078,9 +7087,6 @@
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "合并保存指定顶层设置项，同时更新页面；不修改 mcp 凭证与 stores 项目列表，嵌套设置应先读取再合并。": [
-    "apps/server/src/utils/mcp/tools.ts"
-  ],
-  "文件正在零幕中打开，请使用画布或文档工具修改，关闭后再执行文件操作": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "列出连接的零幕页面及其 connectionId、工作目录、画布、工作空间列表和节点能力。多个页面时必须用 target.connectionId 明确操作对象；无页面连接时只有显式 target.directory 的服务端工具可用。": [
@@ -9560,6 +9566,15 @@
   "工作空间初始化回滚失败": [
     "apps/server/src/utils/workspace/projects.ts"
   ],
+  "失败日志写入失败：": [
+    "apps/desktop/src/index.ts"
+  ],
+  "未处理的 Promise 拒绝": [
+    "apps/desktop/src/index.ts"
+  ],
+  "未捕获异常": [
+    "apps/desktop/src/index.ts"
+  ],
   "安装链接无效": [
     "apps/desktop/src/index.ts",
     "apps/desktop/src/protocol.ts"
@@ -9630,7 +9645,13 @@
   "无法加载主窗口图标": [
     "apps/desktop/src/index.ts"
   ],
-  "桌面启动失败：": [
+  "桌面启动失败": [
+    "apps/desktop/src/index.ts"
+  ],
+  "零幕启动失败": [
+    "apps/desktop/src/index.ts"
+  ],
+  "应用启动过程中出现错误，已退出。": [
     "apps/desktop/src/index.ts"
   ],
   "更新启动结果写入失败：": [
