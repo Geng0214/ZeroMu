@@ -18,13 +18,17 @@
 
 仍属未验：桌面异常兜底需要真 Electrobun 宿主才能触发（`electrobun/main` 在普通 Bun 下无法导入，只有实现与类型检查；落盘用的 `writeAtomicSync` 已单独核过）；本轮改动尚未装进 `work/native228`，因为工作区还有作者未完成的换装改动会一起进产物；`data/` 里 9.6 MB 已确认零源码引用的旧验证产物（66 份 `serviceLogs`、六个 `*Review`、`legacyModelBackup`、`speechPreview`、`assetMetadata`）未删除，等作者授权；更新链路的传输完整性与缓存校验已闭合，发布者签名仍待作者选择代码签名证书或自管密钥（后者会要求重发一次现有产物）。
 
-顺带查出的本机残留：Windows 凭据库 `zeromu.apiCredentials` 现有 177 条密钥，而整台机器上四个设置库（开发 `data/`、装机 `work/native228/data/`、其工作空间布局备份、`work/t/data/`）里出现过的 `keyId`（含信封内嵌的）一共只有 6 个，其余 174 条是历次验证留下的孤儿——本轮为核凭证保护与更新链路新起的临时目录又累计加了 6 条，且 `Bun.secrets` 在 1.4.3 没有 `remove`，探测无法自行回收，凭证相关的验证到此为止不再新起。清理要取差集后逐条 `cmdkey /delete`，属不可逆删除，未经作者同意没有动手；差集名单已留在本机（不在仓库内）备一次性执行。
+顺带查出的本机残留：Windows 凭据库 `zeromu.apiCredentials` 里的密钥远多于实际在用的——整台机器上四个设置库（开发 `data/`、装机 `work/native228/data/`、其工作空间布局备份、`work/t/data/`）里出现过的 `keyId`（含信封内嵌的）一共只有 6 个，其余全是历次验证留下的孤儿，具体条数见下一段。清理要取差集后逐条 `cmdkey /delete`，属不可逆删除，未经作者同意没有动手；差集名单已留在本机（不在仓库内）备一次性执行。
 
 同轮逐项重读注册表时发现先前那轮协议与卸载登记修复并不完全：`HKCU\Software\Classes\zeromu\DefaultIcon` 仍指向另一台早期工程副本里某个验收目录下的 `app.ico`——该目录已不存在，且路径里还带着旧工程名。已改为本机实际安装的 `work\native228\app\Resources\app.ico`（该文件存在，153 KB）并复读确认；其余各项本就正确：协议默认值与 `URL Protocol`、`shell\open\command` 指向 `protocolLauncher.exe`、卸载项 `local.zeromu.desktop.stable` 的 DisplayName/DisplayVersion/InstallLocation/DisplayIcon/UninstallString 均指向现有文件。这一项为什么在上次核查中漏掉没能确证：安装包脚本与运行时注册写的都是实际安装路径，而运行时的取舍是只补全缺失的协议键、不覆盖已有注册，所以迁址或历史手工修复之后，个别值可能长期停在旧路径上；具体来历要靠当时的操作记录才能定，这里不编。教训是核查这类登记要逐值读取并核对文件是否存在，只看键在不在或只盯命令项会漏。
 
 另记一处同类未改：`apps/web/src/pages/assets/materialCollection.vue` 的删除素材仍是硬删且文案写明不可撤销。它与画布删除不同类——素材是媒体原件，量大且可能被多处引用，移入回收等于把刚删的体积继续堆在工作空间里，而回收站管理界面已随两级结构撤除。要做需要作者定方向，不自行改。
 
 保留名与回收目录的边界也在产物上回归核过一遍：`mkdir projectData/drafts`、`PUT write library/metadata.json`、`write promptLibrary/library.json`、`DELETE zeromuWorkspace.json` 四种对受保护路径的操作都返回 409 且给出可执行的解释；同一台实例上 `mkdir zeromuTrash`、把画布改名进 `zeromuTrash/` 返回 200，改名进 `projectData/drafts/` 因该目录根本无法创建而失败——也就是说本轮把 `zeromuTrash` 移出保留名之后，其余保留保护一条都没松动，只有画布回收这一条按设计放行。
+
+工作站草稿的并发承诺也在产物上核过（更新说明里写着「多个窗口同时编辑时提示冲突，避免静默覆盖」，此前只到代码核对）：真实 `GET /api/studioDrafts/get` 读到空草稿并取回修订号，首次保存返回新修订；用**旧修订号加不同内容**再存得到 409「草稿已在其他窗口更新，本页输入未覆盖原记录。请先保留本页输入，再重新打开工作站」；用旧修订号重放**完全相同**的内容得到 200 且修订号不变（重复保存不误报冲突）；带新修订号存新内容正常通过。界面侧由 `useStudio` 把该错误显示为「草稿保存失败…请保持页面开启」，不会静默覆盖。
+
+孤儿凭据的成因也顺带清楚了：每建立一个全新数据目录，应用就会在系统凭据库里新铸一枚密钥，而 `Bun.secrets` 在 1.4.3 没有 `remove`，旧库删掉后那枚密钥就无人回收——本轮为核这些行为起的实例又各留下一枚，当前计数 179 条、被引用 6 条、孤儿 176 条。这不是本轮引入的缺陷（属既有取舍的副作用），但要清干净只能靠外部逐条 `cmdkey /delete`；差集名单已更新留在本机。
 
 ## 2026-10-28 撤除 AI 分镜团队与分镜草案通道
 
