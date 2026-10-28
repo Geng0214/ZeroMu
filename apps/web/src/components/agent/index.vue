@@ -37,7 +37,7 @@
 import { computed, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from "vue";
 import axios from "axios";
 import { translate } from "@toonflow/i18n/vue";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { useWorkspaceStore } from "@/stores/workspace";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import type { AgentConversation, AgentHistory } from "./types";
@@ -237,6 +237,14 @@ async function removeConversation(file: string) {
   const directory = workspaceStore.project?.directory;
   if (!directory || loading.value || historyLoading.value || history.value.length <= 1 || !history.value.some(item => item.file === file)) return;
   if (!/^[\w-]+\.jsonl$/.test(file)) return ElMessage.error("对话文件名无效");
+  // 按钮写的是“移除”，实际会连对话文件一起删掉；单次点击就永久删除提示词与整理结果，先要一次确认。
+  const name = history.value.find(entry => entry.file === file)?.name ?? file;
+  const confirmed = await ElMessageBox.confirm(`确定移除“${name}”？对话文件 ${file} 会一并删除，其中的提示词与整理结果无法找回。`, "移除历史对话", {
+    type: "warning", confirmButtonText: "移除", cancelButtonText: "取消", closeOnClickModal: false,
+  }).then(() => true, () => false);
+  if (!confirmed) return;
+  // 确认框可以挂起任意久：期间可能切换工作空间或刷新列表，动手前重新核对目标还在原处。
+  if (workspaceStore.project?.directory !== directory || !history.value.some(entry => entry.file === file)) return;
   const currentRequest = ++requestId;
   loading.value = true;
   try {

@@ -78,6 +78,7 @@
   ],
   "取消": [
     "apps/web/src/components/agent/conversation.vue",
+    "apps/web/src/components/agent/index.vue",
     "apps/web/src/components/agent/menu.vue",
     "apps/web/src/components/agent/settingsDialog.vue",
     "apps/web/src/components/promptEditor.vue",
@@ -259,6 +260,20 @@
   ],
   "对话文件名无效": [
     "apps/web/src/components/agent/index.vue"
+  ],
+  "确定移除“{0}”？对话文件 {1} 会一并删除，其中的提示词与整理结果无法找回。": [
+    "apps/web/src/components/agent/index.vue"
+  ],
+  "移除历史对话": [
+    "apps/web/src/components/agent/index.vue",
+    "apps/web/src/components/agent/menu.vue"
+  ],
+  "移除": [
+    "apps/web/src/components/agent/index.vue",
+    "apps/web/src/pages/assets/materialCollection.vue",
+    "apps/web/src/pages/studio/useStudio.ts",
+    "apps/web/src/pages/workspace/components/filmPanel.vue",
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "移除历史对话失败": [
     "apps/web/src/components/agent/index.vue"
@@ -553,9 +568,6 @@
     "apps/web/src/components/agent/menu.vue"
   ],
   "移除历史对话 {0}": [
-    "apps/web/src/components/agent/menu.vue"
-  ],
-  "移除历史对话": [
     "apps/web/src/components/agent/menu.vue"
   ],
   "新建对话": [
@@ -3098,12 +3110,6 @@
   ],
   "添加": [
     "apps/web/src/pages/assets/materialCollection.vue"
-  ],
-  "移除": [
-    "apps/web/src/pages/assets/materialCollection.vue",
-    "apps/web/src/pages/studio/useStudio.ts",
-    "apps/web/src/pages/workspace/components/filmPanel.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "仅{0}选定标签，其他标签保留。": [
     "apps/web/src/pages/assets/materialCollection.vue"
