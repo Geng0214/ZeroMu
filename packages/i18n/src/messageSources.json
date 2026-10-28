@@ -7942,6 +7942,12 @@
   "仅支持不含账号密码的 HTTP / HTTPS 地址": [
     "apps/server/src/utils/plugins/install.ts"
   ],
+  "插件下载地址": [
+    "apps/server/src/utils/plugins/install.ts"
+  ],
+  "插件下载地址不能指向本机或内网地址；本机开发的插件请用“选择文件”安装": [
+    "apps/server/src/utils/plugins/install.ts"
+  ],
   "{0}下载失败：服务器重定向响应缺少 Location 地址": [
     "apps/server/src/utils/plugins/install.ts"
   ],

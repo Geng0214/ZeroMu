@@ -1,4 +1,5 @@
 import { t, translateMessage } from "@/lib/i18n";
+import { assertPublicUrl } from "@/lib/publicUrl";
 import { mkdir, mkdtemp, lstat, readFile, readdir, rename, rm, writeFile } from "@toonflow/file";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -44,6 +45,9 @@ function remoteAddress(value: string) {
   if (!["http:", "https:"].includes(address.protocol) || address.username || address.password) {
     invalid("仅支持不含账号密码的 HTTP / HTTPS 地址");
   }
+  // 插件是随包执行的代码，下载地址由用户粘贴、每一跳都可能是新目标；这里同样不许被引到本机或内网。
+  try { assertPublicUrl(address.href, "插件下载地址"); }
+  catch { invalid("插件下载地址不能指向本机或内网地址；本机开发的插件请用“选择文件”安装"); }
   return address;
 }
 
