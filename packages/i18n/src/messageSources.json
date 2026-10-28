@@ -3454,15 +3454,17 @@
   "这 {0} 张画布": [
     "apps/web/src/pages/canvasLibrary/index.vue"
   ],
-  "将删除{0}的画布文件。素材文件会保留。此操作不可撤销。": [
+  "将删除{0}的画布文件，文件会移入工作空间的 {1} 目录，需要时可以从那里取回。素材文件会保留。": [
     "apps/web/src/pages/canvasLibrary/index.vue"
   ],
   "{0} 已变更，请刷新后重试": [
     "apps/web/src/pages/canvasLibrary/index.vue"
   ],
+  "画布已移入 {0}，可在文件夹里取回": [
+    "apps/web/src/pages/canvasLibrary/index.vue"
+  ],
   "画布已删除": [
-    "apps/web/src/pages/canvasLibrary/index.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+    "apps/web/src/pages/canvasLibrary/index.vue"
   ],
   "已存在同名画布，请更换名称后重试": [
     "apps/web/src/pages/canvasLibrary/index.vue"
@@ -5369,7 +5371,7 @@
   "切换画布失败": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
-  "确定删除“{0}”？对应的 {1} 文件及独占的节点素材也会被删除，其他画布共用的素材会保留。此操作不可撤销。": [
+  "确定删除“{0}”？画布文件会移入工作空间的 {1} 目录，需要时可以从那里取回结构；对应的 {2} 独占节点素材仍会被删除，其他画布共用的素材会保留。": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "画布已变更，请重新选择": [
@@ -5379,6 +5381,9 @@
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "画布已删除，但 {0} 个素材目录清理失败：{1}": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+  ],
+  "画布已移入 {0}，独占素材已删除": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "删除画布失败": [

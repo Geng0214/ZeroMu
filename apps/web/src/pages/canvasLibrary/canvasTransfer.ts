@@ -19,6 +19,19 @@ export function validCanvasName(value: string) {
     && !/[. ]$/.test(value.trim()) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(value.trim());
 }
 
+export const canvasTrashFolder = "zeromuTrash";
+
+// 画布 JSON 只有几 KB，删除时先移进工作空间的 zeromuTrash，避免一次误点就永久失去结构与文字。
+// ACT: 只留画布文件本身，不做还原界面，也不留素材；目录会随删除累积，需要腾空时由用户在文件管理器里清理。
+// 改名撞上同名目标时退回原来的直接删除，不让回收失败挡住用户本来要做的删除。
+export async function trashCanvasFile(files: ReturnType<typeof useWorkspaceFiles>, path: string) {
+  const stamp = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
+  const target = `${canvasTrashFolder}/${stamp}-${path.replaceAll(/[\\/]/g, "-")}`;
+  await files.mkdir(canvasTrashFolder).catch(() => undefined);
+  try { await files.rename(path, target); return target; }
+  catch { await files.remove(path); return ""; }
+}
+
 function assetPath(value: string) {
   return !!value && !/^[\\/]|[<>:"|?*\x00-\x1f]/.test(value)
     && !value.replaceAll('\\', '/').split('/').some(part => !part || part === '..' || part === '.' || /[. ]$/.test(part)

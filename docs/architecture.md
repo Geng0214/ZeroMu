@@ -38,7 +38,7 @@
 │  └─ cache/
 ├─ library/{files/,metadata.json}
 ├─ promptLibrary/{library.json,templates.json}
-└─ zeromuTrash/                  # 历史遗留：旧版删除的项目容器，仍可手动取回
+└─ zeromuTrash/                  # 删除画布时移入的画布文件；旧版删除的项目容器也留在此处，均可手动取回
 ```
 
 内部仍以“项目”记录承载制作关系（`zeromuProject.json` 的 `projectId` 参与任务指纹与稳定标识），但它的目录恒等于工作空间根，界面与接口不再暴露第二级。`projectData/layout.json` 区分新旧布局，业务路径通过统一映射保持旧目录兼容；复制导入的旧结构保留原路径和相对引用，来源不改写、不覆盖。生成服务按媒体类型分类保存，节点上传归入 `references/nodes`，创作中心与画布使用同一当前工作空间。

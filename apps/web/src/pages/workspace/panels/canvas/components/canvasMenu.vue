@@ -65,7 +65,7 @@ import { Panel, useVueFlow, type FlowExportObject } from "@vue-flow/core";
 import { ElMessage, ElMessageBox, type InputInstance } from "element-plus";
 import { IconEdit, IconCheck, IconChevronDown, IconPlus, IconTrash, IconMenu2, IconHome, IconLayoutGrid } from "@tabler/icons-vue";
 import { canvasDraftKey, clearCanvasDraft } from "@/lib/canvasDraft";
-import { validateCanvas, validCanvasName } from "@/pages/canvasLibrary/canvasTransfer";
+import { canvasTrashFolder, trashCanvasFile, validateCanvas, validCanvasName } from "@/pages/canvasLibrary/canvasTransfer";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { getCanvasAssetDirectories, isCanvasFile } from "@/pages/workspace/canvasFile";
 import { useWorkspaceStore } from "@/stores/workspace";
@@ -264,7 +264,7 @@ async function removeCanvas(canvas: Canvas) {
   busy.value = true;
   canvasListVisible.value = false;
   try {
-    const confirmed = await ElMessageBox.confirm(`确定删除“${canvas.name}”？对应的 ${id} 文件及独占的节点素材也会被删除，其他画布共用的素材会保留。此操作不可撤销。`, "删除画布", {
+    const confirmed = await ElMessageBox.confirm(`确定删除“${canvas.name}”？画布文件会移入工作空间的 ${canvasTrashFolder} 目录，需要时可以从那里取回结构；对应的 ${id} 独占节点素材仍会被删除，其他画布共用的素材会保留。`, "删除画布", {
       type: "warning", confirmButtonText: "删除", cancelButtonText: "取消", closeOnClickModal: false,
     }).then(() => true, () => false);
     if (!confirmed) return;
@@ -289,7 +289,7 @@ async function removeCanvas(canvas: Canvas) {
       if (storedCanvases.length <= 1) throw new Error("至少保留一个画布");
       const assetDirectories = getCanvasAssetDirectories(removedCanvas.nodes, storedCanvases.filter(canvas => canvas.id !== id).flatMap(canvas => canvas.nodes));
       checkCanvasDirectory(directory);
-      await files.remove(id);
+      await trashCanvasFile(files, id);
       checkCanvasDirectory(directory);
       canvases.value = canvases.value.filter(item => item !== canvas);
       // 等待宿主停止并卸载已删除画布，再恢复其他画布的自动保存。
@@ -300,7 +300,7 @@ async function removeCanvas(canvas: Canvas) {
       const failed = results.flatMap((result, index) => result.status === "rejected" ? [assetDirectories[index]] : []);
       if (failed.length) throw new Error(`画布已删除，但 ${failed.length} 个素材目录清理失败：${failed.join("、")}`);
     });
-    if (props.directory === directory) ElMessage.success("画布已删除");
+    if (props.directory === directory) ElMessage.success(`画布已移入 ${canvasTrashFolder}，独占素材已删除`);
   } catch (err) {
     if (props.directory === directory) ElMessage.error(errorMessage(err, "删除画布失败"));
   } finally {

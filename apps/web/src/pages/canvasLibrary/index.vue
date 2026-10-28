@@ -72,7 +72,7 @@ import { settings } from '@/stores/settings';
 import useWorkspaceFiles from '@/lib/workspaceFiles';
 import { isCanvasFile } from '@/pages/workspace/canvasFile';
 import createNumberedCanvas from '@/pages/workspace/createCanvas';
-import { copyCanvasFile, exportCanvas, importCanvasAssets, validateCanvas, validCanvasName, type CanvasDocument } from './canvasTransfer';
+import { canvasTrashFolder, copyCanvasFile, exportCanvas, importCanvasAssets, trashCanvasFile, validateCanvas, validCanvasName, type CanvasDocument } from './canvasTransfer';
 
 type CanvasItem = { key: string; directory: string; projectName: string; path: string; name: string; nodes: number; edges: number; modifiedAt?: string };
 const router = useRouter();
@@ -245,14 +245,16 @@ async function deleteCanvases(items: CanvasItem[]) {
   if (busy.value || !items.length) return;
   busy.value = true;
   try {
-    const confirmed = await ElMessageBox.confirm(`将删除${items.length === 1 ? `“${items[0]!.name}”` : `这 ${items.length} 张画布`}的画布文件。素材文件会保留。此操作不可撤销。`, '删除画布', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', closeOnClickModal: false }).then(() => true, () => false);
+    const confirmed = await ElMessageBox.confirm(`将删除${items.length === 1 ? `“${items[0]!.name}”` : `这 ${items.length} 张画布`}的画布文件，文件会移入工作空间的 ${canvasTrashFolder} 目录，需要时可以从那里取回。素材文件会保留。`, '删除画布', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', closeOnClickModal: false }).then(() => true, () => false);
     if (!confirmed) return;
+    const trashed: string[] = [];
     for (const item of items) {
       const files = useWorkspaceFiles(item.directory);
       if (!await isCanvasFile(files, item.path)) throw new Error(`${item.name} 已变更，请刷新后重试`);
-      await files.remove(item.path);
+      const moved = await trashCanvasFile(files, item.path);
+      if (moved) trashed.push(moved);
     }
-    ElMessage.success('画布已删除');
+    ElMessage.success(trashed.length ? `画布已移入 ${canvasTrashFolder}，可在文件夹里取回` : '画布已删除');
   } catch (error) { ElMessage.error(errorText(error)); }
   finally { await loadCanvases(); busy.value = false; }
 }
