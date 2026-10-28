@@ -18,7 +18,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: 全工作区类型检查
         run: bun run typecheck
-      - name: 路由表与接口文件保持同步
+      - name: 路由表与接口文件保持同步（新增接口会让整表重排，diff 大属预期）
         working-directory: apps/server
         run: |
           bun run routes
