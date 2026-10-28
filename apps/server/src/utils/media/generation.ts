@@ -96,7 +96,8 @@ export async function readReference(cwd: string, reference: MediaReference, medi
   return { type: "base64", data: bytes.toString("base64"), mimeType };
 }
 
-async function downloadAsset(value: string, signal?: AbortSignal) {
+// 导出仅为了能在不联网的情况下驱动这段重定向循环，逐跳复验目标的真实链路可被核对。
+export async function downloadAsset(value: string, signal?: AbortSignal) {
   // 渠道返回的地址同样要过出网校验；改为手动跟随重定向，逐次复验目标，避免被引导到本机或内网地址。
   let url = assertPublicUrl(value, "生成结果地址");
   const timeout = AbortSignal.timeout(120000);
