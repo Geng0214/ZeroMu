@@ -24,6 +24,8 @@
 
 不可达代码这条也做了一次系统清点，不再靠逐处眼看：扫遍 751 份自有源码文件（排除 `node_modules`、构建产物、验收目录与随包 vendoring 的 `.hutch` SDK），列出所有跨文件无人引用的导出符号，再区分"本文件内仍在用"与"完全无引用"。结果是完全无引用的只有两处，且都是刻意保留的对外接口——`packages/nodeScaffold/src/nodeInputs.ts` 的 `useNodeTools` 带 `@deprecated`，是给已发布节点源码留的兼容入口；`packages/teamScaffold/index.ts` 的 `createTeamConfig` 写在该包 readme 里，是生成的团队包要用的公共 API，包 `exports` 也把根入口暴露出去。另有二十六处 `export` 只在本文件内使用（如 `redactSecrets`、`moneyText`、`backgroundRemovalModel`），属于多余的导出关键字而非死代码，去掉它们只会制造无意义 diff，不动。
 
+资源生命周期也扫了一遍：自有前端与包内 `setInterval` 与 `clearInterval` 配对无缺（零个不匹配文件）；按计数挑出五个可疑文件后逐个读到上下文，全部是刻意写法而非泄漏——`nodeFrame`/`toolFrame` 的首帧 `message` 监听在回调里自我移除、其余一次性监听都带 `{ once: true }` 并在 `pagehide` 关闭通道或断开观察器；`director3dNode/sceneEditor` 的多数量监听属于 three.js 对象（随场景释放），它自己的 `blur`/`visibilitychange` 成对增删；`nodeScaffold/useNodePreviewReady` 是挂在 globalThis 上的共享单例观察器，按 `onCleanup` 逐目标 `unobserve`，此处调用 `disconnect` 反而会误伤共享观察器。这一轴的结论是干净的，没有为凑改动去动这些代码。
+
 另记一处同类未改：`apps/web/src/pages/assets/materialCollection.vue` 的删除素材仍是硬删且文案写明不可撤销。它与画布删除不同类——素材是媒体原件，量大且可能被多处引用，移入回收等于把刚删的体积继续堆在工作空间里，而回收站管理界面已随两级结构撤除。要做需要作者定方向，不自行改。
 
 保留名与回收目录的边界也在产物上回归核过一遍：`mkdir projectData/drafts`、`PUT write library/metadata.json`、`write promptLibrary/library.json`、`DELETE zeromuWorkspace.json` 四种对受保护路径的操作都返回 409 且给出可执行的解释；同一台实例上 `mkdir zeromuTrash`、把画布改名进 `zeromuTrash/` 返回 200，改名进 `projectData/drafts/` 因该目录根本无法创建而失败——也就是说本轮把 `zeromuTrash` 移出保留名之后，其余保留保护一条都没松动，只有画布回收这一条按设计放行。
