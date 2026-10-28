@@ -23,7 +23,7 @@
 
 ## 构建、保存与后续
 
-完整 package:desktop 退出 0，候选 **2.0.26 / 2vtjab8zslcnu**，四份产物冻结于 work/toolRenderHooks1792686909441/candidate226/artifacts。[安装器](../../work/toolRenderHooks1792686909441/candidate226/artifacts/zeromu-2.0.26-Setup.exe) 为 69762161 字节，SHA-256：e1672779a8d45a15c9a13bd4fae8b798bb3c42acf779c2d09456040a6ac12803。468 份程序/页面资源、12 份构建输入摘要已核对，原生核心未改动。构建开始后没有修改产品源码。
+完整 package:desktop 退出 0，候选 **2.0.26 / 2vtjab8zslcnu**，四份产物冻结于 work/toolRenderHooks1792686909441/candidate226/artifacts。安装器（本机产物 `../../work/toolRenderHooks1792686909441/candidate226/artifacts/zeromu-2.0.26-Setup.exe`，不随仓库分发） 为 69762161 字节，SHA-256：e1672779a8d45a15c9a13bd4fae8b798bb3c42acf779c2d09456040a6ac12803。468 份程序/页面资源、12 份构建输入摘要已核对，原生核心未改动。构建开始后没有修改产品源码。
 
 实际安装仍为 **2.0.24 / 158414d162n4e**，2.0.25 和 2.0.26 都未安装；没有新增原生界面观察。639 份原项目文件的内容及元数据保持，主配置、锁文件、桌面入口和原同步客户端/传输工作线程保持。本批新增模型/媒体请求与外部支出均为 0，三笔未知视频没有重发；未签名、未公开发布。
 
@@ -53,7 +53,7 @@
 
 ### 构建与安装范围
 
-最终 `package:desktop` 退出 0，候选为 **2.0.25 / 1uuno8563ryfp**。四份产物冻结于 `work/toolSyncHooks1792684671297/candidate225/artifacts`；[安装器](../../work/toolSyncHooks1792684671297/candidate225/artifacts/zeromu-2.0.25-Setup.exe) 为 69755667 字节，SHA-256：38035ca465c222c6277ee138a136370d9479356594f22645e02f30ac6c6b9e00。归档中的 468 份控制器、工作进程及页面资源有摘要，包含新增传输资源，源码摘要与最终构建保持一致。
+最终 `package:desktop` 退出 0，候选为 **2.0.25 / 1uuno8563ryfp**。四份产物冻结于 `work/toolSyncHooks1792684671297/candidate225/artifacts`；安装器（本机产物 `../../work/toolSyncHooks1792684671297/candidate225/artifacts/zeromu-2.0.25-Setup.exe`，不随仓库分发） 为 69755667 字节，SHA-256：38035ca465c222c6277ee138a136370d9479356594f22645e02f30ac6c6b9e00。归档中的 468 份控制器、工作进程及页面资源有摘要，包含新增传输资源，源码摘要与最终构建保持一致。
 
 较早的同版本构建 2hpx3ohpdurn0 已标为中间产物；截止处理修订后重新完整构建，最终以 desktopPackage225Final.log 和 candidate225/manifest.json 为准。首次类型错误和冷运行驱动命名冲突的记录保留；后者发生在启动冷运行进程之前，修正驱动后复用当时已成功编译的生产文件通过，没有因此修改产品源码。
 
