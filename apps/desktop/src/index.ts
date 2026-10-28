@@ -17,6 +17,18 @@ import saveFile, { selectSaveFile } from "./saveFile";
 import createWindowsUpdater, { confirmWindowsUpdateStartup, waitForWindowsUpdateCommit } from "./update/windowsUpdater";
 
 const execFileAsync = promisify(execFile);
+// Windows GUI 没有控制台，只 console.error 会让应用和错误一起无声消失；失败一律落盘，并告诉用户文件在哪。
+// ACT: 只保留最近一次失败，避免为追加写引入同步读取；需要历史时看控制台输出。
+const failureLogPath = resolve(PATHS.RESOURCES_FOLDER, "lastFailure.log");
+function recordFailure(kind: string, error: unknown) {
+  const detail = error instanceof Error ? error.stack ?? error.message : String(error);
+  console.error(`${kind}：`, error);
+  try { writeAtomicSync(failureLogPath, `${new Date().toISOString()} ${kind}\n${detail}\n`); }
+  catch (logError) { console.error("失败日志写入失败：", logError); }
+  return detail;
+}
+process.on("unhandledRejection", reason => { recordFailure("未处理的 Promise 拒绝", reason); });
+process.on("uncaughtException", error => { recordFailure("未捕获异常", error); process.exit(1); });
 const pendingInstalls: PluginInstallRequest[] = [];
 let deliverInstall: ((request: PluginInstallRequest) => void) | undefined;
 function openUrl(url: string) {
@@ -383,7 +395,8 @@ async function start() {
     }
   } catch (error) {
     splash?.close();
-    console.error("桌面启动失败：", error);
+    const detail = recordFailure("桌面启动失败", error);
+    void Utils.showMessageBox({ type: "error", title: t`零幕启动失败`, message: `${translateMessage("应用启动过程中出现错误，已退出。")}\n${detail}\n\n${failureLogPath}` });
     if (process.platform === "win32") {
       try { confirmWindowsUpdateStartup(PATHS.RESOURCES_FOLDER, true); }
       catch (resultError) { console.error("更新启动结果写入失败：", resultError); }

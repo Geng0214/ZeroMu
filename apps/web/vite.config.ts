@@ -10,6 +10,9 @@ import { appVersion } from "../../appVersion";
 import postcssConfig from "../../postcss.config.ts";
 import { i18nPlugin } from "@toonflow/i18n/vite";
 
+// 后端端口与 apps/server 读同一个变量，换端口时两侧一起生效。
+const apiTarget = `http://127.0.0.1:${Number(process.env.TOONFLOW_PORT) || 3000}`;
+
 const elementPlusDirectory = dirname(createRequire(import.meta.url).resolve("element-plus/package.json"));
 const elementPlusStyles = readdirSync(join(elementPlusDirectory, "es/components"))
   .filter(name => existsSync(join(elementPlusDirectory, "es/components", name, "style/css.mjs")))
@@ -68,10 +71,10 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      "/mcp": { target: "http://127.0.0.1:3000", changeOrigin: false },
-      "/a2a": { target: "http://127.0.0.1:3000", changeOrigin: false },
+      "/mcp": { target: apiTarget, changeOrigin: false },
+      "/a2a": { target: apiTarget, changeOrigin: false },
       "/api": {
-        target: "http://127.0.0.1:3000",
+        target: apiTarget,
         changeOrigin: false,
         configure(proxy) {
           proxy.on("proxyReq", (request, incoming) => {

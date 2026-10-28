@@ -8,7 +8,7 @@ import type { McpTool } from "@toonflow/mcp";
 import { createAgentTools } from "@/agent/tools";
 import { run as runAgent } from "@/agent";
 import conf from "@/utils/conf";
-import { callControl, getConnection, listConnections } from "@/utils/mcp/control";
+import { assertFileNotOpen, callControl, getConnection, listConnections } from "@/utils/mcp/control";
 import { appOperations, runAppOperation } from "@/utils/mcp/operations";
 import { listTools } from "@/utils/plugins/tools";
 import { isWithin, lockWorkspaceFiles, protectWorkspaceRoot, renameWorkspaceFile, resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
@@ -80,19 +80,6 @@ export function redactSecrets(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, /(?:api.?key|access.?token|refresh.?token|password|secret|authorization)$|^token$/i.test(key) ? (item ? "[REDACTED]" : "") : redactSecrets(item)]));
 }
 
-async function assertFileNotOpen(directory: string, path: string) {
-  const target = (await resolveWorkspacePath(directory, relative(directory, resolve(directory, path)), true)).path;
-  for (const { state } of listConnections()) {
-    if (state.directory !== directory) continue;
-    const document = state.document as { selection?: { filePath?: string; canvasPath?: string } } | undefined;
-    const openPaths = [state.canvasId, document?.selection?.filePath, document?.selection?.canvasPath];
-    for (const file of openPaths) {
-      if (!file) continue;
-      const opened = (await resolveWorkspacePath(directory, relative(directory, resolve(directory, file)), true)).path;
-      if (isWithin(target, opened)) throw new Error("文件正在零幕中打开，请使用画布或文档工具修改，关闭后再执行文件操作");
-    }
-  }
-}
 
 export async function getMcpTools(): Promise<McpTool[]> {
   const authorizationSignal = authorizationController.signal;

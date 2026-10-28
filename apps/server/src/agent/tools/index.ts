@@ -4,6 +4,7 @@ import { validateModelCapabilities } from "@/utils/media/capabilities";
 import { generateTask } from "@/utils/media/tasks";
 import { assertCurrentQuote, quoteMediaCost, readCostPolicy } from "@/utils/media/costs";
 import { createWorkspaceFfmpeg } from "@/utils/ffmpeg";
+import { assertFileNotOpen } from "@/utils/mcp/control";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { access, constants, copyFile, lstat, mkdir, readFile, readdir, rm, rmdir, stat, withFileAccess } from "@toonflow/file";
 import {
@@ -77,17 +78,21 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
       return withFileAccess([target], "read", () => detectSupportedImageMimeTypeFromFile(target));
     },
     writeFile: (path, content, exclusive = false) => withWritePaths([path], async ([target]) => {
+      await assertFileNotOpen(cwd, path);
       await writeWorkspaceFile(target, content, exclusive);
     }),
     mkdir: (path, recursive = false) => withWritePaths([path], async ([target]) => {
       await mkdir(target, { recursive });
     }),
     rename: (path, target) => withWritePaths([path, target], async ([source, destination]) => {
+      await assertFileNotOpen(cwd, path);
+      await assertFileNotOpen(cwd, target);
       protectWorkspaceRoot(cwd, source);
       protectWorkspaceRoot(cwd, destination);
       await renameWorkspaceFile(source, resolve(dirname(destination), basename(resolve(cwd, target))));
     }, 0, true),
     remove: (path, recursive = false) => withWritePaths([path], async ([target]) => {
+      await assertFileNotOpen(cwd, path);
       protectWorkspaceRoot(cwd, target);
       if ((await lstat(target)).isDirectory() && !recursive) await rmdir(target);
       else await rm(target, { recursive });

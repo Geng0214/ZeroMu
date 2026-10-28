@@ -2,6 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import conf from "@/utils/conf";
+import { relative, resolve } from "node:path";
+import { isWithin, resolveWorkspacePath } from "@/utils/workspace/files";
 
 export const controlStateSchema = z.object({
   directory: z.string().max(4096).nullable(),
@@ -67,6 +69,24 @@ export function assertControlRequest(req: Request) {
 
 export function listConnections() {
   return [...connections.values()].map(({ id, state }) => ({ id, state }));
+}
+
+/**
+ * 目标正被某个已连接的界面打开时拒绝直接写文件，避免自动保存与外部写入互相覆盖。
+ * MCP 与内置 Agent 的文件工具共用这一道检查，连接状态由本模块持有。
+ */
+export async function assertFileNotOpen(directory: string, path: string) {
+  const target = (await resolveWorkspacePath(directory, relative(directory, resolve(directory, path)), true)).path;
+  for (const { state } of listConnections()) {
+    if (state.directory !== directory) continue;
+    const document = state.document as { selection?: { filePath?: string; canvasPath?: string } } | undefined;
+    const openPaths = [state.canvasId, document?.selection?.filePath, document?.selection?.canvasPath];
+    for (const file of openPaths) {
+      if (!file) continue;
+      const opened = (await resolveWorkspacePath(directory, relative(directory, resolve(directory, file)), true)).path;
+      if (isWithin(target, opened)) throw new Error("文件正在零幕中打开，请使用画布或文档工具修改，关闭后再执行文件操作");
+    }
+  }
 }
 
 export function getConnection(id?: string, directory?: string) {
