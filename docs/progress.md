@@ -18,7 +18,7 @@
 
 仍属未验：桌面异常兜底需要在真 Electrobun 宿主里才能触发（`electrobun/main` 在普通 Bun 下无法导入），本轮补了一层间接证据——换装包里 `Resources/main.js` 只是 7.5 KB 的宿主入口，真正的桌面端主进程代码在 `Resources/app/bun/index.js`，实测该文件同时含有 `unhandledRejection` 兜底与新的更新校验提示，也就是这些改动确实随包进入宿主加载的那份代码，缺的只有在原生宿主里实际触发一次；落盘用的 `writeAtomicSync` 已单独核过。；本轮改动尚未装进 `work/native228`，因为工作区还有作者未完成的换装改动会一起进产物；`data/` 里 9.6 MB 已确认零源码引用的旧验证产物（66 份 `serviceLogs`、六个 `*Review`、`legacyModelBackup`、`speechPreview`、`assetMetadata`）未删除，等作者授权；更新链路的传输完整性与缓存校验已闭合，发布者签名仍待作者选择代码签名证书或自管密钥（后者会要求重发一次现有产物）。
 
-顺带查出的本机残留：Windows 凭据库 `zeromu.apiCredentials` 里的密钥远多于实际在用的——整台机器上四个设置库（开发 `data/`、装机 `work/native228/data/`、其工作空间布局备份、`work/t/data/`）里出现过的 `keyId`（含信封内嵌的）一共只有 6 个，其余全是历次验证留下的孤儿，具体条数见下一段。清理要取差集后逐条 `cmdkey /delete`，属不可逆删除，未经作者同意没有动手；差集名单已留在本机（不在仓库内）备一次性执行。
+顺带查出的本机残留：Windows 凭据库 `zeromu.apiCredentials` 里的密钥远多于实际在用的——整台机器上四个设置库（开发 `data/`、装机 `work/native228/data/`、其工作空间布局备份、`work/t/data/`）里出现过的 `keyId`（含信封内嵌的）一共只有 6 个，当前在库 179 枚、无人引用 176 条，具体条数见下一段。清理要取差集后逐条 `cmdkey /delete`，属不可逆删除，未经作者同意没有动手；仓库外的准备脚本每次运行都重新扫描全部 `settings.json` 现算差集（不吃过期名单），默认只报告、加 `--apply` 才删，并用我自己探测留下的一枚孤儿密钥实测过删除命令的形式（`cmdkey /delete:zeromu.apiCredentials/<uuid>` 成功，复读为 0），确认误删后果可承受：应用侧遇到密钥缺失会保留密文、不清空配置、只要求重新输入那一个密钥。等作者授权后一条命令即可清完。
 
 同轮逐项重读注册表时发现先前那轮协议与卸载登记修复并不完全：`HKCU\Software\Classes\zeromu\DefaultIcon` 仍指向另一台早期工程副本里某个验收目录下的 `app.ico`——该目录已不存在，且路径里还带着旧工程名。已改为本机实际安装的 `work\native228\app\Resources\app.ico`（该文件存在，153 KB）并复读确认；其余各项本就正确：协议默认值与 `URL Protocol`、`shell\open\command` 指向 `protocolLauncher.exe`、卸载项 `local.zeromu.desktop.stable` 的 DisplayName/DisplayVersion/InstallLocation/DisplayIcon/UninstallString 均指向现有文件。这一项为什么在上次核查中漏掉没能确证：安装包脚本与运行时注册写的都是实际安装路径，而运行时的取舍是只补全缺失的协议键、不覆盖已有注册，所以迁址或历史手工修复之后，个别值可能长期停在旧路径上；具体来历要靠当时的操作记录才能定，这里不编。教训是核查这类登记要逐值读取并核对文件是否存在，只看键在不在或只盯命令项会漏。
 
