@@ -28,6 +28,8 @@ jobs:
             exit 1
           fi
       - name: 消息字典与界面文案保持同步
+        # 字典顺序取自同版本 Bun 的 zh-CN 排序，运行器与本机 Bun 版本由 packageManager 锁定。
+        # 若将来升级 Bun 导致整表重排，本步会一次性报红，重跑 extract 并提交那次重排即可。
         run: |
           bun run --filter '@toonflow/i18n' extract
           if ! git diff --quiet --exit-code packages/i18n/src/locales/zhCn.json packages/i18n/src/messageSources.json; then
