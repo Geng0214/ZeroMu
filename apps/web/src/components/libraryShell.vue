@@ -42,7 +42,7 @@ function openSettings(panel: string) { if (props.settingsHandler) return props.s
 
 <style scoped lang="scss">
 .libraryShell {
-  --homeBg: var(--indexBg); --homeSurface: var(--indexSurface); --homeRaised: var(--indexRaised); --homeText: var(--indexText); --homeMuted: var(--indexMuted); --homeLine: var(--indexLine); --homeAccent: var(--indexText);
+  --homeBg: var(--indexBg); --homeSurface: var(--indexSurface); --homeRaised: var(--indexRaised); --homeText: var(--indexText); --homeMuted: var(--indexMuted); --homeLine: var(--indexLine); --homeAccent: var(--indexAccent);
   --ui-radius: 4px; --ui-radius-small: 3px; --ui-radius-large: 6px;
   --el-bg-color: var(--homeSurface); --el-bg-color-overlay: var(--homeRaised); --el-fill-color-blank: var(--homeSurface); --el-fill-color-light: var(--homeRaised); --el-text-color-primary: var(--homeText); --el-text-color-regular: var(--homeMuted); --el-text-color-placeholder: var(--homeMuted); --el-border-color: var(--homeLine); --el-border-color-light: var(--homeLine); --el-color-primary: var(--homeAccent);
   height: 100vh; height: 100dvh; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--homeBg); color: var(--homeText); color-scheme: dark;

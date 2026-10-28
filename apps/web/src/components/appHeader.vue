@@ -15,7 +15,7 @@
       <taskButton />
       <button v-if="!compact" type="button" aria-label="模型配置" title="模型配置" @click="emit('settings', 'mediaChannel')"><icon-adjustments-horizontal :size="18" :strokeWidth="1.7" /></button>
       <button type="button" aria-label="设置" title="设置" @click="emit('settings', 'ui')"><icon-settings :size="18" :strokeWidth="1.7" /></button>
-      <button type="button" :disabled="themeChanging" :aria-label="light ? '切换深色' : '切换浅色'" :title="light ? '切换深色' : '切换浅色'" @click="toggleTheme"><icon-moon v-if="light" :size="18" :strokeWidth="1.7" /><icon-sun v-else :size="18" :strokeWidth="1.7" /></button>
+      <button type="button" :disabled="themeChanging" :aria-label="light ? '切换幕黑夜间主题' : '切换暖纸日间主题'" :title="light ? '切换幕黑夜间主题' : '切换暖纸日间主题'" @click="toggleTheme"><icon-moon v-if="light" :size="18" :strokeWidth="1.7" /><icon-sun v-else :size="18" :strokeWidth="1.7" /></button>
     </div>
   </header>
 </template>
@@ -64,11 +64,11 @@ async function toggleTheme(event: MouseEvent) {
 
 <style scoped lang="scss">
 .appHeader {
-  --headerBg: #101111;
-  --headerText: #eeede8;
-  --headerMuted: #a7a7a2;
-  --headerLine: #353633;
-  --headerHover: #242522;
+  --headerBg: var(--ui-darkBg);
+  --headerText: var(--ui-darkText);
+  --headerMuted: var(--ui-darkMuted);
+  --headerLine: var(--ui-darkBorder);
+  --headerHover: var(--ui-darkRaised);
   box-sizing: border-box;
   flex: 0 0 auto;
   display: grid;

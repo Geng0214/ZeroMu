@@ -81,9 +81,10 @@ export async function createCredentialStorage(initial: unknown) {
     }
   }
 
-  // 按字段名保护的通用密钥；MCP 访问凭证只在 settings.mcp.token 出现，按路径匹配避免误伤其它同名 token 字段。
+  // 按字段名保护的通用密钥；令牌类字段按完整路径匹配，避免误伤其它同名 token 字段。
+  // settings.mcp.token 前端要读明文来生成外部 Agent 配置，因此只加密落盘，不在设置响应里遮蔽。
   const protectedNames = ["apiKey", "pluginMarketApiKey"];
-  const protectedPaths = ["/settings/mcp/token"];
+  const protectedPaths = ["/settings/mcp/token", "/a2a/token"];
 
   function transform(value: unknown, encrypt: boolean, path = ""): unknown {
     if (isProtectedCredential(value)) return encrypt ? value : unprotect(value, path);

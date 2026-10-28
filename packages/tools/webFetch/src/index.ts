@@ -8,10 +8,44 @@ const configSchema = z.object({
 }).strict();
 const fetchSchema = z.object({ url: z.string().trim().min(1).max(8192).describe("公开 HTTP(S) 网页地址") }).strict();
 
+// ACT: 工具独立打包，引用不到 server 的 lib，这份判断与 apps/server/src/lib/publicUrl.ts 是同一规则的副本，改一处要同步另一处。
+// 只按主机名字面量拦，不做 DNS 解析：本机代理走 Clash Fake-IP，域名会解析到 198.18.0.0/15，按解析结果拦会废掉正常抓取。
+// 残留上限：DNS 重绑定到回环仍拦不住，彻底堵住要在连接层固定解析后的 IP，与 Fake-IP 代理冲突。
+function privateIPv4(value: string) {
+  const parts = value.split(".").map(Number);
+  if (parts.length !== 4 || parts.some(octet => !Number.isInteger(octet) || octet < 0 || octet > 255)) return false;
+  const [a, b] = parts;
+  return a === 0 || a === 10 || a === 127
+    || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
+    || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)
+    || (a === 198 && (b === 18 || b === 19)) || a >= 224;
+}
+
+function internalHost(host: string) {
+  const bare = host.replace(/^\[|\]$/g, "").toLowerCase();
+  if (bare === "localhost" || bare.endsWith(".localhost") || bare === "metadata.google.internal") return true;
+  const mapped = /^::ffff:(.+)$/.exec(bare);
+  if (mapped) {
+    const tail = mapped[1];
+    if (!tail.includes(":")) return privateIPv4(tail);
+    const [high, low] = tail.split(":");
+    const bits = ((Number.parseInt(high, 16) << 16) | Number.parseInt(low, 16)) >>> 0;
+    return privateIPv4([(bits >>> 24) & 255, (bits >>> 16) & 255, (bits >>> 8) & 255, bits & 255].join("."));
+  }
+  if (bare.includes(":")) {
+    if (bare === "::1" || bare === "::") return true;
+    const first = Number.parseInt(bare.split(":")[0] || "0", 16);
+    return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80;
+  }
+  return privateIPv4(bare);
+}
+
 function parseUrl(value: string, base?: URL) {
   const url = new URL(value, base);
   if (!["http:", "https:"].includes(url.protocol)) throw new Error("仅支持 HTTP(S) 网页地址");
   if (url.username || url.password) throw new Error("网页地址不能包含用户名或密码");
+  // 每次重定向都会重新过这里，所以跳转后的目标同样受约束。
+  if (internalHost(url.hostname)) throw new Error("目标指向本机或内网地址，已拒绝抓取");
   url.hash = "";
   return url;
 }
@@ -19,7 +53,6 @@ function parseUrl(value: string, base?: URL) {
 async function fetchText(value: string, signal: AbortSignal) {
   let url = parseUrl(value);
   for (let redirects = 0; ; redirects++) {
-    // ACT: 交给运行环境处理 DNS/代理以兼容 Fake-IP；本工具不提供内网隔离，需由部署环境限制网络边界。
     const response = await fetch(url, {
       redirect: "manual",
       signal,

@@ -2,7 +2,7 @@
   <section class="filmPanel" aria-label="剪辑与导出">
     <div class="filmHeader"><div><h3>剪辑与导出</h3><p>排列已采用视频，裁切片段并设置声音。预览与 MP4 使用同一份保存的剪辑决定。</p></div><span class="saveState" role="status">{{ loading ? '正在载入剪辑' : error && !draft ? '剪辑暂未载入' : dirty ? '有未保存修改' : context?.edit ? '剪辑已保存' : '尚未建立剪辑' }}</span></div>
     <label v-if="sequences.length">制作单元<select :value="sequenceId" :disabled="loading || saving || rendering" @change="changeSequence(($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)"><option value="">选择制作单元</option><option v-for="sequence in sequences" :key="sequence.sequenceId" :value="sequence.sequenceId">{{ sequence.name }}</option></select></label>
-    <section v-else-if="store.project" class="filmSetup"><h4>剪辑器已就绪</h4><p class="filmHint">先创建制作单元，再把已采用的视频载入片段；AI 智能剪辑会根据分镜文字给出粗剪建议。</p><el-button type="primary" :disabled="store.busy" @click="addSequence">新建制作单元</el-button></section>
+    <section v-else-if="store.project" class="filmSetup"><h4>剪辑器已就绪</h4><p class="filmHint">先创建制作单元，再把已采用的视频载入片段；AI 智能剪辑会根据片段的镜头文案给出粗剪建议。</p><el-button type="primary" :disabled="store.busy" @click="addSequence">新建制作单元</el-button></section>
     <p v-if="error" class="filmError" role="alert">{{ error }}</p>
     <el-button v-if="error && !draft" :loading="loading" @click="load">重新读取剪辑</el-button>
     <p v-if="loading" role="status">正在读取固定视频与实际时长…</p>
@@ -53,7 +53,7 @@
         <p v-if="smartEditError" class="filmError" role="alert">{{ smartEditError }}</p>
       </section>
       <p v-if="context.warnings.length" class="filmHint">{{ context.warnings.join('；') }}</p>
-      <p v-if="!draft.clips.length" class="filmHint">先在分镜中采用视频，再载入片段。图片候选不会自动转换为视频。</p>
+      <p v-if="!draft.clips.length" class="filmHint">先在画布中采用视频，再载入片段。图片候选不会自动转换为视频。</p>
       <ol class="filmClips" aria-label="成片片段顺序"><li v-for="(clip, index) in draft.clips" :key="`${clip.candidateId}:${index}`"><div class="clipHeader"><strong>{{ index + 1 }} · {{ clipTitle(clip.candidateId) }}</strong><span>{{ sourceDuration(clip.candidateId) }} 秒素材</span><div><el-button :disabled="index === 0 || saving || rendering" :aria-label="`上移片段 ${index + 1}`" @click="moveClip(index, -1)">上移</el-button><el-button :disabled="index === draft.clips.length - 1 || saving || rendering" :aria-label="`下移片段 ${index + 1}`" @click="moveClip(index, 1)">下移</el-button><el-button :disabled="saving || rendering" :aria-label="`移除片段 ${index + 1}`" @click="draft.clips.splice(index, 1)">移除</el-button></div></div>
         <div class="clipFields"><label>入点（秒）<input v-model.number="clip.inSeconds" type="number" min="0" step="0.01" :aria-label="`片段 ${index + 1} 入点`" :disabled="saving || rendering" /></label><label>出点（秒）<input v-model.number="clip.outSeconds" type="number" min="0" step="0.01" :aria-label="`片段 ${index + 1} 出点`" :disabled="saving || rendering" /></label><label>原声音量<input v-model.number="clip.originalVolume" type="number" min="0" max="4" step="0.05" :aria-label="`片段 ${index + 1} 原声音量`" :disabled="saving || rendering" /></label><label class="originalToggle"><input type="checkbox" :checked="(clip.originalVolume ?? 1) > 0" :aria-label="`片段 ${index + 1} 原声`" :disabled="saving || rendering" @change="clip.originalVolume = ($event.target as HTMLInputElement).checked ? 1 : 0" />保留原声</label></div>
       </li></ol>
@@ -206,7 +206,7 @@ async function suggestEdit() {
       return { clipNo: index + 1, title: source.title, story: shot?.story.slice(0, 2000) ?? "", dialogue: shot?.dialogue.slice(0, 1000) ?? "", generationPrompt: candidate?.basis.request?.prompt.slice(0, 1500) ?? "", sourceDuration: source.info.duration, inSeconds: clip.inSeconds, outSeconds: clip.outSeconds, originalVolume: clip.originalVolume ?? 1 };
     });
     const result = await nodeAi.generate({ providerId: choice.providerId, modelId: choice.modelId, signal: controller.signal,
-      systemPrompt: "你是专业视频剪辑师。根据用户意图和分镜文案设计可执行的粗剪。只返回 JSON，不要 Markdown、解释或代码围栏。格式：{\"summary\":\"不超过300字的剪辑说明\",\"clips\":[{\"clipNo\":1,\"inSeconds\":0,\"outSeconds\":2,\"originalVolume\":1}]}。clipNo 必须取输入编号且每个编号恰好出现一次；只能调整顺序、入点、出点和原声音量，不得增加或删除片段。入出点须在对应素材时长内，outSeconds 必须大于 inSeconds。",
+      systemPrompt: "你是专业视频剪辑师。根据用户意图和片段镜头文案设计可执行的粗剪。只返回 JSON，不要 Markdown、解释或代码围栏。格式：{\"summary\":\"不超过300字的剪辑说明\",\"clips\":[{\"clipNo\":1,\"inSeconds\":0,\"outSeconds\":2,\"originalVolume\":1}]}。clipNo 必须取输入编号且每个编号恰好出现一次；只能调整顺序、入点、出点和原声音量，不得增加或删除片段。入出点须在对应素材时长内，outSeconds 必须大于 inSeconds。",
       prompt: JSON.stringify({ intent: smartEditBrief.value.trim(), sequence: sequences.value.find(item => item.sequenceId === id)?.name, frameRate: draft.value.output.frameRate, clips }) });
     if (token !== suggestionEpoch || directory !== store.directory || id !== sequenceId.value || !draft.value) return;
     if (JSON.stringify(draft.value) !== baseDraft) throw new Error("剪辑草稿已变化，建议未应用；请基于当前草稿重试");

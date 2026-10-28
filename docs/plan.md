@@ -45,8 +45,8 @@
 | [T2 · tigerowo 工作流映射](https://github.com/tigerowo/infinite-canvas/blob/e13006fbaeabe14e4a6d27cba667ff1473009ebc/web/src/lib/workflow-channel.ts) | ComfyUI/RunningHub 工作流、字段角色、参考和参数映射 |
 | [T3 · tigerowo 本地工作流发现](https://github.com/tigerowo/infinite-canvas/blob/e13006fbaeabe14e4a6d27cba667ff1473009ebc/canvas-agent/native/comfy-bridge/workflow.go) | 可执行工作流字段发现、媒体顺序及只读图预览 |
 | [L1 · 首页](../apps/web/src/pages/home/index.vue)、[工作站草稿](../apps/web/src/pages/studio/draftStorage.ts)、[画布仓库](../apps/web/src/pages/canvasLibrary/index.vue) | 首页正文/附件在组件内，跳工作站只传正文；工作站已有持久草稿；仓库卡片缺作品封面 |
-| [L2 · 图片候选编辑](../apps/web/src/pages/workspace/components/imageCandidateEditor.vue)、[编辑实现](../apps/server/src/utils/production/image.ts) | 已有裁剪、旋转、尺寸调整、背景移除；界面明确说明蒙版和扩图未接入 |
-| [L3 · 提示词结构](../apps/server/src/utils/promptLibrary/schema.ts)、[制作模板](../apps/server/src/utils/production/template.ts) | 已有个人库、收藏、变量、模板映射及独立应用；没有远程来源管理结构 |
+| [编辑实现](../apps/server/src/utils/production/image.ts) | 已有裁剪、旋转、尺寸调整、背景移除；界面明确说明蒙版和扩图未接入 |
+| [L3 · 提示词结构](../apps/server/src/utils/promptLibrary/schema.ts) | 已有个人库、收藏、变量与输入映射；制作模板已随 2026-10-28 的整理移除 |
 | [L4 · 渠道选项](../apps/web/src/components/settings/panels/mediaChannel/types.ts)、[能力预检](../packages/providers/src/mediaCapabilities.ts) | ComfyUI/RunningHub 等为禁用选项；已有基础路径配置和能力约束 |
 | [L5 · 导演台说明](../packages/nodes/director3dNode/readme.md)、[场景结构](../packages/nodes/director3dNode/src/scene.ts)、[运镜](../packages/nodes/director3dNode/src/motion.ts) | 已有人偶、群众、机位、焦距、AI 动画、PNG/MP4；场景限基础几何和人偶，缺全景与外部模型 |
 | [L6 · 进度](progress.md)、[验收](acceptance.md)、[架构](architecture.md) | 真实媒体、隔离迁移、规模、费用、候选构建及发行的证据边界 |

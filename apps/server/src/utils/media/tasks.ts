@@ -437,6 +437,8 @@ export async function cleanupReferences(directory: string) {
         if (entry.isSymbolicLink()) throw new Error("工作空间包含链接，无法完整确认引用，已停止清理");
         if (entry.isDirectory()) { if (child !== root) await scan(child); }
         else if (entry.isFile() && /\.(json|jsonl|md|markdown|txt|csv)$/i.test(entry.name)) {
+          // 与链接处理一致：读不动就停止清理，不整读超大文本，否则一次回收可能耗尽内存把接口打挂。
+          if ((await stat(child)).size > 32 * 1024 * 1024) throw new Error(`文本文件 ${entry.name} 超过 32 MB，无法完整确认引用，已停止清理`);
           const text = await readFile(child, "utf8");
           if (/\.json$/i.test(entry.name)) JSON.parse(text);
           if (/\.jsonl$/i.test(entry.name)) for (const line of text.split(/\r?\n/)) if (line.trim()) JSON.parse(line);

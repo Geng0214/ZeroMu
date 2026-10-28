@@ -1,4 +1,5 @@
 import { t, translateMessage } from "@/lib/i18n";
+import { assertPublicUrl } from "@/lib/publicUrl";
 import { mkdir, readFile, realpath, stat, withFileAccess } from "@toonflow/file";
 import { createHash } from "node:crypto";
 import { join, relative } from "node:path";
@@ -95,10 +96,25 @@ export async function readReference(cwd: string, reference: MediaReference, medi
   return { type: "base64", data: bytes.toString("base64"), mimeType };
 }
 
-async function downloadAsset(url: string, signal?: AbortSignal) {
-  if (!/^https?:\/\//i.test(url)) invalid("生成结果必须使用 HTTP 或 HTTPS 地址");
-  const response = await fetch(url, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120000)]) : AbortSignal.timeout(120000) });
-  if (!response.ok) throw new Error(t`下载生成结果失败（HTTP ${response.status}）`);
+async function downloadAsset(value: string, signal?: AbortSignal) {
+  // 渠道返回的地址同样要过出网校验；改为手动跟随重定向，逐次复验目标，避免被引导到本机或内网地址。
+  let url = assertPublicUrl(value, "生成结果地址");
+  const timeout = AbortSignal.timeout(120000);
+  const abortSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  let response: Response | undefined;
+  for (let redirects = 0; ; redirects++) {
+    response = await fetch(url, { redirect: "manual", signal: abortSignal, headers: { "user-agent": "ZEROMU/2.0", accept: "*/*" } });
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      await response.body?.cancel();
+      if (redirects >= 5) invalid("生成结果重定向超过 5 次");
+      const location = response.headers.get("location");
+      if (!location) invalid("生成结果重定向缺少目标地址");
+      url = assertPublicUrl(location, "生成结果重定向地址");
+      continue;
+    }
+    break;
+  }
+  if (!response?.ok) throw new Error(t`下载生成结果失败（HTTP ${response.status}）`);
   if (Number(response.headers.get("content-length")) > maxMediaSize) {
     await response.body?.cancel();
     invalid("生成文件不能超过 100 MB");

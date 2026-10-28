@@ -6,7 +6,7 @@
         <section class="showcase" aria-label="创作灵感推荐" aria-roledescription="轮播图">
           <div class="slideStage"><article v-for="(slide, index) in slides" :key="slide.title" class="featureSlide" :class="slidePosition(index)" :aria-hidden="index !== activeSlide">
             <img v-if="slide.image" class="sceneImage" :src="slide.image" alt="" :fetchpriority="index === 0 ? 'high' : 'auto'" />
-            <div v-else class="storyFrames" aria-hidden="true"><span>构思</span><i></i><span>分镜</span><i></i><span>成片</span></div>
+            <div v-else class="storyFrames" aria-hidden="true"><span>构思</span><i></i><span>镜头</span><i></i><span>成片</span></div>
             <div class="slideShade"></div><div class="slideCopy"><h1 v-if="index === 0">{{ slide.title }}</h1><h2 v-else>{{ slide.title }}</h2><p>{{ slide.detail }}</p><button :tabindex="index === activeSlide ? 0 : -1" @click="selectMode(slide.mode)">{{ slide.action }}<icon-arrow-right :size="17" /></button></div>
           </article><button class="carouselArrow previous" aria-label="上一条推荐" @click="changeSlide(-1)"><icon-chevron-left :size="22" /></button><button class="carouselArrow next" aria-label="下一条推荐" @click="changeSlide(1)"><icon-chevron-right :size="22" /></button></div>
           <div class="slideDots" aria-label="选择推荐"><button v-for="(slide, index) in slides" :key="slide.title" :class="{ active: index === activeSlide }" :aria-label="slide.title" :aria-pressed="index === activeSlide" @click="activeSlide = index"></button></div>
@@ -86,7 +86,7 @@ const promptPlaceholder = computed(() => modes.find(mode => mode.id === currentM
 const slides = [
   { title: "让想象，成为第一幕", detail: "从一句灵感出发，在画布里串联故事、镜头与声音。", image: mountainScene, mode: "home", action: "开始创作" },
   { title: "把光影写进故事", detail: "定下场景与角色，探索属于你的电影感画面。", image: cityScene, mode: "image", action: "构思画面" },
-  { title: "你的故事，自由生长", detail: "画布 · 分镜 · AI 助手，连接每一次创作。", image: "", mode: "video", action: "规划短片" },
+  { title: "你的故事，自由生长", detail: "画布 · 镜头 · AI 助手，连接每一次创作。", image: "", mode: "video", action: "规划短片" },
 ];
 function openSettings(panel = "ui") { settingsPanel.value = panel; settingsVisible.value = true; }
 function scrollTo(section?: HTMLElement) { section?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" }); }

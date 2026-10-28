@@ -1,0 +1,29 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  static:
+    name: 类型检查与生成物同步
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: 全工作区类型检查
+        run: bun run typecheck
+      - name: 路由表与接口文件保持同步
+        working-directory: apps/server
+        run: |
+          bun run routes
+          if ! git diff --quiet --exit-code src/router.ts; then
+            echo "src/router.ts 与 routes/ 下的接口文件不一致，请在 apps/server 执行 bun run routes 后一并提交。"
+            git --no-pager diff -- src/router.ts
+            exit 1
+          fi

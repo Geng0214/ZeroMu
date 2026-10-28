@@ -660,27 +660,6 @@
   "Agent 设置保存失败，请重试": [
     "apps/web/src/components/agent/settingsDialog.vue"
   ],
-  "选择技能": [
-    "apps/web/src/components/agent/skillMenu.vue"
-  ],
-  "技能指令": [
-    "apps/web/src/components/agent/skillMenu.vue"
-  ],
-  "正在加载技能…": [
-    "apps/web/src/components/agent/skillMenu.vue"
-  ],
-  "没有匹配的技能": [
-    "apps/web/src/components/agent/skillMenu.vue"
-  ],
-  "暂无可用技能": [
-    "apps/web/src/components/agent/skillMenu.vue"
-  ],
-  "加载技能失败": [
-    "apps/web/src/components/agent/skillMenu.vue"
-  ],
-  "加载技能失败，请重新打开重试": [
-    "apps/web/src/components/agent/skillMenu.vue"
-  ],
   "文本附件不能超过 100000 字符": [
     "apps/web/src/components/agent/textAttachments.ts"
   ],
@@ -754,10 +733,10 @@
     "apps/web/src/components/settings/index.vue",
     "apps/server/src/routes/settings/save.ts"
   ],
-  "切换深色": [
+  "切换幕黑夜间主题": [
     "apps/web/src/components/appHeader.vue"
   ],
-  "切换浅色": [
+  "切换暖纸日间主题": [
     "apps/web/src/components/appHeader.vue"
   ],
   "无限画布": [
@@ -2231,13 +2210,11 @@
   "外观模式": [
     "apps/web/src/components/settings/panels/ui.vue"
   ],
-  "浅色": [
-    "apps/web/src/components/settings/panels/ui.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasAppearance.vue"
+  "暖纸 · 日间": [
+    "apps/web/src/components/settings/panels/ui.vue"
   ],
-  "深色": [
-    "apps/web/src/components/settings/panels/ui.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasAppearance.vue"
+  "幕黑 · 夜间": [
+    "apps/web/src/components/settings/panels/ui.vue"
   ],
   "主题颜色": [
     "apps/web/src/components/settings/panels/ui.vue"
@@ -3508,8 +3485,10 @@
   "构思": [
     "apps/web/src/pages/home/index.vue"
   ],
-  "分镜": [
-    "apps/web/src/pages/home/index.vue"
+  "镜头": [
+    "apps/web/src/pages/home/index.vue",
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue",
+    "apps/server/src/utils/production/schema.ts"
   ],
   "成片": [
     "apps/web/src/pages/home/index.vue"
@@ -4406,7 +4385,7 @@
   "剪辑器已就绪": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "先创建制作单元，再把已采用的视频载入片段；AI 智能剪辑会根据分镜文字给出粗剪建议。": [
+  "先创建制作单元，再把已采用的视频载入片段；AI 智能剪辑会根据片段的镜头文案给出粗剪建议。": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "新建制作单元": [
@@ -4469,7 +4448,7 @@
   "模型只接收镜头标题、故事、对白、提示词与剪辑参数，不会上传视频文件。建议只修改下方草稿；保存后才会用于预览和导出。": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "先在分镜中采用视频，再载入片段。图片候选不会自动转换为视频。": [
+  "先在画布中采用视频，再载入片段。图片候选不会自动转换为视频。": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "成片片段顺序": [
@@ -4796,10 +4775,6 @@
   ],
   "· 需调整": [
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "镜头": [
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue",
-    "apps/server/src/utils/production/schema.ts"
   ],
   "媒体类型": [
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
@@ -5180,6 +5155,12 @@
     "apps/web/src/pages/workspace/panels/canvas/components/canvasAppearance.vue"
   ],
   "图片信息": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasAppearance.vue"
+  ],
+  "暖纸": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasAppearance.vue"
+  ],
+  "幕黑": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasAppearance.vue"
   ],
   "点": [
@@ -5966,10 +5947,6 @@
   "设置保存失败，请稍后重试": [
     "apps/web/src/stores/settings.ts"
   ],
-  "项目已不在列表中，请刷新后重试": [
-    "apps/web/src/stores/workspace.ts",
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
   "团队已禁用，不能接收新消息": [
     "apps/server/src/agent/a2a/index.ts"
   ],
@@ -6475,6 +6452,9 @@
   "字段 {0} {1}": [
     "apps/server/src/lib/middleware.ts"
   ],
+  "地址": [
+    "apps/server/src/lib/publicUrl.ts"
+  ],
   "成功": [
     "apps/server/src/lib/responseFormat.ts"
   ],
@@ -6753,15 +6733,6 @@
   ],
   "工具已卸载": [
     "apps/server/src/routes/tools/uninstall.ts"
-  ],
-  "回收目录已清空": [
-    "apps/server/src/routes/workspace/clearTrash.ts"
-  ],
-  "回收条目已彻底删除": [
-    "apps/server/src/routes/workspace/removeTrash.ts"
-  ],
-  "项目已从回收目录还原": [
-    "apps/server/src/routes/workspace/restoreTrash.ts"
   ],
   "只能预览文件": [
     "apps/server/src/routes/workspaces/files/preview.ts"
@@ -7548,7 +7519,16 @@
   "参考媒体类型须为 {0}": [
     "apps/server/src/utils/media/generation.ts"
   ],
-  "生成结果必须使用 HTTP 或 HTTPS 地址": [
+  "生成结果地址": [
+    "apps/server/src/utils/media/generation.ts"
+  ],
+  "生成结果重定向超过 5 次": [
+    "apps/server/src/utils/media/generation.ts"
+  ],
+  "生成结果重定向缺少目标地址": [
+    "apps/server/src/utils/media/generation.ts"
+  ],
+  "生成结果重定向地址": [
     "apps/server/src/utils/media/generation.ts"
   ],
   "下载生成结果失败（HTTP {0}）": [
@@ -9553,13 +9533,7 @@
   "预览链接已过期，请刷新结果": [
     "apps/server/src/utils/workspace/preview.ts"
   ],
-  "请输入有效的项目名称": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
   "保存路径中包含链接或非文件夹内容，请选择普通文件夹": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "回收目录中同名条目过多，请先清理 zeromuTrash": [
     "apps/server/src/utils/workspace/projects.ts"
   ],
   "工作空间记录无效，请重新选择完整的工作空间": [
@@ -9584,51 +9558,6 @@
     "apps/server/src/utils/workspace/projects.ts"
   ],
   "工作空间初始化回滚失败": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "项目编号已超出范围": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "我的项目": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "无限画布1": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "项目必须是普通文件夹": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "不能删除应用数据目录或工作空间根目录": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "项目已变更，请刷新项目列表后重试": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "项目目录已变更，请刷新项目列表后重试": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "回收目录位于工作空间文件夹内部，请先检查工作空间结构": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "项目重命名回滚失败": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "工作空间目录不存在，请重新选择": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "回收条目名无效": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "回收条目已不存在，请刷新后重试": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "回收条目越出回收目录，已拒绝": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "回收条目已变更，请刷新后重试": [
-    "apps/server/src/utils/workspace/projects.ts"
-  ],
-  "还原目标不在工作空间内，已拒绝": [
     "apps/server/src/utils/workspace/projects.ts"
   ],
   "安装链接无效": [

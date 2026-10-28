@@ -101,4 +101,4 @@ const card = await client.getAgentCard();
 
 ## 验证
 
-脚手架修改后运行 `bun run --cwd packages/teamScaffold typecheck`，示例执行 `bun run --cwd packages/teams/storyboardTeam build`。构建本身会检查所有成员引用、资源限制和发布内容；实际成员执行、授权和模型调用仍需由宿主联调。
+脚手架修改后运行 `bun run --cwd packages/teamScaffold typecheck`，示例团队已随分镜功能撤除，`packages/teams/` 当前为空；脚手架改动只需运行自身的 typecheck。构建本身会检查所有成员引用、资源限制和发布内容；实际成员执行、授权和模型调用仍需由宿主联调。
