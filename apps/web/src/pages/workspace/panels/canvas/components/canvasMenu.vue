@@ -182,7 +182,10 @@ async function applyCanvas(canvasId: string, directory: string, signal?: AbortSi
     return;
   }
   if (!nextCanvas.flow) {
-    let data = await useWorkspaceFiles(directory).readJson<Partial<NonNullable<Canvas["flow"]>> & { toonflowCanvas?: boolean } | null>(nextCanvas.id);
+    const files = useWorkspaceFiles(directory);
+    // 读磁盘时一起记下最后修改时间，供下面判断确认框挂起期间磁盘是否已被其他窗口改写。
+    const disk = await files.readJsonInfo<Partial<NonNullable<Canvas["flow"]>> & { toonflowCanvas?: boolean } | null>(nextCanvas.id);
+    let data = disk.data;
     checkCanvasDirectory(directory, signal);
     if (data?.toonflowCanvas !== true || !Array.isArray(data.nodes) || !Array.isArray(data.edges) || !data.viewport
       || ![data.viewport.x, data.viewport.y, data.viewport.zoom].every(Number.isFinite) || data.viewport.zoom <= 0) throw new Error("画布文件格式无效");
@@ -193,10 +196,21 @@ async function applyCanvas(canvasId: string, directory: string, signal?: AbortSi
       try { draft = JSON.parse(backup); validateCanvas(draft?.data); }
       catch { draft = undefined; ElMessage.warning("本地画布备份无法读取，已打开磁盘版本"); }
       if (draft) {
-        const restore = await ElMessageBox.confirm(`发现 ${new Date(draft.savedAt).toLocaleString()} 的未保存修改，是否恢复？`, "恢复画布", { confirmButtonText: "恢复修改", cancelButtonText: "使用磁盘版本", showClose: false, closeOnClickModal: false, closeOnPressEscape: false }).then(() => true, () => false);
-        if (restore) { validateCanvas(draft.data); await useWorkspaceFiles(directory).writeJson(nextCanvas.id, draft.data); data = draft.data; }
-        clearCanvasDraft(directory, nextCanvas.id, backup);
+        const restore = await ElMessageBox.confirm(`发现 ${new Date(draft.savedAt).toLocaleString()} 的未保存修改，是否恢复？`, "恢复画布", { confirmButtonText: "恢复修改", cancelButtonText: "使用磁盘版本", type: "warning", showClose: false, closeOnClickModal: false, closeOnPressEscape: false }).then(() => true, () => false);
         checkCanvasDirectory(directory, signal);
+        // 确认框可能挂起任意久，期间其他窗口已保存同一张画布；恢复前先确认磁盘还是刚才读到的那份。
+        // ACT: Last-Modified 粒度 1 秒，同一秒内的并发写入判不出来；彻底防需要 If-Unmodified-Since 或画布版本号。
+        const latest = await files.readJsonInfo<Partial<NonNullable<Canvas["flow"]>> & { toonflowCanvas?: boolean }>(nextCanvas.id);
+        checkCanvasDirectory(directory, signal);
+        const changed = latest.modifiedAt !== disk.modifiedAt;
+        if (restore && changed) {
+          // 此时写入会覆盖其他窗口刚保存的结果，因此保留本地备份，改用最新磁盘版本打开。
+          ElMessage.warning("该画布已被其他窗口保存，本地备份未恢复，已改用磁盘版本");
+        } else {
+          if (restore) { validateCanvas(draft.data); await files.writeJson(nextCanvas.id, draft.data); data = draft.data; }
+          clearCanvasDraft(directory, nextCanvas.id, backup);
+        }
+        if (changed) data = latest.data;
       }
     }
     validateCanvas(data);
