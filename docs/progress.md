@@ -24,6 +24,8 @@
 
 另记一处同类未改：`apps/web/src/pages/assets/materialCollection.vue` 的删除素材仍是硬删且文案写明不可撤销。它与画布删除不同类——素材是媒体原件，量大且可能被多处引用，移入回收等于把刚删的体积继续堆在工作空间里，而回收站管理界面已随两级结构撤除。要做需要作者定方向，不自行改。
 
+保留名与回收目录的边界也在产物上回归核过一遍：`mkdir projectData/drafts`、`PUT write library/metadata.json`、`write promptLibrary/library.json`、`DELETE zeromuWorkspace.json` 四种对受保护路径的操作都返回 409 且给出可执行的解释；同一台实例上 `mkdir zeromuTrash`、把画布改名进 `zeromuTrash/` 返回 200，改名进 `projectData/drafts/` 因该目录根本无法创建而失败——也就是说本轮把 `zeromuTrash` 移出保留名之后，其余保留保护一条都没松动，只有画布回收这一条按设计放行。
+
 ## 2026-10-28 撤除 AI 分镜团队与分镜草案通道
 
 作者决定连 AI 侧一起撤。删除 `packages/teams/storyboardTeam` 整个团队包（`team.json`、三名成员文档、内置技能与 readme），删除 Agent 工具 `proposeStoryboardDraft`（`agent/tools/index.ts`，它此前直接调 `proposeStoryboard` 记录操作），并从记录操作联合里删掉 `proposeStoryboard` 与 `acceptStoryboard` 两条及其实现分支。`createProject` 随工具删除成为无用导入，一并去掉。
