@@ -1,5 +1,23 @@
 # 当前开发进度
 
+## 2026-10-28 深度审计后的安全、数据与构建修复
+
+对源码做一轮审计后按项修掉，共十二个提交，未推送。
+
+出网隔离：`webFetch` 与素材下载改手动跟随重定向、逐跳复验目标；本机实测时发现两处仍能绕过字面量判断的写法并补上——`64:ff9b::/96` 与 `2002::/16` 把 IPv4 藏进 IPv6（改为先把 IPv6 展开八段再取内嵌 IPv4 过私网检查，展不开按内部地址拒绝），以及 `localhost.` 结尾点与 `ip4-localhost`、`ip6-localhost`、`localhost.localdomain` 别名（先剥结尾点再比对）。服务端 `lib/publicUrl.ts` 与工具侧副本同规则同改，对同一组用例判定一致：二十种本机与内网写法全拦，`example.com.`、`8.8.8.8.`、`localhost.com`、公网 IPv6 等不误伤。凭证静态保护扩到 `/settings/mcp/token` 与 `/a2a/token`。
+
+数据保护：恢复画布未保存修改前先核对磁盘版本——确认框可挂起任意久，旧逻辑用挂起前的快照判断并在恢复后无条件清掉本地备份；现在恢复前重读一次，磁盘已变则保留备份并改用最新磁盘版本，未变才写回。配套的 `/read` 新增毫秒修改时间头（`Last-Modified` 只有整秒，同一秒内的并发写判不出来）。删除画布改为把画布文件改名进工作空间 `zeromuTrash/`（带时间戳、撞名不覆盖，改名失败才退回直接删除），独占节点素材仍按原引用核对结果删除；`zeromuTrash` 原是已撤除的项目回收站保留名，留着会让画布自己的写入被 409 挡掉，故移出保留名单。Agent 的文件写入、改名、删除前增加占用检查，正在画布或文档里打开的路径直接拒绝。
+
+构建与检查：`bun run build` 纳入 `build:nodes`，服务端构建先建输出目录；独立入口端口改读 `TOONFLOW_PORT` 并在监听失败时给出可执行提示（Bun 会在 `error` 后仍补发 `listening`，用标志避免成败同现）；桌面主进程补 `unhandledRejection`/`uncaughtException` 记录到可寻址的日志路径。CI 加两道漂移门：路由表与接口文件、消息字典与界面文案——后者正是本轮暴露的漏登记形状（改了文案没重跑 extract，七条新串静默落在字典外）。
+
+语言包：把抽取范围临时扩到 `apps/` 与 `packages/` 全部 `src`，键集合仍是同一套，据此判定二十份译文字典里的 597 条键再也无法由本仓库源码产生，全部剪除；字典正文由 2.52 MB 减到 1.85 MB。当前生效文案 3213 条，`en` 有 1315 条，1899 条无译文按既有回退显示源码中文——是否补翻译或收起语言选项仍待作者定方向。
+
+核查后不做的三项：原子写不留残——`writeAtomic` 只要临时文件已建出就无条件 `unlink`，实测覆盖成功、`exclusive` 撞已存在目标、目录不存在、同步版四种情形都不留 `.write-*.tmp` 且目标内容未被破坏，全机 data 目录与工作空间也搜不到残留，唯一漏网是被强杀（代码里已有同义注记），故不加启动清扫以免删掉别的窗口正在写的临时文件；媒体缩略图缓存本就有 1000 条上限加 60 秒节流的修剪，无需另做驱逐；`typescript` 双版本是硬约束，本机 7.0.2 只提供 `bin/tsc` 与 Go 侧 `dist/vendor`，不再导出 JS 编译器 API，而 `vue-tsc@3.3.11` 要 patch 那个 API，web 系必须留 6.x。依赖清点结果：64 个外部依赖按包名精确匹配自有代码引用，未被引用 0 个；`build/server` 82 MB 中 65 MB 是背景移除必需且锁 1.30.0 版本的 `onnxruntime-node`，由构建脚本刻意拷贝并带许可证，不可删。TOCTOU 的锁内二次校验明确放弃：这条链要求回环、同源与 `x-toonflow-workspace` 头，能利用的人本来就能往工作空间目录写文件，不值得为八条路由重排。
+
+验证：全工作区 25 个包 `bun run typecheck` 均退出 0（含本轮之后单独跑的 web/server/desktop）；`bun run build` 两次退出 0；`bun run routes` 与重跑 extract 对 HEAD 无差异，即两道新 CI 门当前为绿。真机 HTTP：同一秒内连续读取，`Last-Modified` 三值相同而毫秒头三值互异，源码运行与 `build/server` 产物皆然。真界面（独立端口 + 干净 data 目录 + 临时工作空间，跑 `build/web` 产物）实测画布恢复两个分支——并发写入时磁盘保持对方五个节点、弹冲突提示、本地备份仍在；无并发时草稿写回三个节点并清空备份——以及两条删除路径均落进 `zeromuTrash`、列表与提示正确。真实安装目录结构下驱动 `createWindowsUpdater`：摘要一致时走到退出批准且缓存保留，摘要被改动时先抛出不一致提示、一次未请求退出、tar 与准备记录同时清除。
+
+仍属未验：桌面异常兜底需要真 Electrobun 宿主才能触发，只到实现与类型检查；`downloadAsset` 的逐跳复验在本机做不了——Clash Fake-IP 把 `127.0.0.1.nip.io` 解析成 `28.0.0.6`，取不到一个既能连通本机又允许通过字面量检查的首跳，只有代码核对；本轮改动尚未装进 `work/native228`，因为工作区还有作者未完成的换装改动会一起进产物；`data/` 里 9.6 MB 已确认零源码引用的旧验证产物（66 份 `serviceLogs`、六个 `*Review`、`legacyModelBackup`、`speechPreview`、`assetMetadata`）未删除，等作者授权；更新链路的传输完整性与缓存校验已闭合，发布者签名仍待作者选择代码签名证书或自管密钥（后者会要求重发一次现有产物）。
+
 ## 2026-10-28 撤除 AI 分镜团队与分镜草案通道
 
 作者决定连 AI 侧一起撤。删除 `packages/teams/storyboardTeam` 整个团队包（`team.json`、三名成员文档、内置技能与 readme），删除 Agent 工具 `proposeStoryboardDraft`（`agent/tools/index.ts`，它此前直接调 `proposeStoryboard` 记录操作），并从记录操作联合里删掉 `proposeStoryboard` 与 `acceptStoryboard` 两条及其实现分支。`createProject` 随工具删除成为无用导入，一并去掉。
