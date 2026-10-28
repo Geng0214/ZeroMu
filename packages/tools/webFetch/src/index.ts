@@ -49,8 +49,9 @@ function tailIPv4(groups: number[], offset: number) {
 }
 
 function internalHost(host: string) {
-  const bare = host.replace(/^\[|\]$/g, "").toLowerCase();
-  if (bare === "localhost" || bare.endsWith(".localhost") || bare === "metadata.google.internal") return true;
+  // 去掉最外层方括号与结尾点：结尾点形式（localhost.）同样解析到回环。
+  const bare = host.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+  if (/^(?:ip[46]-)?localhost(?:\.localdomain)?$/.test(bare) || bare.endsWith(".localhost") || bare === "metadata.google.internal") return true;
   if (!bare.includes(":")) return privateIPv4(bare);
   if (bare === "::1" || bare === "::") return true;
   const groups = ipv6Groups(bare);
