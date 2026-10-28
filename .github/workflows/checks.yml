@@ -27,3 +27,11 @@ jobs:
             git --no-pager diff -- src/router.ts
             exit 1
           fi
+      - name: 消息字典与界面文案保持同步
+        run: |
+          bun run --filter '@toonflow/i18n' extract
+          if ! git diff --quiet --exit-code packages/i18n/src/locales/zhCn.json packages/i18n/src/messageSources.json; then
+            echo "zhCn.json 或 messageSources.json 落后于源码文案，请在 packages/i18n 执行 bun run extract 后一并提交。"
+            git --no-pager diff --stat -- packages/i18n/src/locales/zhCn.json packages/i18n/src/messageSources.json
+            exit 1
+          fi
