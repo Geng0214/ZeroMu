@@ -10,6 +10,8 @@ bun run start
 
 默认地址 `http://127.0.0.1:8091`，无需 `.env` 配置；需要对外监听或修改端口时，修改 `src/index.ts` 的 `host`、`port`。桌面构建的更新地址应指向客户端可访问的服务器地址。`bun run dev` 会监视源码。
 
+注意更新端逐跳校验协议：桌面客户端只接受 HTTPS 更新地址，仅回环主机名（`localhost`、`127.0.0.1`、`[::1]`）允许 HTTP 供本机测试，且一旦起点是 HTTPS 就不允许被重定向降级为 HTTP。因此对外部署要放在 HTTPS 之后（自建证书或用反代），直接把这台服务以 `http://<内网 IP>:8091` 填进更新地址会被客户端拒绝。
+
 ## 应用装配
 
 `src/app.ts` 的 `createApp(publicDirectory)` 负责静态下载与统一错误处理，`src/index.ts` 只负责目录准备和监听。JSON 错误响应使用 `src/lib/responseFormat.ts`，格式为 `{ code, data, message }`。命令行发布脚本位于 `scripts/publish.ts`。

@@ -9794,6 +9794,9 @@
   "Windows 保存窗口失败": [
     "apps/desktop/src/saveFileDialogWorker.ts"
   ],
+  "更新地址不能包含账号或密码，请填写不含凭据的 HTTPS 地址。": [
+    "apps/desktop/src/update/fetchUpdateArtifact.ts"
+  ],
   "更新下载仅允许 HTTPS；本机测试允许 HTTP，且不允许从 HTTPS 降级。": [
     "apps/desktop/src/update/fetchUpdateArtifact.ts"
   ],

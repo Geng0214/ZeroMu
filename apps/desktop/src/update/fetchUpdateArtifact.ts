@@ -4,7 +4,9 @@ export default async function fetchUpdateArtifact(input: URL, signal: AbortSigna
   let secure = url.protocol === "https:";
   for (let redirects = 0; redirects <= 5; redirects++) {
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-    if (url.username || url.password || !(url.protocol === "https:" || !secure && url.protocol === "http:" && local)) {
+    // ACT: 三种拒绝理由分开说，带账号密码时提示协议问题会把人往错误方向查。
+    if (url.username || url.password) throw new Error("更新地址不能包含账号或密码，请填写不含凭据的 HTTPS 地址。");
+    if (!(url.protocol === "https:" || !secure && url.protocol === "http:" && local)) {
       throw new Error("更新下载仅允许 HTTPS；本机测试允许 HTTP，且不允许从 HTTPS 降级。");
     }
     secure ||= url.protocol === "https:";
