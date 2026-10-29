@@ -238,7 +238,10 @@ watch(senderElement, (element, _previous, onCleanup) => {
   const insertNodes = chatEditor.insertNodes.bind(chatEditor);
   chatEditor.insertNodes = async nodes => {
     // 选区粘贴会先异步删除，再插入；关闭输入框后不再创建并聚焦新节点。
-    if (sender === instance && editor.isConnected) await insertNodes(nodes);
+    if (sender !== instance || !editor.isConnected) return;
+    // ACT: 库的粘贴处理会把剪贴板里的 application/chat-nodes 直接交给 insertNodes，绕过 normalizeModel，
+    // 而 Custom 标签的 html 是拼进 innerHTML 渲染的——粘贴一次就执行一次，所以这条入口也要过同一道闸门。
+    await insertNodes(nodes.length ? normalizeModel(nodes) : nodes);
   };
   editor.setAttribute("role", "textbox");
   editor.setAttribute("aria-label", "生成提示词");

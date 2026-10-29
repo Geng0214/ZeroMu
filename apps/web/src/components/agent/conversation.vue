@@ -663,6 +663,15 @@ watch(senderElement, (element, _previous, onCleanup) => {
   });
   sender = instance;
   if (!props.active || locked.value) instance.disable();
+  // ACT: 库的粘贴处理会把剪贴板里的 application/chat-nodes 原样交给 insertNodes，而 Custom 标签的 html
+  // 是直接拼进 innerHTML 渲染的——粘贴一行就执行一次。这个输入框只产生 Write/Mention，从不产生 Custom，
+  // 所以在这里丢掉 Custom 标签，其余标签原样保留；节点侧同名闸门见 nodeScaffold 的 promptInput.vue。
+  const chatEditor = instance.chatEditor as typeof instance.chatEditor & { insertNodes(nodes: AnyTagProps[][]): Promise<void> };
+  const insertNodes = chatEditor.insertNodes.bind(chatEditor);
+  chatEditor.insertNodes = async nodes => {
+    const safe = nodes.map(line => line.filter(tag => tag.type !== "Custom")).filter(line => line.length);
+    if (safe.length) await insertNodes(safe);
+  };
   instance.bus.on("agentConversation", xSender.EventSet.EVENT_COMMON_SEND, () => void submitMessage());
   instance.bus.on("agentConversation", xSender.EventSet.EVENT_COMMON_CHANGE, () => {
     const targets: typeof draftMentionTargets.value = [];
