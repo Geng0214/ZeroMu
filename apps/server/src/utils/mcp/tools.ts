@@ -9,6 +9,7 @@ import { createAgentTools } from "@/agent/tools";
 import { run as runAgent } from "@/agent";
 import conf from "@/utils/conf";
 import { assertFileNotOpen, callControl, getConnection, listConnections } from "@/utils/mcp/control";
+import { assertProductionWrite } from "@/utils/production/format";
 import { appOperations, runAppOperation } from "@/utils/mcp/operations";
 import { listTools } from "@/utils/plugins/tools";
 import { isWithin, lockWorkspaceFiles, protectWorkspaceRoot, renameWorkspaceFile, resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
@@ -152,6 +153,10 @@ export async function getMcpTools(): Promise<McpTool[]> {
       return { path: args.path, base64: (await readFile(source.path, { signal })).toString("base64") };
     }
     protectWorkspaceRoot(directory!, source.path);
+    // ACT: 与 HTTP 侧同一道保留名校验，否则 Agent 能删改 library、projectData 这些由功能管理的记录，
+    // 而 /api/workspaces/files/* 同类操作是 409 拒绝的——两条入口的门必须一样高。
+    const recordManaged = args.action === "remove" || args.action === "rename";
+    await assertProductionWrite(directory!, recordManaged && args.target ? [args.path, args.target] : [args.path], recordManaged);
     await assertFileNotOpen(directory!, args.path);
     const destination = args.action === "rename" && args.target ? await resolveWorkspacePath(directory!, args.target) : undefined;
     if (args.action === "rename" && !destination) throw new Error("重命名需要提供 args.target");
