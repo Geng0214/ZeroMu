@@ -73,7 +73,10 @@ function normalizeModel(value: AnyTagProps[][]): AnyTagProps[][] {
       const template = document.createElement("template");
       template.innerHTML = tag.html;
       const id = template.content.querySelector<HTMLElement>(".imageReference[data-reference-id]")?.dataset.referenceId;
-      if (!id) return [tag];
+      // ACT: 认不出参考 id 的 Custom 标签必须丢掉，不能原样带回。第三方编辑器是把
+      // tag.html 直接拼进 innerHTML 渲染的（Write/Input 有转义，Custom 没有），
+      // 而 promptModel 会随画布 JSON 落盘——放过一次就等于让一个画布文件在渲染进程里执行脚本。
+      if (!id) return [];
       const reference = props.references.find(item => item.id === id);
       if (!reference) return [];
       return [{ type: "Custom", html: `<span style="display: inline-block;">${referenceHtml(reference)}</span>` }];
