@@ -8,6 +8,8 @@ import { hasProjectLayout, projectPath } from "@/utils/workspace/projectLayout";
 import conf from "@/utils/conf";
 import { currentProviderRevision, effectiveMediaRequest, generateMedia, isGeneratingMedia } from "@/utils/media/generation";
 import { lockWorkspaceFiles, resolveWorkspacePath } from "@/utils/workspace/files";
+import { redactCredentialText } from "@/utils/media/credentialText";
+import { getMediaProviderApiKey } from "@/utils/media/provider";
 import { readProject } from "@/utils/production/format";
 import { directorTaskSource } from "@/utils/production/director";
 import { backgroundRemovalTaskSource } from "@/utils/production/backgroundRemoval";
@@ -24,6 +26,12 @@ type PreparedTask = { request: MediaGenerationRequest; providerRevision: string;
 const running = new Map<string, Promise<void>>();
 const queued = new Map<string, MediaTask>();
 const channelActive = new Map<string, number>();
+// ACT: 记录失败原因时把本渠道的密钥一起交给遮盖函数——供应商有时会在错误正文里回显凭据，
+// 这段文本会写进任务记录并在任务中心显示。读密钥失败不能反过来吃掉原始错误，所以静默返回空串。
+function readProviderKey(id: string) {
+  try { return getMediaProviderApiKey(id); }
+  catch { return ""; }
+}
 export const sourceSchema = z.strictObject({
   kind: z.enum(["studio", "node", "agent", "legacy", "batch"]),
   batchId: z.uuid().optional(), batchItemId: z.uuid().optional(),
@@ -172,7 +180,7 @@ function execute(task: MediaTask) {
     } catch (cause) {
       task.status = !(cause as { submissionRejected?: boolean })?.submissionRejected && (Object.values(task.checkpoints).some(item => !item.complete) || task.phase === "submission") ? "unknown"
         : Object.keys(task.saved).length ? "partial" : "failed";
-      task.error = cause instanceof Error ? cause.message : "生成失败";
+      task.error = redactCredentialText(cause instanceof Error ? cause.message : "生成失败", [readProviderKey(task.request.providerId)]);
       task.results = Object.values(task.saved);
     }
     task.collectionPending = !!(task.source.directorShotId || task.source.imageEdit || task.source.kind === "batch") && !!task.source.shotId && !!task.results.length;

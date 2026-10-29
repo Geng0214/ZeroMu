@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { loadMediaProviderSource } from "@/utils/media/provider";
+import { redactCredentialText } from "@/utils/media/credentialText";
 import { t, translateError } from "@/lib/i18n";
 
 export const providerDebugSchema = {
@@ -36,10 +37,8 @@ export async function runProviderSource(
       if (typeof item === "string" && item.length > 4000) return t`[${item.length} 个字符]`;
       return item;
     }, 2) ?? "";
-    for (const secret of secrets) text = text.replaceAll(secret, "••••••");
-    return text.replace(/(Bearer\s+)[^\s"'<>]+/gi, "$1••••••")
-      .replace(/([?&](?:api.?key|token|secret|password|signature)=)[^&\s"']*/gi, "$1••••••")
-      .slice(0, 16000);
+    text = redactCredentialText(text, secrets);
+    return text.slice(0, 16000);
   }
   function bodyText(body: unknown) {
     if (typeof body !== "string") return body ? t`[二进制或表单请求体]` : "";
