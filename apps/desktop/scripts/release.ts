@@ -31,6 +31,10 @@ const prefix = `stable-${platform}-${process.arch}`;
 const manifestName = `${prefix}-update.json`;
 const manifestUrl = `${desktopConfig.release.baseUrl.replace(/\/+$/, "")}/${manifestName}`;
 if (existsSync(releaseDir)) throw new Error(`版本已保留，请使用新版本号：${releaseDir}`);
+// ACT: 私钥在跑昂贵的打包之前就检查到位——否则要等 `package:desktop` 全跑完才报缺钥匙，白耗六七分钟。
+const signingKeyPath = process.env.ZEROMU_UPDATE_SIGN_KEY;
+if (!signingKeyPath) throw new Error("缺少环境变量 ZEROMU_UPDATE_SIGN_KEY，指向 bun run apps/updateServer/scripts/makeSigningKey.ts 生成的私钥；应用端只安装带 .sig 的更新文件。");
+const signingKey = createPrivateKey(readFileSync(resolve(signingKeyPath)));
 
 let previousResponse: Response | undefined;
 if (!values.initial) {
@@ -104,13 +108,7 @@ for (const name of names) {
 mkdirSync(releasesDir, { recursive: true });
 mkdirSync(releaseDir);
 // ACT: 签名在这一步一次做完，GitHub Releases 与独立更新服务器两条下游都直接带 .sig 走；
-// 签的是文件本身的字节，与 apps/desktop/src/update/updateSignature.ts 的校验一一对应。
-const signingKeyPath = process.env.ZEROMU_UPDATE_SIGN_KEY;
-if (!signingKeyPath) {
-  rmSync(releaseDir, { recursive: true });
-  throw new Error("缺少环境变量 ZEROMU_UPDATE_SIGN_KEY，指向 bun run apps/updateServer/scripts/makeSigningKey.ts 生成的私钥；应用端只安装带 .sig 的更新文件。");
-}
-const signingKey = createPrivateKey(readFileSync(resolve(signingKeyPath)));
+// 签的是文件本身的字节，与 apps/desktop/src/update/updateSignature.ts 的校验一一对应，私钥已在开头校验过。
 try {
   for (const name of [...names, manifestName]) {
     const source = join(artifactDir, name);
