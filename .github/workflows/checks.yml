@@ -27,13 +27,23 @@ jobs:
             git --no-pager diff -- src/router.ts
             exit 1
           fi
-      - name: 消息字典与界面文案保持同步
-        # 字典顺序取自同版本 Bun 的 zh-CN 排序，运行器与本机 Bun 版本由 packageManager 锁定。
-        # 若将来升级 Bun 导致整表重排，本步会一次性报红，重跑 extract 并提交那次重排即可。
+      - name: 消息字典与界面文案保持同步（只比内容，不比键序与行尾）
+        # ACT: extract 的 zhCn 键序来自 localeCompare("zh-CN")，messageSources 的键序来自目录扫描顺序，
+        # 两者都会随运行平台的 ICU/文件系统变化；直接 diff 文件会让第一次推送在 Linux 上莫名报红。
+        # 这里把两份文件都解析后按键与数组内容规范化再比，抓的是"改了文案没重跑 extract"这种真漂移。
         run: |
           bun run --filter '@toonflow/i18n' extract
-          if ! git diff --quiet --exit-code packages/i18n/src/locales/zhCn.json packages/i18n/src/messageSources.json; then
-            echo "zhCn.json 或 messageSources.json 落后于源码文案，请在 packages/i18n 执行 bun run extract 后一并提交。"
-            git --no-pager diff --stat -- packages/i18n/src/locales/zhCn.json packages/i18n/src/messageSources.json
-            exit 1
-          fi
+          bun -e "
+          const { execFileSync } = require('node:child_process');
+          const { readFileSync } = require('node:fs');
+          const sortDeep = (value) => Array.isArray(value) ? value.map(sortDeep).sort((a, b) => String(a).localeCompare(String(b))) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, sortDeep(item)])) : value;
+          const shape = (text) => { const data = JSON.parse(text); return JSON.stringify(Object.entries(data).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => [key, sortDeep(value)])); };
+          let drifted = false;
+          for (const path of ['packages/i18n/src/locales/zhCn.json', 'packages/i18n/src/messageSources.json']) {
+            const head = execFileSync('git', ['show', 'HEAD:' + path], { encoding: 'utf8', maxBuffer: 64 * 1048576 });
+            if (shape(head) === shape(readFileSync(path, 'utf8'))) continue;
+            drifted = true;
+            console.error(path + ' 与源码文案不一致：请在 packages/i18n 执行 bun run extract 后一并提交（本步只比内容，不比键序）。');
+          }
+          if (drifted) process.exit(1);
+          "
