@@ -108,6 +108,8 @@
 
 顺带一句关于删除的实操教训（与产品无关，是我自己的工具）：这个夹具目录第一次 `rm -rf` 报 `Device or resource busy`、`rmSync(..., {force:true})` 又静默留下文件，最后是"先逐文件删、再删空目录"两轮才干净；Windows 上刚写入的大目录常被索引器短暂持有句柄，删不干净时先复查数量而不是相信第一次的退出码。
 
+本地草稿这条也顺手看完，结论是不需要改。写本地备份的 `backupCanvas` 外面包着 `try/catch`，配额写满时既不静默失败也不抛到界面之外，而是把状态改成「本地备份失败，请保持页面开启并保存」——把"最后一道安全网没兜住"这件事说给用户听，同时提示保持页面开启，方向是对的；节点侧的文本草稿另有 1 MB 上限并抛明确错误（「文本草稿超过 1 MB」）。草稿键把工作空间目录与文件名一起编码进去（Windows 盘符路径统一小写），换工作空间不会读到别的地方的草稿，`clearCanvasDraft` 还带 `expected` 比对，避免把别人刚写入的备份误删。这三点合起来是有意设计，以后审计别把它们当"缺配额处理"或"键太长"去改。
+
 更新清单的字段也逐个对过用途，避免误判还有多少完整性缺口：`artifacts/stable-win-x64-update.json` 是 `{schemaVersion, identifier, channel, version, hash, platform, arch, artifact.file}`，**没有**制品的 size 或 sha256，所以不存在「清单给了校验值而更新器没比对」这种被忽略的字段（与 `archiveSha256` 的情况不同）；现有链路靠的是内层 `version.json` 的 hash 与清单一致、加上本轮补的本地缓存摘要复验，下载内容本身没有可信值可比。要补这一层只能与发布者签名一起改清单 schema（新增字段需可选，否则旧版客户端面对未更新的发布源会全部报错），已并入签名那项等作者定方向。
 
 签名这项也把可选项的实测依据备齐了，方便一次拍板。第一件事实：Electrobun 2.0.1 本身不提供更新签名——把包内 `.cjs/.js/.md/.json` 全搜过 `sign|signature|pubkey|ed25519`（排除 design/assign/signal）零命中，所以这一层只能建在我们自己的代码里，没有开关可开。第二件：仓内唯一的签名动作是 `packageWindows.ts` 用 `Get-AuthenticodeSignature` 校验微软 WebView2 引导程序的签名（已是对的实践），并不给我们的产物签名；`MACOS_CERTIFICATE_BASE64` 那套签名公证流程只存在于 `docs/archive/previousDevelopment.md`，是上游遗留、这台机器不可复现。第三件：现在的链路已经做到「完整性」——HTTPS、逐跳不降级、下载缓存归档摘要复验（本轮补的），缺的只有「是谁产的」。两条路的代价：自管 Ed25519 实测零新依赖（`node:crypto` 直接出 64 字节签名，改一字节摘要立刻验不过，公钥只有 32 字节，写成源码常量即可），改动面是发布脚本产签名、清单加**可选**字段（旧客户端不认识也不会炸）、`windowsUpdater` 在现有 `verifyPreparedArchive` 那个位置验签，不需要 NSIS、不花钱；代价是密钥保管与轮换自己扛，公钥内置意味着换密钥得先发一次更新。代码签名证书那条买到的是 SmartScreen 与 Defender 的「未知发布者」警告消失，需要按年付费加主体资料，且必须先装回 NSIS 才有可签的 `Setup.exe`——而且它对更新包真伪没帮助，tar 不是 exe，Authenticode 管不到。建议顺序：先做 Ed25519，等真要面向不熟悉终端的用户发安装包时再考虑证书。
