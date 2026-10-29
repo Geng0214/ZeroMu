@@ -1,4 +1,5 @@
 import { setLocaleFallback, t, translateMessage } from "@toonflow/server/i18n";
+import { redactCredentialText } from "@toonflow/server/media/credentialText";
 import { detectLocale, normalizeLocale } from "@toonflow/i18n";
 import { once } from "node:events";
 import { execFile } from "node:child_process";
@@ -21,8 +22,10 @@ const execFileAsync = promisify(execFile);
 // ACT: 只保留最近一次失败，避免为追加写引入同步读取；需要历史时看控制台输出。
 const failureLogPath = resolve(PATHS.RESOURCES_FOLDER, "lastFailure.log");
 function recordFailure(kind: string, error: unknown) {
-  const detail = error instanceof Error ? error.stack ?? error.message : String(error);
-  console.error(`${kind}：`, error);
+  // ACT: 堆栈与错误正文都可能带上游回显的凭据，这条会落进 lastFailure.log 并在启动失败弹窗里原文显示，
+  // 所以落盘与上屏前统一遮盖；遮盖只按凭据形状匹配，不影响其余可读内容。
+  const detail = redactCredentialText(error instanceof Error ? error.stack ?? error.message : String(error));
+  console.error(`${kind}：`, detail);
   try { writeAtomicSync(failureLogPath, `${new Date().toISOString()} ${kind}\n${detail}\n`); }
   catch (logError) { console.error("失败日志写入失败：", logError); }
   return detail;

@@ -12,6 +12,7 @@
     "./production/batches": "./src/utils/production/batchSchema.ts",
     "./production/references": "./src/utils/production/referenceState.ts",
     "./i18n": "./src/lib/i18n.ts",
+    "./media/credentialText": "./src/utils/media/credentialText.ts",
     "./skills": "./src/utils/skills/files.ts",
     "./studioDrafts": "./src/utils/studioDrafts/schema.ts",
     "./promptLibrary": "./src/utils/promptLibrary/schema.ts"
