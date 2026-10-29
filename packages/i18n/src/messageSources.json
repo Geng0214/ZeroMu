@@ -9860,6 +9860,12 @@
   "更新地址无效": [
     "apps/desktop/src/update/windowsUpdater.ts"
   ],
+  "更新签名读取失败：HTTP {0}": [
+    "apps/desktop/src/update/windowsUpdater.ts"
+  ],
+  "更新包签名校验失败，已删除该文件。请确认更新源未被改动后重新下载。": [
+    "apps/desktop/src/update/windowsUpdater.ts"
+  ],
   "正在准备更新，请稍候": [
     "apps/desktop/src/update/windowsUpdater.ts"
   ],
@@ -9867,6 +9873,9 @@
     "apps/desktop/src/update/windowsUpdater.ts"
   ],
   "更新清单过大": [
+    "apps/desktop/src/update/windowsUpdater.ts"
+  ],
+  "更新清单签名校验失败，已拒绝采用该更新源。": [
     "apps/desktop/src/update/windowsUpdater.ts"
   ],
   "更新清单不匹配当前应用": [

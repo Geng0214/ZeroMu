@@ -1,8 +1,11 @@
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from "@toonflow/file";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from "@toonflow/file";
 import { dirname, join, resolve } from "node:path";
 
 const args = process.argv.slice(2);
 if (args.length !== 1) throw new Error("用法：bun run publish <产物目录>");
+// ACT: 签名由 release:desktop 做完，这里只要求每个发布文件都带着同名 .sig，缺一个就拒绝发布，
+// 这样私钥只存在于打版机，服务器侧不需要也不会拿到它。形状与 apps/desktop/src/update/updateSignature.ts 一致。
+const signatureSuffix = ".sig";
 const artifactDir = resolve(args[0]!);
 const serverDir = resolve(import.meta.dir, "..");
 const names = readdirSync(artifactDir, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
@@ -32,6 +35,8 @@ if (typeof archiveName !== "string" || !archiveName.startsWith(prefix) || !/^[a-
 }
 const files = [archiveName, ...names.filter((name) => name.startsWith(prefix) && name.endsWith(".patch")), manifestName];
 if (files.some((name) => !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name))) throw new Error("补丁文件名无效");
+const missingSignatures = files.filter(name => !names.includes(`${name}${signatureSuffix}`));
+if (missingSignatures.length) throw new Error(`发布文件缺少同名 .sig，先在带 ZEROMU_UPDATE_SIGN_KEY 的环境跑 bun run release:desktop：${missingSignatures.join("、")}`);
 const publicDir = join(serverDir, "public");
 const releasesDir = manifest.platform === "macos"
   ? join(serverDir, "releases", manifest.arch === "x64" ? "macX64" : "macArm64")
@@ -41,15 +46,19 @@ mkdirSync(publicDir, { recursive: true });
 mkdirSync(releasesDir, { recursive: true });
 mkdirSync(releaseDir);
 try {
-  for (const name of files) copyFileSync(join(artifactDir, name), join(releaseDir, name));
+  for (const name of files) {
+    for (const published of [name, `${name}${signatureSuffix}`]) copyFileSync(join(artifactDir, published), join(releaseDir, published));
+  }
   // ACT: 单人手动发布；保留历史补丁，文件逐一替换完成后才切换清单，不支持并发发布。
   for (const name of files) {
-    const temporaryFile = join(publicDir, `${name}.tmp`);
-    try {
-      copyFileSync(join(releaseDir, name), temporaryFile);
-      renameSync(temporaryFile, join(publicDir, name));
-    } finally {
-      rmSync(temporaryFile, { force: true });
+    for (const published of [name, `${name}${signatureSuffix}`]) {
+      const temporaryFile = join(publicDir, `${published}.tmp`);
+      try {
+        copyFileSync(join(releaseDir, published), temporaryFile);
+        renameSync(temporaryFile, join(publicDir, published));
+      } finally {
+        rmSync(temporaryFile, { force: true });
+      }
     }
   }
 } catch (error) {

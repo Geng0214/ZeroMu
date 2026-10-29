@@ -9,6 +9,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
 import fetchUpdateArtifact from "./fetchUpdateArtifact";
+import { signatureSuffix, verifyUpdateBytes } from "./updateSignature";
 
 const execFileAsync = promisify(execFile);
 const hashPattern = /^[a-zA-Z0-9]{1,64}$/;
@@ -184,6 +185,21 @@ export default function createWindowsUpdater(resourcesDirectory: string, lifecyc
     return url;
   }
 
+  // ACT: 服务端签的就是这个文件本身的字节，所以只要拿到同名 .sig 就能验，双方不存在
+  // "规范化字段列表"会漂移的问题；验不过一律拒绝，不接受未签名的发布物。
+  async function fetchSignature(fileName: string, signal: AbortSignal) {
+    const response = await fetchUpdateArtifact(artifactUrl(`${fileName}${signatureSuffix}`), signal);
+    if (!response.ok) throw new Error(t`更新签名读取失败：HTTP ${response.status}`);
+    return (await response.text()).slice(0, 512);
+  }
+
+  async function verifyDownloadedFile(fileName: string, path: string, signal: AbortSignal) {
+    const signature = await fetchSignature(fileName, signal);
+    if (verifyUpdateBytes(readFileSync(path), signature)) return;
+    rmSync(path, { force: true });
+    throw new Error(t`更新包签名校验失败，已删除该文件。请确认更新源未被改动后重新下载。`);
+  }
+
   async function checkForUpdate() {
     if (busy) throw new Error(t`正在准备更新，请稍候`);
     busy = true;
@@ -192,7 +208,9 @@ export default function createWindowsUpdater(resourcesDirectory: string, lifecyc
       const info = await getLocalInfo();
       state.error = "";
       if (info.channel === "dev") return state;
-      const response = await fetchUpdateArtifact(artifactUrl(`${info.channel}-win-x64-update.json`), AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
+      const manifestName = `${info.channel}-win-x64-update.json`;
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
+      const response = await fetchUpdateArtifact(artifactUrl(manifestName), signal);
       if (!response.ok) throw new Error(t`检查更新失败：HTTP ${response.status}`);
       const chunks: Uint8Array[] = [];
       let size = 0;
@@ -201,7 +219,9 @@ export default function createWindowsUpdater(resourcesDirectory: string, lifecyc
         if (size > 65536) throw new Error(t`更新清单过大`);
         chunks.push(chunk);
       }
-      const next = JSON.parse(new TextDecoder().decode(Buffer.concat(chunks, size)));
+      const bytes = Buffer.concat(chunks, size);
+      if (!verifyUpdateBytes(bytes, await fetchSignature(manifestName, signal))) throw new Error(t`更新清单签名校验失败，已拒绝采用该更新源。`);
+      const next = JSON.parse(new TextDecoder().decode(bytes));
       if (!next || next.schemaVersion !== 1 || next.identifier !== info.identifier || next.channel !== info.channel || next.platform !== "win" || next.arch !== "x64"
         || typeof next.version !== "string" || !versionPattern.test(next.version) || typeof next.hash !== "string" || !hashPattern.test(next.hash) || typeof next.artifact?.file !== "string"
         || !next.artifact.file.startsWith(`${info.channel}-win-x64-`) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*\.tar\.zst$/.test(next.artifact.file)) throw new Error(t`更新清单不匹配当前应用`);
@@ -241,6 +261,7 @@ export default function createWindowsUpdater(resourcesDirectory: string, lifecyc
     if (!response.ok) throw new Error(t`下载更新失败：HTTP ${response.status}`);
     if (!response.body) throw new Error(t`下载更新失败：响应为空`);
     await pipeline(Readable.from(response.body), createWriteStream(path, { flags: "wx", signal }), { signal });
+    await verifyDownloadedFile(fileName, path, signal);
   }
 
   async function downloadUpdate() {

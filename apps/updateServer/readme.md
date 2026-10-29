@@ -30,6 +30,8 @@ bun run publish <桌面构建产物目录>
 
 发布器同时复制同平台、渠道前缀的 `.patch`，保留旧补丁，先替换文件，最后原子替换清单。`public/` 是所有平台共用的静态目录，文件名前缀区分平台和架构。Windows 保持 `releases/<version>/` 快照；Intel Mac 和 Apple Silicon 分别保存到 `releases/macX64/<version>/`、`releases/macArm64/<version>/`。三个目标可以发布相同版本号，同一目标的同版本禁止重复发布。静态下载只开放平铺 ASCII 文件名的 GET/HEAD，并禁止缓存。
 
+发布文件必须带同名 `.sig`（Ed25519 签名，base64，覆盖该文件本身的字节）。签名不在本服务里做：`bun run release:desktop` 在设有 `ZEROMU_UPDATE_SIGN_KEY`（私钥 PEM 路径）的环境生成快照时逐个文件写出 `.sig`，本发布器只检查每个发布文件都带着 `.sig`（缺一个就拒绝发布并提示先跑 `release:desktop`），然后把文件和签名一起复制进 `public/` 与 `releases/<version>/`。私钥不需要也不应该放到服务器上；密钥生成用 `bun run apps/updateServer/scripts/makeSigningKey.ts <私钥路径>`，对应公钥内嵌在桌面端 `apps/desktop/src/update/updateSignature.ts`，客户端在交给更新助手之前逐文件验签，验不过就删掉该文件并报错，不接受没有签名的发布物。静态下载的文件名规则不变，`.sig` 同样在允许范围内。
+
 复制或发布失败会清理本次新建的快照目录和当前临时文件，允许重试，已有快照不会删除。已替换的公开文件不回滚，因此整个发布过程不是一次原子操作。
 
 首次发布基线后保持服务运行，再构建下一版本，让 Electrobun 从该地址下载基线并生成补丁，然后再次发布。此服务不构建桌面程序，不提供 HTTP 上传接口；一次只运行一个发布命令。

@@ -1,9 +1,11 @@
 import { $ } from "bun";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, realpathSync, rmSync } from "@toonflow/file";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeAtomicSync } from "@toonflow/file";
 import { file } from "@toonflow/file/bun";
+import { createPrivateKey, sign } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import desktopConfig from "../../../electrobun.config";
+import { signatureSuffix } from "../src/update/updateSignature";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -101,8 +103,20 @@ for (const name of names) {
 }
 mkdirSync(releasesDir, { recursive: true });
 mkdirSync(releaseDir);
+// ACT: 签名在这一步一次做完，GitHub Releases 与独立更新服务器两条下游都直接带 .sig 走；
+// 签的是文件本身的字节，与 apps/desktop/src/update/updateSignature.ts 的校验一一对应。
+const signingKeyPath = process.env.ZEROMU_UPDATE_SIGN_KEY;
+if (!signingKeyPath) {
+  rmSync(releaseDir, { recursive: true });
+  throw new Error("缺少环境变量 ZEROMU_UPDATE_SIGN_KEY，指向 bun run apps/updateServer/scripts/makeSigningKey.ts 生成的私钥；应用端只安装带 .sig 的更新文件。");
+}
+const signingKey = createPrivateKey(readFileSync(resolve(signingKeyPath)));
 try {
-  for (const name of [...names, manifestName]) copyFileSync(join(artifactDir, name), join(releaseDir, name));
+  for (const name of [...names, manifestName]) {
+    const source = join(artifactDir, name);
+    copyFileSync(source, join(releaseDir, name));
+    writeAtomicSync(join(releaseDir, `${name}${signatureSuffix}`), sign(null, readFileSync(source), signingKey).toString("base64"), { exclusive: true });
+  }
 } catch (error) {
   if (dirname(realpathSync(releaseDir)) !== realpathSync(releasesDir)) throw new Error("拒绝清理发布目录以外的路径。", { cause: error });
   rmSync(releaseDir, { recursive: true });
@@ -110,3 +124,4 @@ try {
 }
 console.log(`版本快照：${releaseDir}`);
 console.log(`将此目录交给独立更新服务器发布：bun run publish:update ${releaseDir}`);
+console.log(`上传到 GitHub Release 时，每个文件都要连同同名 .sig 一起作为资源上传，少一个客户端就拒绝安装。`);

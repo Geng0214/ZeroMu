@@ -99,3 +99,9 @@ bun run package:desktop
 桌面身份为 `local.zeromu.desktop`，协议为 `zeromu://`，内置更新归档名沿用 `zeromu`。构建基线地址由 `electrobun.config.ts` 的仓库配置决定，客户端更新源另按已保存设置处理；不把上游服务当作定制版发行源。
 
 正式发布前先完成 [验收门槛](acceptance.md)，再使用已核对的版本、签名和自有托管资源。独立服务的配置与上传方式见 [更新服务说明](../apps/updateServer/readme.md)；完整旧命令与 Mac 凭据准备只作 [历史参考](archive/previousDevelopment.md)，其中旧品牌、路径和源地址不能直接当作当前默认值。
+
+### 更新发布签名
+
+更新文件的发布签名用自管 Ed25519，不引额外依赖（`node:crypto` 的 `sign`/`verify`）。生成密钥：`bun run apps/updateServer/scripts/makeSigningKey.ts <私钥路径>`，脚本会打印要贴进 `apps/desktop/src/update/updateSignature.ts` 的公钥 PEM，已存在的密钥不覆盖。本机现有密钥对在 `work/releaseSigning/`（`/work/` 已被 Git 忽略）：私钥 `zeromu-update-signing.pem`，公钥 `zeromu-update-signing-public.pem`。**请把私钥另存进密钥管理器或加密备份**——私钥丢失后只能重生成密钥、替换源码里的公钥并重新发一版应用，用户端换上验新公钥的那版之前，旧版仍按旧公钥校验。
+
+发布时需要环境变量 `ZEROMU_UPDATE_SIGN_KEY` 指向私钥路径：`bun run release:desktop <版本>` 会为快照中每个文件写出同名 `.sig`（签名覆盖文件本身的字节），`publish:update` 只接受带签名的文件并把它们一并发布，客户端逐文件验签后才交给更新助手，验不过就删除该文件并报错，没有签名的发布物一律拒绝。两条注意点：把快照上传到 GitHub Release 时，每个 `.sig` 都要作为资源一起传，少一个对应文件客户端就装不上；验签代码要随应用装上才生效，所以这层保护从"装了含验签版本"之后才开始，此前装好的旧版本仍只靠传输层与摘要校验。
