@@ -10,6 +10,8 @@
 
 全仓复核：`bun run typecheck` 29 个工作区退出 0；web 与 server 生产构建退出 0；`build:tools`、`build:nodes` 退出 0；`apps/server` 重跑 `routes` 后 `router.ts` 与 156 个接口文件保持一致；i18n `extract` 后 `zhCn.json`、`messageSources.json` 内容一致（3218 条）。本轮未新增测试文件，未调用生成模型，未实机点验界面。文档同步：多语言说明改为三种语言并重算缺口，架构文档去掉创作中心与工作站表述，计划与 Ku 迁移记录修掉指向已删目录的链接，回归记录标注为 21 语言时期的历史材料。
 
+技能仓库补齐 `storyboard`、`tigerImageStoryboard`、`h3PromptWriting` 三个内置技能的自带封面（`assets/cover.webp`），内置技能由「无封面」改为读取包内文件；三张封面图集统一重采样为 1672 × 940，使 4 × 4 网格每格整除（418 × 235），消除原 941 像素高度带来的 0.25 像素行高偏差；删除全仓无引用的遗留素材 `apps/web/src/assets/image.png`。
+
 ## 2026-11-15 技能仓库封面
 
 为 48 项创作技能生成独立封面，使用三个随包分发的 WebP 图集。在 Windows 客户端验证技能仓库及搜索结果的封面显示。前端类型检查和完整桌面构建通过。本机客户端已更新到构建 `2afx2sduoc6kt`，备份位于安装根的 `backups/skillCovers20261115063934`。Windows NVIDIA 安装 ZIP 的 SHA-256 为 `692e4d897df9d34fee232cad9930a7b9265736aa9267caa0471d34be76c1ecff`。

@@ -70,7 +70,7 @@ const props = withDefaults(defineProps<{ visible?: boolean; type?: PluginType }>
 const pluginTypes = { node: { label: "节点", path: "nodes" }, tool: { label: "工具", path: "tools" }, skill: { label: "技能", path: "skills" }, agent: { label: "Agent", path: "agents" } };
 const headers = { "x-toonflow-workspace": "1" };
 const skillFileTypes = ".zip,.md,.tar,.tar.gz,.tgz";
-// 每张图集按从左到右、从上到下的顺序对应 4 × 4 个封面。
+// 每张图集为 1672 × 940，按 4 × 4 等分（每格 418 × 235）后从左到右、从上到下对应 16 个封面。
 const coverAtlases = [
   { image: skillCoversOne, names: [
     "animeAdaptation", "biologyLesson", "blockingPrevis", "brandFilm",
