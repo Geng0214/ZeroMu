@@ -1,5 +1,5 @@
 <template>
-  <libraryShell class="assetPage" aria-label="仓库">
+  <libraryShell class="assetPage" aria-label="素材仓库">
     <materialCollection />
   </libraryShell>
 </template>

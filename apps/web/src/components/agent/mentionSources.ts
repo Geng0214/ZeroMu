@@ -58,8 +58,8 @@ export function useMentionSources(getDirectory: () => string | undefined) {
       if (directory !== getDirectory()) throw new Error("工作区已切换，请重新选择");
       return selected;
     },
-    selectAsset({ path, signal }: { path: string; signal?: AbortSignal }) {
-      return request<AgentMention>("selectAsset", { path }, signal);
+    selectAsset({ path, libraryDirectory, signal }: { path: string; libraryDirectory?: string; signal?: AbortSignal }) {
+      return request<AgentMention>("selectAsset", { path, libraryDirectory }, signal);
     },
   };
 }

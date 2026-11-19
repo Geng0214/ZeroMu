@@ -1,4 +1,3 @@
-import { loadSkillsFromDir } from "@earendil-works/pi-coding-agent";
 import { Router } from "express";
 import { zip } from "fflate";
 import { lstat, readFile, readdir, realpath } from "@toonflow/file";
@@ -49,7 +48,7 @@ export default router.get("/", validateFields({
     return res.set("Cache-Control", "no-store").attachment(fileName).send(bytes);
   }
 
-  const skill = loadSkillsFromDir({ dir: directory, source: "user" }).skills.find(item => item.name === name);
+  const skill = u.skillFile.loadSkillDirectories([directory]).skills.find(item => item.name === name);
   if (!skill) return res.status(404).json(error("技能不存在", null, 404));
   const files: Record<string, Uint8Array> = Object.create(null);
   let entries = 0;
@@ -64,7 +63,7 @@ export default router.get("/", validateFields({
     }
   }
 
-  if (basename(skill.filePath) === "SKILL.md" && dirname(skill.baseDir) === directory) {
+  if (basename(skill.filePath).toLowerCase() === "skill.md" && dirname(skill.baseDir) === directory) {
     if (!(await lstat(skill.baseDir)).isDirectory() || !u.workspaceFile.isWithin(directory, await realpath(skill.baseDir))) {
       return res.status(400).json(error("技能目录无效", null, 400));
     }

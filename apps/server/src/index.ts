@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { createApp } from "./app";
+import { containerGateway } from "./lib/localRequest";
 
 const startTime = Date.now();
 // 默认仍为 3000；同机并跑多个项目时可用 TOONFLOW_PORT 换端口，网页开发代理读同一个变量。
@@ -20,7 +21,7 @@ const app = await createApp({
 const { initializeMcpRuntime } = await import("./utils/mcp/runtime");
 // 端口冲突后 Bun 仍可能补发 listening 回调，用标志避免「启动失败」和「启动成功」同时出现。
 let listenFailed = false;
-const server = app.listen(realPort, "127.0.0.1", async () => {
+const server = app.listen(realPort, containerGateway ? "0.0.0.0" : "127.0.0.1", async () => {
   if (listenFailed) return;
   await initializeMcpRuntime(app, `http://127.0.0.1:${realPort}`, resolve(appDirectory, fromSource ? "packages/mcp/src/stdio.ts" : "build/mcp/stdio.js"));
   console.log(`[服务启动成功]: http://localhost:${realPort}`);

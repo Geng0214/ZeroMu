@@ -79,12 +79,11 @@ export async function assertFileNotOpen(directory: string, path: string) {
   const target = (await resolveWorkspacePath(directory, relative(directory, resolve(directory, path)), true)).path;
   for (const { state } of listConnections()) {
     if (state.directory !== directory) continue;
-    const document = state.document as { selection?: { filePath?: string; canvasPath?: string } } | undefined;
-    const openPaths = [state.canvasId, document?.selection?.filePath, document?.selection?.canvasPath];
+    const openPaths = [state.canvasId];
     for (const file of openPaths) {
       if (!file) continue;
       const opened = (await resolveWorkspacePath(directory, relative(directory, resolve(directory, file)), true)).path;
-      if (isWithin(target, opened)) throw new Error("文件正在零幕中打开，请使用画布或文档工具修改，关闭后再执行文件操作");
+      if (isWithin(target, opened)) throw new Error("文件正在零幕中打开，请使用画布工具修改，关闭后再执行文件操作");
     }
   }
 }

@@ -8,11 +8,8 @@
 
 <script lang="ts">
 import payload from "virtual:nodeFrame";
-const bytes = new TextEncoder().encode(payload.code);
-let binary = "";
-for (let index = 0; index < bytes.length; index += 32768) binary += String.fromCharCode(...bytes.subarray(index, index + 32768));
-const policy = "default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
-const documentSource = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer"><style>${payload.css.replace(/<\/style/gi, "<\\/style")}html,body,#nodeFrame{margin:0;width:100%;height:100%;overflow:hidden}*{box-sizing:border-box}.vue-flow__handle{visibility:hidden!important}.nodeSkeleton{display:flex!important;flex-direction:column;width:320px!important}.nodeSkeleton>.titleBar{display:none!important}.nodeSkeleton>.topSlot,.nodeSkeleton>.bottomSlot{position:static!important;left:auto!important;top:auto!important;bottom:auto!important;width:100%!important;transform:none!important}.nodeSkeleton>.topSlot{order:1}.nodeSkeleton>.cardContainer{order:2}.nodeSkeleton>.bottomSlot{order:3}</style></head><body><div id="nodeFrame"></div><script src="data:text/javascript;base64,${btoa(binary)}"><\/script></body></html>`;
+import { createFrameDocument } from "@/lib/frameDocument";
+const documentSource = createFrameDocument(payload, "nodeFrame", "html,body,#nodeFrame{margin:0;width:100%;height:100%;overflow:hidden}*{box-sizing:border-box}.vue-flow__handle{visibility:hidden!important}.nodeSkeleton{display:flex!important;flex-direction:column;width:320px!important}.nodeSkeleton>.titleBar{display:none!important}.nodeSkeleton>.topSlot,.nodeSkeleton>.bottomSlot{position:static!important;left:auto!important;top:auto!important;bottom:auto!important;width:100%!important;transform:none!important}.nodeSkeleton>.topSlot{order:1}.nodeSkeleton>.cardContainer{order:2}.nodeSkeleton>.bottomSlot{order:3}");
 </script>
 
 <script setup lang="ts">

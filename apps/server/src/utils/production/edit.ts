@@ -4,11 +4,11 @@ import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import { createFfmpeg } from "@toonflow/ffmpeg";
 import type { FfmpegCommand, FfprobeData } from "@toonflow/ffmpeg/types";
-import { getStatus } from "@/utils/ffmpeg";
+import { requireFfmpeg } from "@/utils/ffmpeg";
 import { lockWorkspaceFiles, resolveWorkspacePath } from "@/utils/workspace/files";
 import { assertProductionPath, projectFileName, readProject } from "./format";
-import { verifyVersion, writeProjectRevision } from "./index";
-import { editSchema, type EditRecord, type ExportRecord, type ProjectRecord } from "./schema";
+import { createVersion, readProjectFile, stableId, verifyVersion, writeProjectRevision } from "./index";
+import { editSchema, versionSchema, type EditRecord, type ExportRecord, type ProductionOperation, type ProjectRecord } from "./schema";
 
 type MediaInfo = { duration: number; hasVideo: boolean; hasAudio: boolean; width?: number; height?: number; videoDuration?: number; audioDuration?: number; frames?: number };
 type InputFile = { versionId: string; versionHash: string; assetId: string; assetName: string; fileIndex: number; path: string; hash: string; mimeType: string; info: MediaInfo };
@@ -19,8 +19,7 @@ function invalid(message: string, status = 400): never { throw Object.assign(new
 const jobKey = (directory: string, id: string) => JSON.stringify([resolve(directory), id]);
 async function fileHash(path: string) { const hash = createHash("sha256"); for await (const chunk of createReadStream(path)) hash.update(chunk); return hash.digest("hex"); }
 async function factory(directory: string, outputPaths: string[] = []) {
-  const { tools } = await getStatus();
-  if (!tools.ffmpeg.path || tools.ffmpeg.error || !tools.ffprobe.path || tools.ffprobe.error) invalid("成片需要 FFmpeg 和 ffprobe，未检测到可用版本", 424);
+  const tools = await requireFfmpeg();
   const ffmpeg = createFfmpeg(directory, { validateOutput(path) { if (!outputPaths.includes(path)) assertProductionPath(directory, [path]); } });
   ffmpeg.setFfmpegPath(tools.ffmpeg.path); ffmpeg.setFfprobePath(tools.ffprobe.path);
   return ffmpeg;
@@ -73,6 +72,51 @@ export async function validateEdit(directory: string, project: ProjectRecord, va
   return { format: 1, projectId: project.projectId, edit, totalFrames, duration, clips, audio };
 }
 
+export async function importEditSources(directory: string, project: ProjectRecord, operation: Extract<ProductionOperation, { type: "importEditSources" }>) {
+  const ffmpeg = await factory(directory);
+  const sources = [];
+  // ACT: 沿用剪辑器的 64 片段、单文件 100 MB 上限；逐个检查，避免同时把所有视频读入内存。
+  for (const source of operation.sources) {
+    const target = await resolveWorkspacePath(directory, source.path);
+    const hash = createHash("sha256").update(await readProjectFile(directory, source.path)).digest("hex");
+    const info = await probe(ffmpeg, target.path);
+    if (!info.hasVideo || Math.round(info.duration * 24) < 1) invalid(`“${source.title}”不是至少一帧的有效视频`);
+    sources.push({ ...source, hash, info });
+  }
+  const sequenceId = stableId(JSON.stringify({ key: operation.sourceKey, name: operation.name, sources: sources.map(({ info, ...source }) => source) }));
+  const existing = project.sequences.find(sequence => sequence.sequenceId === sequenceId);
+  if (existing) {
+    if (existing.archived) invalid("对应剪辑单元已归档，请使用新的智能剪辑节点", 409);
+    for (const [index] of sources.entries()) {
+      const version = project.assetVersions.find(item => item.versionId === stableId(`${sequenceId}:${index}:version`));
+      if (!version) invalid("剪辑的固定素材记录不完整，请保留项目并检查", 409);
+      await verifyVersion(directory, version);
+    }
+    return { sequenceId, unchanged: true };
+  }
+  const createdAt = Date.now();
+  const sequence = { sequenceId, name: operation.name, shotIds: [] as string[], output: { width: 1280, height: 720, frameRate: 24 } };
+  const clips: EditRecord["clips"] = [];
+  for (const [index, source] of sources.entries()) {
+    const shotId = stableId(`${sequenceId}:${index}:shot`);
+    const assetId = stableId(`${sequenceId}:${index}:asset`);
+    const versionId = stableId(`${sequenceId}:${index}:version`);
+    const candidateId = stableId(`${sequenceId}:${index}:candidate`);
+    const manifest = await readProjectFile(directory, projectPath(directory, `assets/production/${versionId}/versionManifest.json`)).catch((cause: NodeJS.ErrnoException) => { if (cause.code !== "ENOENT") throw cause; return undefined; });
+    const version = await createVersion(directory, { type: "createAssetVersion", assetId, files: [{ path: source.path, mimeType: source.mimeType }], text: source.prompt ?? "", description: "画布视频导入剪辑", details: { sourceKey: operation.sourceKey, sourcePath: source.path }, source: "import" }, { versionId, createdAt: manifest ? versionSchema.parse(JSON.parse(manifest.toString("utf8"))).createdAt : createdAt, fileHash: source.hash });
+    project.assets.push({ assetId, name: source.title, kind: "video", versionIds: [versionId], activeVersionId: versionId });
+    project.assetVersions.push(version);
+    project.shots.push({ shotId, sequenceId, title: source.title, story: source.prompt ?? "", dialogue: "", expectedDuration: Math.min(source.info.duration, 3600), references: [], candidateIds: [candidateId], adoptedCandidateId: candidateId });
+    project.candidates.push({ candidateId, shotId, versionId, fileIndex: 0, createdAt, basis: { references: [], shotReferences: [], unknown: true } });
+    project.adoptionHistory.push({ adoptionId: stableId(`${candidateId}:adoption`), shotId, candidateId, createdAt });
+    sequence.shotIds.push(shotId);
+    clips.push({ shotId, candidateId, inSeconds: 0, outSeconds: source.info.duration, originalVolume: 1 });
+  }
+  project.sequences.push(sequence);
+  project.edits.push({ sequenceId, clips, audio: [], subtitles: [], output: sequence.output });
+  return { sequenceId, unchanged: false };
+}
+
 export async function editContext(directory: string, sequenceId: string) {
   const project = await readProject(directory); if (!project) invalid("请先建立制作记录", 404);
   const sequence = project.sequences.find(item => item.sequenceId === sequenceId && !item.archived); if (!sequence) invalid("制作单元不存在", 404);
@@ -95,7 +139,7 @@ export async function editContext(directory: string, sequenceId: string) {
   return { revision: project.revision, sequence, edit: project.edits.find(item => item.sequenceId === sequenceId) ?? null, clips, audio, warnings };
 }
 async function changeExport(directory: string, id: string, patch: Partial<ExportRecord>) {
-  const release = lockWorkspaceFiles([join(directory, projectFileName)]);
+  const release = lockWorkspaceFiles([join(directory, projectPath(directory, projectFileName))]);
   try { const project = await readProject(directory); if (!project) invalid("制作记录不存在", 404); const original = structuredClone(project); const record = project.exports.find(item => item.exportId === id); if (!record) invalid("导出记录不存在", 404); Object.assign(record, patch); return (await writeProjectRevision(directory, original, project)).exports.find(item => item.exportId === id)!; }
   finally { release(); }
 }
@@ -116,7 +160,7 @@ function subtitleText(edit: EditRecord, format: "srt" | "vtt") {
   return (format === "vtt" ? "WEBVTT\n\n" : "") + edit.subtitles.map((cue, index) => `${index + 1}\n${time(cue.startSeconds)} --> ${time(cue.endSeconds)}\n${cue.text.replaceAll("-->", "→")}\n`).join("\n");
 }
 export async function startExport(directory: string, sequenceId: string, expectedRevision: number, exportId: string) {
-  const key = jobKey(directory, exportId); const release = lockWorkspaceFiles([join(directory, projectFileName)]);
+  const key = jobKey(directory, exportId); const release = lockWorkspaceFiles([join(directory, projectPath(directory, projectFileName))]);
   const job: ExportJob = { directory, controller: new AbortController(), progress: 0, phase: "校验固定素材" };
   let manifest: EditManifest; let folder: string;
   try {

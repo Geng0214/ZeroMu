@@ -15,6 +15,7 @@ import { runMediaChannel } from "@/utils/media/channelRuntime";
 import { createWorkspaceFfmpeg } from "@/utils/ffmpeg";
 import { mediaCapabilitySchema } from "@/utils/media/capabilities";
 import { getMediaCapabilityDeclarationError } from "@toonflow/providers/mediaCapabilities";
+import { channelProtocolKinds } from "@toonflow/providers/channelModels";
 import { lockWorkspaceFiles, writeWorkspaceFile } from "@/utils/workspace/files";
 import type { MediaGenerationRequest } from "@toonflow/tools-scaffold/runtime";
 import { createIsolatedProvider } from "./isolatedProvider";
@@ -25,6 +26,7 @@ type Expression = Extract<ReturnType<typeof parseExpression>, { type: "Parenthes
 type ObjectExpression = Extract<Expression, { type: "ObjectExpression" }>;
 
 const providerTranspiler = new Bun.Transpiler({ loader: "ts", target: "bun", define: { require: "undefined" } });
+export const mediaChannelMarker = "ToonflowMediaChannel";
 
 export const providerIdSchema = z.string().max(96).regex(/^[a-z][a-zA-Z0-9]*$/)
   .refine(value => !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(value), "供应商 ID 不能是系统保留文件名");
@@ -124,6 +126,12 @@ function parseProvider(source: string) {
   if (typeof label !== "string" || !label.trim() || label.length > 200) invalid("供应商名称无效");
   if (version !== undefined && (typeof version !== "string" || !version.trim())) invalid("供应商版本必须为非空字符串");
   if (readme !== undefined && typeof readme !== "string") invalid("供应商说明必须为字符串");
+  if (readme?.startsWith(`${mediaChannelMarker}|`)) {
+    const rules = value("rules");
+    const retired = Array.isArray(rules) && rules.some(rule => rule && typeof rule === "object" && !Array.isArray(rule)
+      && rule.field === "protocol" && typeof rule.value === "string" && !Object.hasOwn(channelProtocolKinds, rule.value));
+    if (retired) invalid("此渠道使用已移除的 API 格式", 404);
+  }
   if (requiresApiKey !== undefined && typeof requiresApiKey !== "boolean") invalid("API Key 要求必须为布尔值");
   if (modelsUrl !== undefined && !z.url({ protocol: /^https?$/ }).refine(value => {
     const url = new URL(value);
@@ -188,18 +196,20 @@ export async function listMediaProviders() {
   const path = await directory();
   if (!path) return [];
   const files = await readdir(path, { withFileTypes: true });
-  return Promise.all(files.filter(file => file.isFile() && mediaProviderFileSchema.safeParse(file.name).success)
+  const providers = await Promise.all(files.filter(file => file.isFile() && mediaProviderFileSchema.safeParse(file.name).success)
     .sort((left, right) => left.name.localeCompare(right.name)).map(async file => {
       let current = { fileName: file.name, id: file.name.slice(0, -3), source: "", revision: "" };
       try {
         current = await readProvider(path, file.name);
         return await metadata(current.fileName, current.source);
       } catch (error) {
+        if ((error as { status?: number }).status === 404) return null;
         // ACT: 元数据损坏不影响其他供应商；仍保留原文版本，允许用户明确删除。
         const { source, ...file } = current;
         return { ...file, label: current.id, version: "", readme: "", requiresApiKey: true, models: [], loadError: translateMessage(error instanceof Error ? error.message : "供应商文件无法读取") };
       }
     }));
+  return providers.filter(provider => provider !== null);
 }
 
 export async function addMediaProvider(source: string) {

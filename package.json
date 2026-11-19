@@ -2,7 +2,13 @@
   "name": "zeromu",
   "description": "零幕 ZEROMU：从零开始，创造第一幕。AI 影像与漫剧创作工作台。",
   "author": "Geng0214",
-  "contributors": [{ "name": "HBAI-Ltd", "email": "ltlctools@outlook.com", "role": "upstream author (Toonflow)" }],
+  "contributors": [
+    {
+      "name": "HBAI-Ltd",
+      "email": "ltlctools@outlook.com",
+      "role": "upstream author (Toonflow)"
+    }
+  ],
   "license": "MIT",
   "homepage": "https://github.com/Geng0214/ZeroMu#readme",
   "repository": {
@@ -52,17 +58,23 @@
     "@toonflow/file": "workspace:*",
     "@types/bun": "^1.4.2",
     "@types/postcss-pxtorem": "^6.1.0",
-    "postcss": "^8.5.28",
+    "postcss": "^8.5.33",
     "postcss-pxtorem": "^6.1.0",
     "typescript": "^7.0.2"
   },
   "overrides": {
     "proxy-addr": "2.0.8",
-    "undici": "8.10.2",
+    "undici": "8.12.4",
     "katex": "0.18.2",
     "dompurify": "3.4.17",
-    "fast-uri": "3.1.8",
+    "fast-uri": "3.1.9",
     "source-map-js": "1.2.2",
-    "brace-expansion": "5.0.12"
+    "brace-expansion": "5.0.12",
+    "minimatch": "11.0.8",
+    "@hono/node-server": "2.1.8",
+    "hono": "4.13.18",
+    "body-parser": "2.4.0",
+    "follow-redirects": "1.16.3",
+    "qs": "6.17.1"
   }
 }

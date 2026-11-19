@@ -40,3 +40,7 @@ Thumbs.db
 .git-credentials
 /localArchive/
 /.impeccable/review/
+
+# Local agent workspace state (memory, previews)
+/.workbuddy/
+/.workbuddy-ai/

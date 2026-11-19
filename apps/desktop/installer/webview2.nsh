@@ -2,6 +2,7 @@
 
 ; NSIS 是 x86，使用 x64 检测程序检查与应用相同架构的 Runtime。
 Function ensureWebView2
+  StrCpy $installStep "检查 WebView2"
   InitPluginsDir
   File "/oname=$PLUGINSDIR\checkWebView2.exe" "${webView2Dir}\checkWebView2.exe"
   File "/oname=$PLUGINSDIR\WebView2Loader.dll" "${webView2Dir}\WebView2Loader.dll"
@@ -19,6 +20,7 @@ Function ensureWebView2
   ${If} $0 != 1
   ${AndIf} $0 != 3
     MessageBox MB_OK|MB_ICONSTOP "无法检测 WebView2 运行时，请重新运行安装包。$\r$\n检测返回码：$0$\r$\n$1" /SD IDOK
+    StrCpy $installFailureDetail "检测返回码：$0$\r$\n$1"
     SetErrorLevel 2
     Abort
   ${EndIf}
@@ -54,6 +56,7 @@ Function ensureWebView2
   ${If} $0 != 0
     MessageBox MB_YESNO|MB_ICONSTOP "WebView2 运行时仍缺失或版本过旧，应用安装已停止。$\r$\n若微软安装仍在进行，请等待完成后重试。若提示已安装，请以管理员身份运行最新版微软安装器；仍失败时，请修复 WebView2 或联系管理员检查更新服务和策略。$\r$\n是否打开微软官方下载页？$\r$\n安装结果：$2；检测返回码：$0$\r$\n$1" /SD IDNO IDNO +2
     ExecShell "open" "https://developer.microsoft.com/microsoft-edge/webview2/#download"
+    StrCpy $installFailureDetail "安装结果：$2；检测返回码：$0$\r$\n$1"
     SetErrorLevel 2
     Abort
   ${EndIf}

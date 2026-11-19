@@ -2,7 +2,7 @@
   <nodeSkeleton class="mediaNode" v-bind="nodeProps" v-model:bottomVisible="node.selected"
     :bottomWidth="720" :downloadUrl="previewUrl" :downloadName="outputFile?.url.split(/[\\/]/).at(-1)"
     @fullscreen="enterFullscreen">
-    <input ref="fileInput" type="file" accept="audio/*" hidden aria-label="选择音频" :disabled="generating || deleting || uploading" @change="replaceOutput" />
+    <input ref="fileInput" type="file" accept="audio/*" hidden aria-label="选择音频" :disabled="generating || deleting || uploading || mediaProcessing" @change="replaceOutput" />
     <div ref="audioContent" class="audioContent nopan" :aria-busy="generating || uploading">
       <audio v-if="previewUrl" ref="audio" class="audioPreview nodrag nowheel" :src="previewUrl" controls preload="metadata"
         aria-label="音频试听" @pointerdown.stop @mousedown.stop @dblclick.stop
@@ -13,7 +13,7 @@
       </div>
       <div v-else-if="!previewUrl && outputFile" class="mediaEmpty" role="status"><span class="emptyHint">正在加载音频…</span></div>
       <div v-else-if="!outputFile" class="mediaEmpty">
-        <el-button class="uploadButton nodrag" text :loading="uploading" :disabled="generating || deleting || uploading" aria-label="上传音频" @dblclick.stop @click.stop="fileInput?.click()">
+        <el-button class="uploadButton nodrag" text :loading="uploading" :disabled="generating || deleting || uploading || mediaProcessing" aria-label="上传音频" @dblclick.stop @click.stop="fileInput?.click()">
           <span class="uploadPrompt"><icon-upload :size="32" stroke="1.5" aria-hidden="true" /><span>上传音频</span></span>
         </el-button>
         <span class="emptyHint">{{ generating ? '正在生成语音…' : '或连接文本生成' }}</span>
@@ -49,7 +49,7 @@
                 <icon-adjustments-horizontal :size="16" aria-hidden="true" />
                 <span class="voiceSummary" :title="voiceLabel">{{ voiceLabel }}</span>
                 <span v-if="selectedModel?.audioSpeedRange">· {{ data.speed }}×</span><span v-if="data.format">· {{ data.format.toUpperCase() }}</span>
-                <icon-chevron-up :size="14" aria-hidden="true" />
+                <icon-chevron-down :size="12" aria-hidden="true" />
               </el-button>
             </template>
             <el-form labelPosition="top" @submit.prevent>
@@ -79,22 +79,24 @@
           </el-popover>
           <p v-if="!ai.canGenerate" class="speechHint" role="status">隔离试运行暂未开放生成。</p>
           <el-button class="sendButton" :icon="generating ? IconPlayerStop : IconArrowUp"
-            :disabled="deleting || uploading || (!generating && (!ai.canGenerate || !selectedModel || !generationPrompt || !!referenceHint || !!capabilityError))"
+            :disabled="deleting || uploading || mediaProcessing || (!generating && (!ai.canGenerate || !selectedModel || !generationPrompt || !!referenceHint || !!capabilityError))"
             :title="generating ? '停止生成' : ai.canGenerate ? '生成语音' : '隔离试运行暂未开放生成'" :aria-label="generating ? '停止生成' : '生成语音'"
             @click="generating ? generationController?.abort() : startGeneration().catch(reportError)" />
         </template>
       </nodeComposer>
     </template>
   </nodeSkeleton>
+  <mediaActions v-model:processing="mediaProcessing" kind="audio" :file="outputFile" :src="previewUrl" :active="node.selected" :disabled="generating || deleting || uploading" @open="audio?.pause()" />
 </template>
 
 <script setup lang="ts">
 import { audioNodeIcon } from "@toonflow/nodes-scaffold/nodeIcons";
 import { computed, inject, onMounted, onScopeDispose, ref, watch, type Ref } from "vue";
 import { ElButton, ElPopover, ElForm, ElFormItem, ElInput, ElInputNumber, ElSelect, ElOption, ElOptionGroup } from "element-plus";
-import { IconUpload, IconPlayerStop, IconArrowUp, IconSparkles, IconAdjustmentsHorizontal, IconChevronUp } from "@tabler/icons-vue";
+import { IconUpload, IconPlayerStop, IconArrowUp, IconSparkles, IconAdjustmentsHorizontal, IconChevronDown } from "@tabler/icons-vue";
 import { getMediaCapabilityError, groupNodeModels, invalidateNodeModels, nodeSkeleton, nodeComposer, nodeTools, showNodeError, useNode, useNodeGeneration, useNodeReferences, z, type NodeMediaModel, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import referenceItem from "@toonflow/nodes-scaffold/referenceItem";
+import mediaActions from "@toonflow/nodes-scaffold/mediaActions";
 
 defineOptions({
   inheritAttrs: false,
@@ -121,6 +123,7 @@ const models = ref<NodeMediaModel[]>([]);
 const modelsLoading = ref(false);
 const deleting = ref(false);
 const uploading = ref(false);
+const mediaProcessing = ref(false);
 const fileInput = ref<HTMLInputElement>();
 const generationError = ref("");
 const audioContent = ref<HTMLDivElement>();
@@ -184,7 +187,7 @@ async function replaceOutput(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
-  if (!file || generating.value || deleting.value || uploading.value || disposed) return;
+  if (!file || generating.value || deleting.value || uploading.value || mediaProcessing.value || disposed) return;
   if (!file.type.startsWith("audio/")) return void showNodeError("请选择音频文件", "音频替换失败");
   if (!file.size || file.size > 100 * 1024 * 1024) return void showNodeError("音频不能为空且不能超过 100 MB", "音频替换失败");
   uploading.value = true;
@@ -209,7 +212,7 @@ async function enterFullscreen() {
   catch (error) { showNodeError(error, "无法进入全屏"); }
 }
 async function startGeneration() {
-  if (disposed || generating.value || deleting.value || uploading.value) throw new Error("节点正在生成或删除，请稍后重试");
+  if (disposed || generating.value || deleting.value || uploading.value || mediaProcessing.value) throw new Error("音频处理中，请稍后重试");
   if (referenceHint.value) throw new Error(referenceHint.value);
   const choice = selectedModel.value;
   if (!choice) throw new Error("请先配置并选择语音模型");
@@ -234,12 +237,12 @@ async function startGeneration() {
   }).catch(reportError).finally(() => { generationController = undefined; });
   return { status: "generating" };
 }
-nodeEvent.on("canUnload", () => !generating.value && !uploading.value && !deleting.value);
+nodeEvent.on("canUnload", () => !generating.value && !uploading.value && !deleting.value && !mediaProcessing.value);
 nodeEvent.on("save", reason => {
-  if (reason === "reload" && (generating.value || deleting.value || uploading.value)) throw new Error("语音处理中，请完成后再刷新节点");
+  if (reason === "reload" && (generating.value || deleting.value || uploading.value || mediaProcessing.value)) throw new Error("音频处理中，请完成或取消后再刷新节点");
 });
 nodeEvent.on("delete", async () => {
-  if (uploading.value) throw new Error("音频正在上传，请稍后删除节点");
+  if (uploading.value || mediaProcessing.value) throw new Error("音频处理中，请完成或取消后再删除节点");
   deleting.value = true;
   generationController?.abort();
   try { await generation; await files.removeNodeFiles(); }
@@ -254,7 +257,7 @@ nodeTools.register({
   }),
   async execute({ path, mimeType }, { signal }) {
     signal?.throwIfAborted();
-    if (disposed || uploading.value || generating.value || deleting.value) throw new Error("音频处理中，请稍后重试");
+    if (disposed || uploading.value || generating.value || deleting.value || mediaProcessing.value) throw new Error("音频处理中，请稍后重试");
     uploading.value = true;
     try {
       const content = await files.getWorkspaceFiles().read(path);

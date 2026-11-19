@@ -1,9 +1,9 @@
 <template>
-  <el-dialog v-model="visible" title="设置" class="settingsDialog" width="min(1080px, calc(100vw - 24px))" alignCenter appendToBody>
+  <el-dialog v-model="visible" title="设置" class="settingsDialog" width="min(1080px, calc(100vw - 24px))" alignCenter appendToBody :beforeClose="closeSettings">
     <div class="settings">
       <aside class="sidebar" aria-label="设置分类">
         <template v-for="item in sidebarPanels" :key="item.id">
-          <button class="settingsItem" type="button" :aria-label="item.id === 'about' && hasDesktopUpdate ? `${item.label}，有新版本可用` : item.label" :aria-pressed="activePanel.id === item.id" @click="activePanel = item">
+          <button class="settingsItem" type="button" :aria-label="item.id === 'about' && hasDesktopUpdate ? `${item.label}，有新版本可用` : item.label" :aria-pressed="activePanel.id === item.id" @click="selectPanel(item)">
             <el-badge class="panelIcon" isDot :hidden="item.id !== 'about' || !hasDesktopUpdate">
               <component :is="item.icon" :size="18" aria-hidden="true" />
             </el-badge>
@@ -17,8 +17,9 @@
           <panelStatus v-if="panelError" :error="panelError" />
           <keep-alive v-else include="personalization">
             <component
+              ref="activePanelRef"
               :is="activePanel.component"
-              v-bind="activePanel.id === 'personalization' ? { visible } : {}" />
+              v-bind="['personalization', 'mcp', 'ffmpeg', 'localModels', 'mediaChannel'].includes(activePanel.id) ? { visible } : {}" />
           </keep-alive>
         </div>
       </section>
@@ -27,7 +28,8 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent, onErrorCaptured, shallowRef, watch, type AsyncComponentLoader } from "vue";
+import { defineAsyncComponent, onErrorCaptured, onScopeDispose, shallowRef, watch, type AsyncComponentLoader } from "vue";
+import { settingsDialogState } from "@/lib/mcpControl";
 import { hasDesktopUpdate } from "@/stores/desktopUpdate";
 import panelStatus from "./panelStatus.vue";
 import {
@@ -36,6 +38,9 @@ import {
   IconInfoCircle,
   IconUserCog,
   IconServer,
+  IconPlug,
+  IconCpu,
+  IconMovie,
 } from "@tabler/icons-vue";
 
 function loadPanel(loader: AsyncComponentLoader) {
@@ -45,14 +50,31 @@ const settingsPanels = [
   { id: "ui", label: "界面设置", icon: IconPalette, component: loadPanel(() => import("./panels/ui.vue")) },
   { id: "general", label: "画布设置", icon: IconSettings, component: loadPanel(() => import("./panels/general/index.vue")) },
   { id: "mediaChannel", label: "模型配置", icon: IconServer, component: loadPanel(() => import("./panels/mediaChannel/index.vue")) },
+  { id: "localModels", label: "本地模型", icon: IconCpu, component: loadPanel(() => import("./panels/localModels.vue")) },
+  { id: "mcp", label: "MCP 连接", icon: IconPlug, component: loadPanel(() => import("./panels/mcp/index.vue")) },
+  { id: "ffmpeg", label: "音视频依赖", icon: IconMovie, component: loadPanel(() => import("./panels/ffmpeg.vue")) },
   { id: "personalization", label: "创作偏好", icon: IconUserCog, component: loadPanel(() => import("./panels/personalization.vue")) },
   { id: "about", label: "关于零幕", icon: IconInfoCircle, component: loadPanel(() => import("./panels/about.vue")) },
 ];
 const props = defineProps<{ initialPanel?: string }>();
 const sidebarPanels = settingsPanels;
 const activePanel = shallowRef(settingsPanels[0]!);
+const activePanelRef = shallowRef<{ canLeave?: () => Promise<boolean> }>();
+let checkingLeave = false;
+async function leavePanel(action: () => void) {
+  if (checkingLeave) return;
+  checkingLeave = true;
+  try { if (!activePanelRef.value?.canLeave || await activePanelRef.value.canLeave()) action(); }
+  finally { checkingLeave = false; }
+}
+function selectPanel(item: typeof settingsPanels[number]) {
+  if (item.id !== activePanel.value.id) void leavePanel(() => { activePanel.value = item; });
+}
+function closeSettings(done: () => void) { void leavePanel(done); }
 const panelError = shallowRef<Error>();
 const visible = defineModel<boolean>({ default: false });
+watch(() => [visible.value, activePanel.value.id] as const, ([visible, panel]) => { settingsDialogState.value = { visible, panel }; }, { immediate: true });
+onScopeDispose(() => { settingsDialogState.value = { visible: false, panel: "ui" }; });
 onErrorCaptured((error, _instance, info) => {
   // 加载错误由异步组件的状态页处理；渲染异常也要隔离，避免破坏整个设置对话框。
   if (info !== "async component loader") panelError.value = error instanceof Error ? error : new Error("设置内容显示失败");
@@ -61,7 +83,7 @@ onErrorCaptured((error, _instance, info) => {
 });
 watch(activePanel, () => { panelError.value = undefined; });
 watch(() => [visible.value, props.initialPanel] as const, ([isOpen, panel]) => {
-  if (isOpen && panel) activePanel.value = settingsPanels.find(item => item.id === panel) ?? settingsPanels[0]!;
+  if (isOpen && panel) selectPanel(settingsPanels.find(item => item.id === panel) ?? settingsPanels[0]!);
 }, { immediate: true });
 </script>
 

@@ -4,9 +4,7 @@ import * as providerDebug from "@/utils/media/debug";
 import * as mediaGeneration from "@/utils/media/generation";
 import * as mediaTasks from "@/utils/media/tasks";
 import * as mediaCosts from "@/utils/media/costs";
-import * as studioDrafts from "@/utils/studioDrafts";
 import * as production from "@/utils/production";
-import * as promptLibrary from "@/utils/promptLibrary";
 import * as mediaChannel from "@/utils/media/channel";
 import * as mediaProvider from "@/utils/media/provider";
 import * as ffmpeg from "@/utils/ffmpeg";
@@ -23,8 +21,10 @@ import * as workspaceProjects from "@/utils/workspace/projects";
 import * as workspaceFile from "@/utils/workspace/files";
 import * as workspacePreview from "@/utils/workspace/preview";
 import * as skillFile from "@/utils/skills/files";
+import { readSkillMetadata } from "@/utils/skills/load";
 import * as mcpControl from "@/utils/mcp/control";
 import * as mcpRuntime from "@/utils/mcp/runtime";
+import * as mcpServers from "@/utils/mcp/servers";
 import * as teams from "@/utils/teams";
 import * as a2aSettings from "@/agent/a2a/settings";
 import * as personalization from "@/utils/personalization";
@@ -37,9 +37,7 @@ export default {
   mediaGeneration,
   mediaTasks,
   mediaCosts,
-  studioDrafts,
   production,
-  promptLibrary,
   mediaChannel,
   mediaProvider,
   ffmpeg,
@@ -59,8 +57,10 @@ export default {
   workspaceFile,
   workspacePreview,
   skillFile,
+  readSkillMetadata,
   mcpControl,
   mcpRuntime,
+  mcpServers,
   teams,
   a2aSettings,
   personalization,

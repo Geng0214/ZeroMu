@@ -66,15 +66,14 @@
         </template>
         <template v-else>
           <el-dropdown-item v-if="!directNodes" command="actions" :icon="IconChevronLeft">返回操作菜单</el-dropdown-item>
-          <el-dropdown-item v-else-if="!showChooserSections" disabled>添加节点</el-dropdown-item>
+          <el-dropdown-item v-else-if="!showChooserSections" disabled class="sectionTitle">添加节点</el-dropdown-item>
           <el-dropdown-item v-if="showChooserSections" disabled class="sectionTitle">添加节点</el-dropdown-item>
           <el-dropdown-item v-if="preparingNodes" disabled>正在读取可连接节点…</el-dropdown-item>
-          <el-dropdown-item v-for="node in filteredNodes" :key="node.type" :command="node.type">
-            <component :is="node.icon" class="nodeTypeIcon" :size="20" />
+          <el-dropdown-item v-for="node in menuNodes" :key="node.type" :command="node.type">
+            <component :is="node.icon" class="nodeTypeIcon" :size="16" />
             {{ node.label }}
           </el-dropdown-item>
           <el-dropdown-item v-if="!preparingNodes && (pendingHandle || pendingGroup.length) && !filteredNodes.length" disabled>没有可连接的节点</el-dropdown-item>
-          <el-dropdown-item v-if="showChooserSections" command="smartEdit" :icon="IconScissors">智能剪辑</el-dropdown-item>
           <template v-if="showChooserSections">
             <el-divider />
             <el-dropdown-item disabled class="sectionTitle">添加资源</el-dropdown-item>
@@ -230,6 +229,14 @@ const filteredNodes = computed(() => {
     const handles = (flow.nodeTypes?.value?.[node.type] as { handles?: NodeHandle[] } | undefined)?.handles;
     return handles?.some((item) => item.type !== port.type && isTypeCompatible(port.dataType, item.dataType));
   });
+});
+// 智能剪辑与 3D 导演台相邻，菜单里排在导演台之前；导演台未启用时接在末尾。
+const menuNodes = computed(() => {
+  const nodes = [...filteredNodes.value];
+  if (!showChooserSections.value) return nodes;
+  const smartEdit = { type: "smartEdit", label: "智能剪辑", icon: IconScissors as Component };
+  const index = nodes.findIndex((node) => node.type === "remote-director3dNode");
+  return index < 0 ? [...nodes, smartEdit] : [...nodes.slice(0, index), smartEdit, ...nodes.slice(index)];
 });
 watch(historyVisible, visible => {
   if (visible) void loadGenerationHistory();
@@ -401,17 +408,16 @@ async function handleCommand(command: unknown) {
     menu.value?.handleClose();
     const createNode = async () => {
       const id = crypto.randomUUID();
-      const order = flow.getNodes.value.filter(node => node.type === "smartEdit").length + 1;
+      const order = flow.getNodes.value.filter(node => node.type === command).length + 1;
       flow.removeSelectedElements();
       flow.nodesSelectionActive.value = false;
       addNodes({
         id,
-        type: "smartEdit",
+        type: command,
         position: { ...nodePosition },
         data: {
+          ...newGenerationData(command),
           label: `智能剪辑 ${order}`,
-          handles: [{ id: "video", type: "target", dataType: "VIDEO", label: "视频输入" } satisfies NodeHandle],
-          outputs: {},
         },
       });
       await nextTick();
@@ -582,8 +588,18 @@ async function deleteSelection(selection = selectedNodes.value) {
 .nodeMenu {
   min-width: 180px;
 
+  // 内置图标与节点图标统一为 16px 方形槽位和 10px 间距，文字才能落在同一列。
+  :deep(.el-dropdown-menu__item .el-icon) {
+    width: 16px;
+    height: 16px;
+    margin-right: 10px;
+    font-size: 16px;
+  }
+
   .nodeTypeIcon {
-    flex-shrink: 0;
+    flex: none;
+    width: 16px;
+    height: 16px;
     margin-right: 10px;
   }
 
@@ -591,7 +607,13 @@ async function deleteSelection(selection = selectedNodes.value) {
     margin: 4px 0;
   }
 
-  .sectionTitle { height: 24px; color: var(--el-text-color-secondary); font-size: 12px; cursor: default; }
+  .sectionTitle {
+    padding: 6px 16px 2px;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    cursor: default;
+  }
 
   .nextIcon {
     margin-left: auto;

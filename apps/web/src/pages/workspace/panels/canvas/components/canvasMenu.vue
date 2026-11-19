@@ -4,14 +4,20 @@
       <div class="menuContent">
         <el-popover v-model:visible="menuVisible" trigger="click" placement="bottom-start" :width="172" :showArrow="false">
           <template #reference><el-button class="menuIcon canvasTopButton" text aria-label="画布菜单" :aria-expanded="menuVisible" @keydown.esc.stop="menuVisible = false"><icon-menu-2 :size="20" :strokeWidth="1.75" /></el-button></template>
-          <div class="canvasMenuActions" @keydown.esc.stop="menuVisible = false">
-            <router-link to="/home"><icon-home :size="16" />回到主页</router-link>
-            <router-link to="/canvas"><icon-layout-grid :size="16" />画布管理</router-link>
-            <taskButton @click="menuVisible = false" />
-          </div>
+          <nav class="canvasMenuActions" aria-label="画布导航" @keydown.esc.stop="menuVisible = false">
+            <router-link to="/home"><icon-home :size="16" aria-hidden="true" />回到主页</router-link>
+            <el-popover v-model:visible="overviewVisible" trigger="click" placement="bottom-start" width="min(520px, calc(100vw - 32px))" :showArrow="false" popperClass="canvasOverviewPopover">
+              <template #reference><button type="button" :aria-expanded="overviewVisible" @click="previewCanvas(activeCanvasId)"><icon-layout-grid :size="16" aria-hidden="true" />画布管理</button></template>
+              <section class="canvasOverview" aria-label="画布预览" @keydown.stop @keydown.esc="overviewVisible = false">
+                <header><strong>画布管理</strong><el-button text aria-label="关闭画布预览" @click="overviewVisible = false">关闭</el-button></header>
+                <nav aria-label="选择预览画布"><button v-for="canvas in canvases" :key="canvas.id" type="button" :aria-pressed="previewId === canvas.id" @click="previewCanvas(canvas.id)">{{ canvas.name }}</button></nav>
+                <p v-if="previewError" role="alert">{{ previewError }}</p>
+                <canvasPreview v-else-if="previewDocument" :key="previewId" class="overviewFlow" :canvasDocument="previewDocument" />
+                <footer><span>{{ previewDocument?.nodes.length ?? 0 }} 个节点 · {{ previewDocument?.edges.length ?? 0 }} 条连线</span><el-button :loading="previewLoading" :disabled="busy || previewLoading || !previewDocument" @click="handleSwitchCanvas(previewId); overviewVisible = false">{{ previewId === activeCanvasId ? '返回当前画布' : '打开此画布' }}</el-button></footer>
+              </section>
+            </el-popover>
+          </nav>
         </el-popover>
-        <router-link class="canvasProject" to="/home" :title="workspace.workspaceRoot?.directory || '选择工作空间'"><span>工作空间</span><strong>{{ workspace.workspaceRoot?.name || workspace.project?.name }}</strong></router-link>
-        <router-link class="canvasManagement" to="/canvas" title="按工作空间管理画布" aria-label="画布管理"><icon-layout-grid :size="16" aria-hidden="true" /><span>画布管理</span></router-link>
         <el-popover v-model:visible="canvasListVisible" trigger="click" placement="bottom-start" :width="300" :showArrow="false" :disabled="!directory" popperClass="canvasPickerPopover"
           :popperOptions="{ strategy: 'fixed', modifiers: [{ name: 'preventOverflow', options: { rootBoundary: 'viewport', tether: false, altAxis: true, padding: 12 } }] }">
           <template #reference>
@@ -65,13 +71,13 @@ import { Panel, useVueFlow, type FlowExportObject } from "@vue-flow/core";
 import { ElMessage, ElMessageBox, type InputInstance } from "element-plus";
 import { IconEdit, IconCheck, IconChevronDown, IconPlus, IconTrash, IconMenu2, IconHome, IconLayoutGrid } from "@tabler/icons-vue";
 import { canvasDraftKey, clearCanvasDraft } from "@/lib/canvasDraft";
-import { canvasTrashFolder, trashCanvasFile, validateCanvas, validCanvasName } from "@/pages/canvasLibrary/canvasTransfer";
+import { trashCanvasFile, validateCanvas, validCanvasName } from "@/pages/canvasLibrary/canvasTransfer";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { getCanvasAssetDirectories, isCanvasFile } from "@/pages/workspace/canvasFile";
-import { useWorkspaceStore } from "@/stores/workspace";
 import { canvasFolder } from "@/lib/canvasStorage";
 import createNumberedCanvas from "@/pages/workspace/createCanvas";
-import taskButton from "@/components/taskButton.vue";
+import canvasPreview from "@/pages/canvasLibrary/canvasPreview.vue";
+import type { CanvasDocument } from "@/pages/canvasLibrary/canvasTransfer";
 
 const props = defineProps<{
   directory?: string;
@@ -80,10 +86,9 @@ const props = defineProps<{
   activateCanvas?: (id: string, signal?: AbortSignal) => Promise<void>;
   flushSave: (action?: () => Promise<void>) => Promise<void>;
 }>();
-const emit = defineEmits<{ retrySave: []; loaded: [] }>();
-const workspace = useWorkspaceStore();
+const emit = defineEmits<{ retrySave: []; loaded: [text: string] }>();
 const route = useRoute();
-type Canvas = { id: string; name: string; flow?: Pick<FlowExportObject, "nodes" | "edges" | "viewport"> };
+type Canvas = { id: string; name: string; diskText?: string; flow?: Pick<FlowExportObject, "nodes" | "edges" | "viewport"> };
 const canvases = inject<ShallowRef<Canvas[]>>("canvasList", shallowRef<Canvas[]>([]));
 const getRetainedNodes = inject<(id: string) => { id: string; data?: unknown }[]>("canvasAssetNodes", () => []);
 const boundCanvas = shallowRef<Canvas>();
@@ -94,6 +99,33 @@ watch(canvases, () => {
 const canvasListVisible = ref(false);
 const menuVisible = ref(false);
 const elementsVisible = ref(false);
+const overviewVisible = ref(false);
+const previewId = ref("");
+const previewDocument = shallowRef<CanvasDocument>();
+const previewLoading = ref(false);
+const previewError = ref("");
+let previewRequest = 0;
+async function previewCanvas(id: string) {
+  const request = ++previewRequest;
+  const directory = props.directory;
+  previewId.value = id;
+  previewDocument.value = undefined;
+  previewError.value = "";
+  if (!directory || !id) return;
+  previewLoading.value = true;
+  try {
+    await props.flushSave();
+    const document = id === activeCanvasId.value ? { toonflowCanvas: true, ...toObject() } : await useWorkspaceFiles(directory).readJson(id);
+    validateCanvas(document);
+    if (request === previewRequest && directory === props.directory) previewDocument.value = document;
+  } catch (cause) {
+    if (request === previewRequest) previewError.value = errorMessage(cause, "读取画布预览失败");
+  } finally { if (request === previewRequest) previewLoading.value = false; }
+}
+const canvasActive = inject("nodeCanvasActive", ref(true));
+watch(canvasActive, active => {
+    if (!active) { menuVisible.value = false; canvasListVisible.value = false; elementsVisible.value = false; overviewVisible.value = false; }
+}, { flush: "sync" });
 const activeCanvasName = computed(() => canvases.value.find(canvas => canvas.id === activeCanvasId.value)?.name || translate("选择画布"));
 const busy = ref(false);
 const loadError = ref("");
@@ -181,11 +213,12 @@ async function applyCanvas(canvasId: string, directory: string, signal?: AbortSi
     checkCanvasDirectory(directory, signal);
     return;
   }
-  if (!nextCanvas.flow) {
+  if (!nextCanvas.flow || nextCanvas.diskText === undefined) {
     const files = useWorkspaceFiles(directory);
-    // 读磁盘时一起记下最后修改时间，供下面判断确认框挂起期间磁盘是否已被其他窗口改写。
+    // 读取内容与版本基线，确认恢复和后续保存均用同一份快照校验。
     const disk = await files.readJsonInfo<Partial<NonNullable<Canvas["flow"]>> & { toonflowCanvas?: boolean } | null>(nextCanvas.id);
     let data = disk.data;
+    nextCanvas.diskText = disk.text;
     checkCanvasDirectory(directory, signal);
     if (data?.toonflowCanvas !== true || !Array.isArray(data.nodes) || !Array.isArray(data.edges) || !data.viewport
       || ![data.viewport.x, data.viewport.y, data.viewport.zoom].every(Number.isFinite) || data.viewport.zoom <= 0) throw new Error("画布文件格式无效");
@@ -198,19 +231,23 @@ async function applyCanvas(canvasId: string, directory: string, signal?: AbortSi
       if (draft) {
         const restore = await ElMessageBox.confirm(`发现 ${new Date(draft.savedAt).toLocaleString()} 的未保存修改，是否恢复？`, "恢复画布", { confirmButtonText: "恢复修改", cancelButtonText: "使用磁盘版本", type: "warning", showClose: false, closeOnClickModal: false, closeOnPressEscape: false }).then(() => true, () => false);
         checkCanvasDirectory(directory, signal);
-        // 确认框可能挂起任意久，期间其他窗口已保存同一张画布；恢复前先确认磁盘还是刚才读到的那份。
-        // ACT: 比对用服务端毫秒修改时间，缺头时退到整秒的 Last-Modified；同一毫秒内的并发写入仍判不出来。
+        // 比较完整内容，恢复写入再校验摘要，避免确认期间或读取后的并发覆盖。
         const latest = await files.readJsonInfo<Partial<NonNullable<Canvas["flow"]>> & { toonflowCanvas?: boolean }>(nextCanvas.id);
         checkCanvasDirectory(directory, signal);
-        const changed = (latest.mtime ?? latest.modifiedAt) !== (disk.mtime ?? disk.modifiedAt);
+        const changed = latest.text !== disk.text;
         if (restore && changed) {
           // 此时写入会覆盖其他窗口刚保存的结果，因此保留本地备份，改用最新磁盘版本打开。
           ElMessage.warning("该画布已被其他窗口保存，本地备份未恢复，已改用磁盘版本");
         } else {
-          if (restore) { validateCanvas(draft.data); await files.writeJson(nextCanvas.id, draft.data); data = draft.data; }
+          if (restore) {
+            validateCanvas(draft.data);
+            await files.writeJson(nextCanvas.id, draft.data, false, signal, latest.text);
+            nextCanvas.diskText = `${JSON.stringify(draft.data, null, 2)}\n`;
+            data = draft.data;
+          }
           clearCanvasDraft(directory, nextCanvas.id, backup);
         }
-        if (changed) data = latest.data;
+        if (changed) { data = latest.data; nextCanvas.diskText = latest.text; }
       }
     }
     validateCanvas(data);
@@ -229,7 +266,7 @@ async function applyCanvas(canvasId: string, directory: string, signal?: AbortSi
   await setViewport(nextCanvas.flow.viewport);
   await nextTick();
   checkCanvasDirectory(directory);
-  emit("loaded");
+  emit("loaded", nextCanvas.diskText);
   boundCanvas.value = nextCanvas;
   activeCanvasId.value = nextCanvas.id;
   signal?.throwIfAborted();
@@ -264,7 +301,7 @@ async function removeCanvas(canvas: Canvas) {
   busy.value = true;
   canvasListVisible.value = false;
   try {
-    const confirmed = await ElMessageBox.confirm(`确定删除“${canvas.name}”？画布文件会移入工作空间的 ${canvasTrashFolder} 目录，需要时可以从那里取回结构；对应的 ${id} 独占节点素材仍会被删除，其他画布共用的素材会保留。`, "删除画布", {
+    const confirmed = await ElMessageBox.confirm(`确定删除“${canvas.name}”？画布文件会移入工作空间的回收目录，需要时可以从那里取回结构；对应的 ${id} 独占节点素材仍会被删除，其他画布共用的素材会保留。`, "删除画布", {
       type: "warning", confirmButtonText: "删除", cancelButtonText: "取消", closeOnClickModal: false,
     }).then(() => true, () => false);
     if (!confirmed) return;
@@ -300,7 +337,7 @@ async function removeCanvas(canvas: Canvas) {
       const failed = results.flatMap((result, index) => result.status === "rejected" ? [assetDirectories[index]] : []);
       if (failed.length) throw new Error(`画布已删除，但 ${failed.length} 个素材目录清理失败：${failed.join("、")}`);
     });
-    if (props.directory === directory) ElMessage.success(`画布已移入 ${canvasTrashFolder}，独占素材已删除`);
+    if (props.directory === directory) ElMessage.success(`画布已移入回收目录，独占素材已删除`);
   } catch (err) {
     if (props.directory === directory) ElMessage.error(errorMessage(err, "删除画布失败"));
   } finally {
@@ -316,8 +353,9 @@ async function createCanvasFile(directory: string, name?: string, signal?: Abort
   checkCanvasDirectory(directory, signal);
   const folder = await canvasFolder(directory);
   const id = `${folder ? folder + "/" : ""}${name}.json`;
-  await files.writeJson(id, { toonflowCanvas: true, ...flow }, true);
-  return { id, name, flow };
+  const diskText = `${JSON.stringify({ toonflowCanvas: true, ...flow }, null, 2)}\n`;
+  await files.write(id, diskText, true, signal);
+  return { id, name, flow, diskText };
 }
 
 async function listCanvases(directory: string): Promise<Canvas[]> {
@@ -443,22 +481,37 @@ async function saveCanvas(event?: Event) {
   }
 }
 
-function syncDocumentNode(canvasId: string, nodeId: string, handleId: string, text: string, inline: boolean) {
-  const node = canvases.value.find(canvas => canvas.id === canvasId)?.flow?.nodes.find(node => node.id === nodeId);
-  if (!node) return;
-  const data = node.data ??= {};
-  const output = data.outputs?.[handleId];
-  if (output?.dataType === "STRING") output.value = text;
-  else if (inline) (data.outputs ??= {})[handleId] = { dataType: "STRING", value: text };
-}
-
-defineExpose({ getCanvases, addCanvas, switchCanvas, renameCanvas, syncDocumentNode, loadError });
+defineExpose({ getCanvases, addCanvas, switchCanvas, renameCanvas, loadError,
+  rememberSavedText(id: string, text: string) {
+    const canvas = canvases.value.find(item => item.id === id);
+    if (canvas) canvas.diskText = text;
+  },
+  async openOverview(id = activeCanvasId.value) {
+    if (!canvases.value.some(canvas => canvas.id === id)) throw new Error("画布不存在");
+    menuVisible.value = true; overviewVisible.value = true;
+    await previewCanvas(id);
+    if (previewError.value) throw new Error(previewError.value);
+    return { visible: overviewVisible.value, canvasId: activeCanvasId.value, previewId: previewId.value, nodes: previewDocument.value?.nodes.length, edges: previewDocument.value?.edges.length };
+  },
+});
 </script>
 
 <style lang="scss" scoped>
 .canvasMenuActions {
   display: flex; flex-direction: column; gap: 4px;
-  a { display: flex; align-items: center; gap: 9px; padding: 10px; color: var(--el-text-color-primary); text-decoration: none; border-radius: var(--ui-radius, 8px); font-size: 13px; &:hover { background: var(--el-fill-color); } &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; } }
+  a, button { display: flex; align-items: center; gap: 9px; padding: 10px; color: var(--el-text-color-primary); text-decoration: none; border: 0; background: transparent; cursor: pointer; border-radius: var(--ui-radius, 8px); font-size: 13px; &:hover { background: var(--el-fill-color); } &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; } }
+}
+.canvasOverview {
+  display: grid; gap: 12px;
+  header, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  footer { font-size: 12px; color: var(--el-text-color-secondary); }
+  nav { display: flex; gap: 8px; overflow: auto; max-height: 120px; flex-wrap: wrap;
+    button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--el-border-color); border-radius: 999px; padding: 7px 13px; color: var(--el-text-color-regular); background: var(--el-bg-color); cursor: pointer;
+      &[aria-pressed='true'] { color: var(--el-color-primary); border-color: currentColor; }
+      &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
+    }
+  }
+  .overviewFlow { height: min(32vh, 260px); min-height: 180px; }
 }
 .canvasMenuPanel.vue-flow__panel {
   left: 0;
@@ -545,8 +598,10 @@ defineExpose({ getCanvases, addCanvas, switchCanvas, renameCanvas, syncDocumentN
 
 .canvasMenu {
   margin-left: 0;
-  border: none;
-  background: transparent;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: calc(var(--ui-radius, 8px) * 1.25);
+  background: var(--el-bg-color-overlay);
+  overflow: visible;
   max-width: 100%;
 
   .menuIcon { margin: 0; flex-shrink: 0; }
@@ -554,11 +609,9 @@ defineExpose({ getCanvases, addCanvas, switchCanvas, renameCanvas, syncDocumentN
   .menuContent {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
-
-    .canvasProject { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 200px; padding: 8px 4px; color: var(--el-text-color-primary); font-size: 12px; text-decoration: none; span { flex-shrink: 0; color: var(--el-text-color-secondary); } strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; } }
-    .canvasManagement { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 8px; border-radius: var(--ui-radius, 8px); background: var(--el-bg-color-overlay); color: var(--el-text-color-primary); font-size: 12px; text-decoration: none; &:hover { background: var(--el-fill-color); } &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; } }
+    padding: 4px;
 
     .canvasTrigger {
       padding: 0;
@@ -567,17 +620,17 @@ defineExpose({ getCanvases, addCanvas, switchCanvas, renameCanvas, syncDocumentN
       height: var(--canvasTopButtonSize, 36px);
       border: 0;
       border-radius: var(--ui-radius, 8px);
-      background: var(--el-bg-color-overlay);
+      background: var(--el-fill-color-light);
       color: var(--el-text-color-primary);
       overflow: hidden;
       :deep(> span) { display: flex; align-items: stretch; min-width: 0; height: 100%; }
       :deep(> .el-icon) { margin-left: 10px; }
       .canvasName { align-self: center; padding: 0 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-      .canvasChevron { display: grid; place-items: center; width: 28px; flex-shrink: 0; background: var(--el-fill-color); &.expanded svg { transform: rotate(180deg); } }
+      .canvasChevron { display: grid; place-items: center; width: 26px; flex-shrink: 0; &.expanded svg { transform: rotate(180deg); } }
       &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
     }
     .canvasMeta {
-      display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--el-text-color-regular); font-size: 12px;
+      display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 8px 0 2px; color: var(--el-text-color-secondary); font-size: 12px;
       .nodeCount { flex-shrink: 0; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; &:hover, &[aria-expanded="true"] { color: var(--el-text-color-primary); } &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 3px; } }
       .statusDivider { width: 1px; height: 12px; flex-shrink: 0; background: var(--el-border-color); }
       .canvasSaveStatus {
@@ -590,8 +643,8 @@ defineExpose({ getCanvases, addCanvas, switchCanvas, renameCanvas, syncDocumentN
   }
 }
 @container (max-width: 640px) {
-  .canvasMenuPanel.vue-flow__panel { max-width: calc(100% - 78px); }
-  .canvasMenu .menuContent { gap: 6px; .canvasProject { max-width: 120px; span { display: none; } } .canvasManagement span { display: none; } .canvasTrigger .canvasName { padding: 0 8px; } .canvasMeta { gap: 6px; } }
+  .canvasMenuPanel.vue-flow__panel { max-width: calc(100% - 2 * var(--canvasTopButtonSize, 36px) - 22px); }
+  .canvasMenu .menuContent { display: grid; grid-template-columns: var(--canvasTopButtonSize, 36px) minmax(0, max-content); gap: 2px 6px; .canvasTrigger { max-width: min(220px, 40cqw); .canvasName { padding: 0 8px; } } .canvasMeta { grid-column: 1 / -1; gap: 8px; padding: 0 8px 2px 4px; } }
 }
 </style>
 

@@ -2,28 +2,14 @@ import { IntlMessageFormat } from "intl-messageformat";
 import { escapeMessageText } from "./messageText.ts";
 export { escapeMessageText } from "./messageText.ts";
 
-export type Locale = "zh-CN" | "zh-TW" | "en" | "ja" | "ru" | "vi" | "th" | "ko" | "hi"
-  | "id" | "ms" | "fil" | "bn" | "ur" | "ta" | "te" | "mr" | "pa" | "ar" | "fa" | "tr";
+export type Locale = "zh-CN" | "zh-TW" | "en";
 export interface MessageDescriptor { id: string; values?: Record<string, unknown> }
 export const supportedLocales: { code: Locale; name: string }[] = [
-  { code: "zh-CN", name: "简体中文" }, { code: "zh-TW", name: "繁體中文" },
-  { code: "en", name: "English" }, { code: "ja", name: "日本語" },
-  { code: "ru", name: "Русский" }, { code: "vi", name: "Tiếng Việt" },
-  { code: "th", name: "ไทย" }, { code: "ko", name: "한국어" }, { code: "hi", name: "हिन्दी" },
-  { code: "id", name: "Bahasa Indonesia" }, { code: "ms", name: "Bahasa Melayu" }, { code: "fil", name: "Filipino" },
-  { code: "bn", name: "বাংলা" }, { code: "ur", name: "اردو" }, { code: "ta", name: "தமிழ்" },
-  { code: "te", name: "తెలుగు" }, { code: "mr", name: "मराठी" }, { code: "pa", name: "ਪੰਜਾਬੀ" },
-  { code: "ar", name: "العربية" }, { code: "fa", name: "فارسی" }, { code: "tr", name: "Türkçe" },
+  { code: "zh-CN", name: "简体中文" }, { code: "zh-TW", name: "繁體中文" }, { code: "en", name: "English" },
 ];
 const catalogs: Record<string, Record<string, string>> = {};
 const catalogLoaders = {
   "zh-TW": () => import("./locales/zhTw.json"), en: () => import("./locales/en.json"),
-  ja: () => import("./locales/ja.json"), ru: () => import("./locales/ru.json"), vi: () => import("./locales/vi.json"),
-  th: () => import("./locales/th.json"), ko: () => import("./locales/ko.json"), hi: () => import("./locales/hi.json"),
-  id: () => import("./locales/id.json"), ms: () => import("./locales/ms.json"), fil: () => import("./locales/fil.json"),
-  bn: () => import("./locales/bn.json"), ur: () => import("./locales/ur.json"), ta: () => import("./locales/ta.json"),
-  te: () => import("./locales/te.json"), mr: () => import("./locales/mr.json"), pa: () => import("./locales/pa.json"),
-  ar: () => import("./locales/ar.json"), fa: () => import("./locales/fa.json"), tr: () => import("./locales/tr.json"),
 };
 const loadingCatalogs = new Map<Locale, Promise<void>>();
 export function loadLocale(locale: Locale): Promise<void> {
@@ -51,10 +37,7 @@ export function normalizeLocale(value: unknown): Locale | undefined {
     if (script === "Hant") return "zh-TW";
     return;
   }
-  const base = language.language === "tl" ? "fil" : language.language === "in" ? "id" : language.language;
-  const locale = supportedLocales.find(item => item.code === base)?.code;
-  // ACT: 每种新增语言只提供一种文字体系；pa-Arab/pa-PK 等不能误用 Gurmukhi 译文。
-  return locale && script === new Intl.Locale(locale).maximize().script ? locale : undefined;
+  return language.language === "en" ? "en" : undefined;
 }
 
 export function detectLocale(languages: readonly string[]): Locale {
@@ -65,7 +48,6 @@ export function detectLocale(languages: readonly string[]): Locale {
   return "en";
 }
 
-export function isRtlLocale(locale: Locale): boolean { return ["ar", "fa", "ur"].includes(locale); }
 
 export function getLocale(): Locale { return activeLocale; }
 let localeRequest = 0;

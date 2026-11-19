@@ -1,6 +1,7 @@
 Unicode true
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
+; 分块解压，启动安装程序时不会先把整个安装数据写入 TEMP。
+SetCompressor lzma
 SetCompressorDictSize 32
 XPStyle on
 ManifestDPIAware true
@@ -11,6 +12,8 @@ SetFont "Microsoft YaHei UI" 9
 Var removeUserData
 Var removeUserDataCheckbox
 Var installStep
+Var installFailureDetail
+Var installIntegrationFailed
 
 Name "${appName}"
 Caption "${appName}"
@@ -62,6 +65,7 @@ checkRunning:
     ${EndIf}
     DetailPrint "$2"
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$2" /SD IDCANCEL IDRETRY checkRunning
+    StrCpy $installFailureDetail "$2"
     SetErrorLevel 2
     Abort
   ${EndIf}
@@ -112,6 +116,19 @@ Function un.leaveUninstallOptions
   ${NSD_GetState} $removeUserDataCheckbox $removeUserData
 FunctionEnd
 
+Function .onInstFailed
+  ClearErrors
+  FileOpen $0 "$INSTDIR\installFailure.log" w
+  ${If} ${Errors}
+    ClearErrors
+    FileOpen $0 "$EXEDIR\zeromuInstallFailure.log" w
+    IfErrors logUnavailable
+  ${EndIf}
+  FileWriteUTF16LE /BOM $0 "失败步骤：$installStep$\r$\n安装目录：$INSTDIR$\r$\n$installFailureDetail$\r$\n"
+  FileClose $0
+logUnavailable:
+FunctionEnd
+
 Section "Install"
   SetShellVarContext current
   StrCpy $installStep "创建安装目录"
@@ -126,12 +143,14 @@ Section "Install"
   IfFileExists "$INSTDIR\app\*.*" 0 installApp
   ReadINIStr $0 "$INSTDIR\toonflow.ini" "application" "identifier"
   ${If} $0 != "${appIdentifier}"
+    StrCpy $installStep "核对现有安装标识"
     MessageBox MB_OK|MB_ICONSTOP "所选目录中已有不属于 零幕 ZEROMU 的 app 文件夹，请选择其他安装目录。" /SD IDOK
     SetErrorLevel 2
     Abort
   ${EndIf}
 
 installApp:
+  StrCpy $installStep "查找 Windows 系统 tar"
   ; NSIS 是 x86，Sysnative 指向系统 x64 tar，避免重定向到 SysWOW64。
   IfFileExists "$WINDIR\Sysnative\tar.exe" tarReady 0
     MessageBox MB_OK|MB_ICONSTOP "未找到 Windows 系统 tar.exe，无法解压应用，请更新 Windows 后重试。" /SD IDOK
@@ -139,16 +158,20 @@ installApp:
     Abort
 tarReady:
   Call ensureWebView2
+  StrCpy $installStep "检查应用是否已关闭"
   !insertmacro ensureAppStopped "安装"
   ClearErrors
-  StrCpy $installStep "创建应用目录"
-  SetOutPath "$INSTDIR\app"
-  IfErrors installFailed
   StrCpy $installStep "写入安装标识"
   WriteINIStr "$INSTDIR\toonflow.ini" "application" "identifier" "${appIdentifier}"
-  IfErrors installFailed
+  ${If} ${Errors}
+    StrCpy $installFailureDetail "无法写入 toonflow.ini。请确认启动安装包的进程有权限写入安装目录。"
+    Goto installFailed
+  ${EndIf}
   StrCpy $installStep "保存安装目录"
   WriteINIStr "$INSTDIR\toonflow.ini" "application" "installDirectory" "$INSTDIR"
+  IfErrors installFailed
+  StrCpy $installStep "创建应用目录"
+  SetOutPath "$INSTDIR\app"
   IfErrors installFailed
   StrCpy $installStep "创建更新文件目录"
   SetOutPath "$INSTDIR\self-extraction"
@@ -170,11 +193,13 @@ tarReady:
   Delete "$INSTDIR\app\Resources\app\saveFileDialog.exe"
   IfErrors installFailed
   ; ACT: 仅打包一份 tar，释放应用后保留原文件作为增量更新基线。
+  StrCpy $installStep "解压应用"
   nsExec::ExecToStack '"$WINDIR\Sysnative\tar.exe" -xf "$INSTDIR\self-extraction\${appHash}.tar" -C "$INSTDIR\app" --strip-components=1'
   Pop $0
   Pop $1
   ${If} $0 != 0
-    MessageBox MB_OK|MB_ICONSTOP "应用解压失败，请确认目标目录可写并关闭正在运行的 零幕 ZEROMU 后重试。$\r$\n解压返回码：$0$\r$\n$1" /SD IDOK
+    StrCpy $installFailureDetail "解压返回码：$0$\r$\n$1"
+    MessageBox MB_OK|MB_ICONSTOP "应用解压失败，请确认目标目录可写并关闭正在运行的 零幕 ZEROMU 后重试。$\r$\n$installFailureDetail" /SD IDOK
     SetErrorLevel 2
     Abort
   ${EndIf}
@@ -183,21 +208,23 @@ tarReady:
   StrCpy $installStep "设置应用启动目录"
   SetOutPath "$INSTDIR\app\bin"
   IfErrors installFailed
-  StrCpy $installStep "初始化 SDK 安装记录"
+  ; SDK 将 uninstall.exe 当作原生更新助手，NSIS 卸载器必须使用不同名称。
+  StrCpy $installStep "生成卸载程序"
+  WriteUninstaller "$INSTDIR\UninstallNSIS.exe"
+  IfErrors installFailed
+  StrCpy $installStep "初始化应用安装记录"
   File "/oname=$PLUGINSDIR\initializeInstall.js" "${initializeInstallScript}"
   IfErrors installFailed
   nsExec::ExecToStack '"$INSTDIR\app\bin\bun.exe" "$PLUGINSDIR\initializeInstall.js" "$INSTDIR" "$DESKTOP" "$SMPROGRAMS" "${appName}"'
   Pop $0
   Pop $1
   ${If} $0 != 0
+    StrCpy $installFailureDetail "初始化返回码：$0$\r$\n$1"
     DetailPrint "$1"
     Goto installFailed
   ${EndIf}
-  ; SDK 将 uninstall.exe 当作原生更新助手，NSIS 卸载器必须使用不同名称。
-  StrCpy $installStep "生成卸载程序"
-  WriteUninstaller "$INSTDIR\UninstallNSIS.exe"
-  IfErrors installFailed
-  StrCpy $installStep "写入系统卸载信息"
+  ; 受限账户仍可运行已安装的应用及卸载程序。
+  ClearErrors
   WriteRegStr HKCU "${uninstallKey}" "DisplayName" "${appName}"
   WriteRegStr HKCU "${uninstallKey}" "DisplayVersion" "${appVersion}"
   WriteRegStr HKCU "${uninstallKey}" "InstallLocation" "$INSTDIR"
@@ -205,20 +232,22 @@ tarReady:
   WriteRegStr HKCU "${uninstallKey}" "DisplayIcon" "$INSTDIR\app\Resources\app.ico"
   WriteRegStr HKCU "${uninstallKey}" "UninstallString" '$\"$INSTDIR\UninstallNSIS.exe$\"'
   WriteRegStr HKCU "${uninstallKey}" "QuietUninstallString" '$\"$INSTDIR\UninstallNSIS.exe$\" /S'
-  IfErrors installFailed
-  StrCpy $installStep "注册 zeromu:// 协议"
   WriteRegStr HKCU "Software\Classes\zeromu" "" "URL:零幕 ZEROMU Protocol"
   WriteRegStr HKCU "Software\Classes\zeromu" "URL Protocol" ""
   WriteRegStr HKCU "Software\Classes\zeromu\DefaultIcon" "" '$\"$INSTDIR\app\Resources\app.ico$\",0'
   WriteRegStr HKCU "Software\Classes\zeromu\shell\open\command" "" '$\"$INSTDIR\app\Resources\app\protocolLauncher.exe$\" $\"%1$\"'
-  IfErrors installFailed
+  ${If} ${Errors}
+    StrCpy $installIntegrationFailed "1"
+    ClearErrors
+  ${EndIf}
   CreateShortCut "$DESKTOP\${appName}.lnk" "$INSTDIR\app\bin\launcher.exe" "" "$INSTDIR\app\Resources\app\zeromuMinimalIcon.ico"
-  IfErrors shortcutsFailed
   CreateShortCut "$SMPROGRAMS\${appName}.lnk" "$INSTDIR\app\bin\launcher.exe" "" "$INSTDIR\app\Resources\app\zeromuMinimalIcon.ico"
-  IfErrors 0 installDone
-shortcutsFailed:
-  ; ACT: 快捷方式不影响程序使用，失败时保留成功安装结果并告知手动启动路径。
-  MessageBox MB_OK|MB_ICONEXCLAMATION "零幕 ZEROMU 已安装，但部分快捷方式未能创建。可以从以下位置启动：$\r$\n$INSTDIR\app\bin\launcher.exe" /SD IDOK
+  ${If} ${Errors}
+  ${OrIf} $installIntegrationFailed == "1"
+    DetailPrint "部分快捷方式或系统登记未能创建。"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "零幕 ZEROMU 已安装，部分快捷方式或系统登记未能创建。$\r$\n启动：$INSTDIR\app\bin\launcher.exe$\r$\n卸载：$INSTDIR\UninstallNSIS.exe" /SD IDOK
+  ${EndIf}
+  ClearErrors
   Goto installDone
 
 installFailed:
@@ -226,6 +255,8 @@ installFailed:
   SetErrorLevel 2
   Abort
 installDone:
+  Delete "$INSTDIR\installFailure.log"
+  ClearErrors
 SectionEnd
 
 Section "Uninstall"

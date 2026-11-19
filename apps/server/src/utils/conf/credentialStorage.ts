@@ -88,11 +88,12 @@ export async function createCredentialStorage(initial: unknown) {
 
   function transform(value: unknown, encrypt: boolean, path = ""): unknown {
     if (isProtectedCredential(value)) return encrypt ? value : unprotect(value, path);
-    if (Array.isArray(value)) return value.map((item, index) => transform(item, encrypt, `${path}/${index}`));
+    // MCP 凭据绑定稳定服务 ID，删除前面的服务不会改变仍保存的密文位置。
+    if (Array.isArray(value)) return value.map((item, index) => transform(item, encrypt, `${path}/${path === "/mcpServers" && record(item) && typeof item.id === "string" ? item.id : index}`));
     if (!record(value)) return value;
     return Object.fromEntries(Object.entries(value).map(([name, item]) => {
       const location = `${path}/${name.replaceAll("~", "~0").replaceAll("/", "~1")}`;
-      const secret = typeof item === "string" && !!item && (protectedNames.includes(name) || protectedPaths.includes(location));
+      const secret = typeof item === "string" && !!item && (protectedNames.includes(name) || protectedPaths.includes(location) || /^\/mcpServers\/[^/]+\/(?:(?:env|headers)\/[^/]+|query)$/.test(location));
       return [name, encrypt && secret ? protect(item, location) : transform(item, encrypt, location)];
     }));
   }

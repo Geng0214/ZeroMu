@@ -1,6 +1,7 @@
 <template>
   <div class="canvasPreview">
     <vue-flow
+      :id="previewId"
       :nodes="previewNodes"
       :edges="previewEdges"
       :nodesDraggable="false"
@@ -30,13 +31,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useId } from "vue";
 import { Handle, Position, VueFlow } from "@vue-flow/core";
 import { Background, BackgroundVariant } from "@vue-flow/background";
 import { MiniMap } from "@vue-flow/minimap";
 import type { CanvasDocument } from "./canvasTransfer";
 
 const props = defineProps<{ canvasDocument: CanvasDocument }>();
+const previewId = useId();
 const previewNodes = computed(() => props.canvasDocument.nodes.map(node => {
   const data = node.data && typeof node.data === "object" && !Array.isArray(node.data) ? node.data as Record<string, unknown> : {};
   const typeLabel = (node.type ?? "node").replace(/^remote-/, "").replace(/Node$/, "").replace(/([a-z])([A-Z])/g, "$1 $2");

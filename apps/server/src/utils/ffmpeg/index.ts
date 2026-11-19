@@ -19,17 +19,22 @@ export function onRequired(listener: () => void) {
   return () => { requiredListeners.delete(listener); };
 }
 
-export async function createWorkspaceFfmpeg(cwd: string, signal?: AbortSignal) {
-  signal?.throwIfAborted();
-  await assertProductionWrite(cwd, []);
+export async function requireFfmpeg(signal?: AbortSignal) {
   const { tools } = await getStatus();
   signal?.throwIfAborted();
   if (!tools.ffmpeg.path || tools.ffmpeg.error || !tools.ffprobe.path || tools.ffprobe.error) {
     for (const listener of requiredListeners) listener();
-    throw Object.assign(new Error("当前操作需要 FFmpeg 和 ffprobe，未检测到可用版本。"), {
-      name: "FfmpegRequiredError", code: "FFMPEG_REQUIRED", status: 424,
+    throw Object.assign(new Error("当前操作需要 FFmpeg 和 ffprobe，请在设置的音视频依赖中安装或配置可用版本后重试。"), {
+      name: "FfmpegRequiredError", code: "FFMPEG_REQUIRED", status: 424, submissionRejected: true,
     });
   }
+  return tools as typeof tools & { ffmpeg: { path: string }; ffprobe: { path: string } };
+}
+
+export async function createWorkspaceFfmpeg(cwd: string, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  await assertProductionWrite(cwd, []);
+  const tools = await requireFfmpeg(signal);
   const ffmpeg = createFfmpeg(cwd, { validateOutput: path => assertProductionPath(cwd, [path]) });
   ffmpeg.setFfmpegPath(tools.ffmpeg.path);
   ffmpeg.setFfprobePath(tools.ffprobe.path);

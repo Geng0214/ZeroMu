@@ -229,7 +229,6 @@ async function generateMediaFiles(
   signal: AbortSignal | undefined, recovery: GenerationRecovery,
 ): Promise<GeneratedMedia[]> {
   signal?.throwIfAborted();
-  if (!request.prompt.trim()) invalid("请输入生成提示词");
   const outputDirectory = request.outputDirectory ?? "assets/generated";
   await resolveWorkspacePath(directory, outputDirectory, true);
   await assertProductionWrite(directory, [outputDirectory]);
@@ -272,10 +271,11 @@ async function generateMediaFiles(
     const provider = await loadMediaProviderSource(providerInfo.source, record(configurations[providerInfo.id]), signal, undefined, directory, recovery.task,
       asset => saveAsset(emitted++, asset), request.imageTransport, recovery.onUsage);
     try {
+      if (!request.prompt.trim()) invalid("请输入生成提示词");
       const generate = mediaType === "image" ? provider.generateImage : mediaType === "video" ? provider.generateVideo : provider.generateAudio;
       if (typeof generate !== "function") invalid(t`此供应商不支持${translateMessage({ image: "图片", video: "视频", audio: "音频" }[mediaType])}生成`);
       const rules = Array.isArray(provider.rules) ? provider.rules : [];
-      if (rules.some(rule => rule.field === "apiKey") && (typeof provider.config.apiKey !== "string" || !provider.config.apiKey.trim())) invalid("请先在媒体模型设置中配置供应商 API Key");
+      if (provider.requiresApiKey !== false && rules.some(rule => rule.field === "apiKey") && (typeof provider.config.apiKey !== "string" || !provider.config.apiKey.trim())) invalid("请先在媒体模型设置中配置供应商 API Key");
       const references = async (items: MediaReference[] | undefined, type: string) => items ? Promise.all(items.map(item => readReference(directory, item, type, signal))) : undefined;
       const images = await references(request.images, "image");
       const videos = await references(request.videos, "video");

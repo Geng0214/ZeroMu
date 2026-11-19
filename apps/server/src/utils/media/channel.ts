@@ -6,16 +6,15 @@ import { mediaCapabilityFields } from "@toonflow/providers/mediaCapabilities";
 import conf, { publicSettings, restoreSettingsCredentials } from "@/utils/conf";
 import { assertApiUrl } from "@/utils/conf/credentialSettings";
 import { mediaProviders } from "@toonflow/providers";
-import { getMediaProvider, getMediaProviderApiKey, providerIdSchema, writeMediaProviderSource } from "@/utils/media/provider";
+import { getMediaProvider, getMediaProviderApiKey, mediaChannelMarker, providerIdSchema, writeMediaProviderSource } from "@/utils/media/provider";
 import { mediaCapabilitySchema } from "@/utils/media/capabilities";
 import { mkdir, readFile, withFileAccess, writeAtomic } from "@toonflow/file";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { currentProviderRevision } from "@/utils/media/generation";
 import { providerGenerationChecks } from "@/utils/media/tasks";
+import type { ChannelProtocol } from "@toonflow/providers/channelModels";
 
-/** 生成的供应商文件靠此前缀识别，避免渠道面板覆盖手写适配器。 */
-const channelMarker = "ToonflowMediaChannel";
 const channelVersion = "2";
 
 const modelItemSchema = z.object({
@@ -57,7 +56,7 @@ function json(value: unknown) {
 
 const generateNames = { image: "generateImage", video: "generateVideo", audio: "generateAudio" } as const;
 
-export function channelProviderSource(channel: MediaChannel) {
+function channelProviderSource(channel: MediaChannel) {
   const rules: { field: string; value: unknown }[] = [
     { field: "apiKey", value: "" },
     { field: "apiUrl", value: channel.apiUrl },
@@ -85,7 +84,8 @@ export function channelProviderSource(channel: MediaChannel) {
   id: ${JSON.stringify(channel.id)},
   label: ${JSON.stringify(channel.label)},
   version: ${JSON.stringify(channelVersion)},
-  readme: ${JSON.stringify(`${channelMarker}|由「设置 → 模型渠道」生成，修改渠道会自动覆盖此文件，请勿手动编辑。`)},
+  requiresApiKey: true,
+  readme: ${JSON.stringify(`${mediaChannelMarker}|由「设置 → 模型渠道」生成，修改渠道会自动覆盖此文件，请勿手动编辑。`)},
   rules: ${json(rules)},
   models: ${json(models)},
   ${methods}
@@ -101,8 +101,9 @@ export async function saveMediaChannel(input: unknown) {
     if ((error as { status?: number }).status === 404) return null;
     throw error;
   });
-  if (existing && !existing.readme?.startsWith(`${channelMarker}|`)) invalid(t`“${channel.label}”的渠道 ID 已被手写供应商文件占用，请更换名称后重试`);
+  if (existing && !existing.readme?.startsWith(`${mediaChannelMarker}|`)) invalid(t`“${channel.label}”的渠道 ID 已被手写供应商文件占用，请更换名称后重试`);
   const source = channelProviderSource(channel);
+  if (Buffer.byteLength(source, "utf8") > 2 * 1024 * 1024) invalid("渠道配置超过 2 MB，请精简模型配置或拆分到多个渠道后保存");
   const models = channel.models.map(model => ({ id: model.id, label: model.label?.trim() || model.id, type: classifyChannelModel({ ...model, type: model.type ?? channel.kind }, channel.protocol).type! }));
   const provider = await writeMediaProviderSource(source, channel.revision ?? existing?.revision ?? "", () => {
     const settings = conf.get("settings", {});
@@ -152,7 +153,7 @@ export async function mediaChannelChecks(id: string) {
     generation: await providerGenerationChecks(id, await currentProviderRevision(id)) };
 }
 
-export async function fetchMediaChannelModels(input: { id: string; apiUrl: string; apiKey?: string; protocol?: "openai" | "apimart" | "minimax" }, signal?: AbortSignal, checkOnly = false) {
+export async function fetchMediaChannelModels(input: { id: string; apiUrl: string; apiKey?: string; protocol?: ChannelProtocol }, signal?: AbortSignal, checkOnly = false) {
   if (input.protocol === "minimax") invalid("此 API 格式不提供统一模型列表，请手动添加模型 ID");
   if (!providerIdSchema.safeParse(input.id).success) invalid("渠道 ID 无效");
   const checked = mediaChannelSchema.pick({ apiUrl: true }).safeParse(input);
@@ -165,7 +166,9 @@ export async function fetchMediaChannelModels(input: { id: string; apiUrl: strin
   // ACT: 未保存的密钥也用于本次列表请求，保证面板里改完 Key 能立刻拉取模型。
   const apiKey = (input.apiKey === undefined ? getMediaProviderApiKey(input.id) : input.apiKey.trim()).replace(/^Bearer\s+/i, "");
   const url = channelUrl(checked.data.apiUrl, "/v1/models");
-  const requestSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000);
+  const timeout = AbortSignal.timeout(checkOnly ? 8000 : 15000);
+  const controller = new AbortController();
+  const requestSignal = AbortSignal.any([controller.signal, timeout, ...(signal ? [signal] : [])]);
   const receipt: ChannelChecks = { fingerprint: connectionFingerprint(checked.data.apiUrl, input.protocol, apiKey) };
   let modelCount = 0;
   let failure: unknown;
@@ -178,9 +181,12 @@ export async function fetchMediaChannelModels(input: { id: string; apiUrl: strin
       requestSignal.throwIfAborted();
       throw new Error(`无法连接渠道 ${new URL(url).host}，请检查地址和网络`);
     }
-    receipt.connection = { status: response.ok ? "passed" : "failed", checkedAt: Date.now(), message: response.ok ? `模型目录接口响应 HTTP ${response.status}；尚不代表生成可用` : `模型目录接口响应 HTTP ${response.status}，请检查地址、凭据和权限` };
+    receipt.connection ??= { status: response.ok ? "passed" : "failed", checkedAt: Date.now(), message: response.ok ? `模型目录接口响应 HTTP ${response.status}；尚不代表生成可用` : `模型目录接口响应 HTTP ${response.status}，请检查地址、凭据和权限` };
     if (!response.ok) { await response.body?.cancel(); throw new Error(t`获取模型列表失败（HTTP ${response.status}）`); }
-    if (checkOnly) { await response.body?.cancel(); return []; }
+    if (checkOnly) {
+      await response.body?.cancel();
+      return [];
+    }
     const payload = await response.json().catch(() => null);
     const envelope = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
     if (envelope.has_more === true || envelope.next_page) invalid("渠道返回了分页模型列表，当前接口未返回完整目录");
@@ -192,17 +198,14 @@ export async function fetchMediaChannelModels(input: { id: string; apiUrl: strin
   try {
     const models = await readModels(url);
     // 硅基流动总目录不返回类型，通过官方分类接口补全；只标记总目录中的 ID。
-    if (isSiliconFlow(input.apiUrl)) {
-      for (const field of ["type", "sub_type"] as const) {
-        const values = field === "type" ? ["text", "image", "video", "audio"] : ["embedding", "reranker", "speech-to-text"];
-        for (let start = 0; start < values.length; start += 3) {
-          await Promise.all(values.slice(start, start + 3).map(async value => {
-            const list = await readModels(`${url}?${field}=${value}`);
-            const ids = new Set(list.map(model => model.id));
-            for (const model of models) if (ids.has(model.id)) model[field] = value;
-          }));
-        }
-      }
+    if (!checkOnly && isSiliconFlow(input.apiUrl)) {
+      const filters = [
+        ...["text", "image", "video", "audio"].map(value => ({ field: "type", value })),
+        ...["embedding", "reranker", "speech-to-text"].map(value => ({ field: "sub_type", value })),
+      ];
+      // ACT: 固定 7 个只读分类请求并行，保持结果应用顺序，避免三轮等待。
+      const groups = await Promise.all(filters.map(async filter => ({ ...filter, ids: new Set((await readModels(`${url}?${filter.field}=${filter.value}`)).map(model => model.id)) })));
+      for (const { field, value, ids } of groups) for (const model of models) if (ids.has(model.id)) model[field] = value;
     }
     const seen = new Set<string>();
     const result = models.flatMap(model => {
@@ -214,11 +217,17 @@ export async function fetchMediaChannelModels(input: { id: string; apiUrl: strin
     });
     modelCount = result.length;
     return result;
-  } catch (cause) { failure = cause; throw cause; }
+  } catch (cause) {
+    failure = timeout.aborted && !signal?.aborted
+      ? Object.assign(new Error(checkOnly ? "连接检查超时（8 秒），请检查网络后重试" : "拉取模型超时（15 秒），请检查网络后重试"), { status: 504 })
+      : cause;
+    throw failure;
+  }
   finally {
+    controller.abort();
     const message = failure instanceof Error ? failure.message : failure ? "渠道检查失败" : "";
     receipt.connection ??= { status: "failed", checkedAt: Date.now(), message: message || "连接未完成" };
     if (!checkOnly) receipt.models = { status: failure ? "failed" : "passed", checkedAt: Date.now(), message: message || `已获取 ${modelCount} 个模型；尚不代表生成可用` };
-    await saveChecks(input.id, receipt);
+    if (!signal?.aborted) await saveChecks(input.id, receipt);
   }
 }

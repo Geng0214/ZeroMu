@@ -8,12 +8,8 @@
 
 <script lang="ts">
 import payload from "virtual:toolFrame";
-const bytes = new TextEncoder().encode(payload.code);
-let binary = "";
-for (let index = 0; index < bytes.length; index += 32768) binary += String.fromCharCode(...bytes.subarray(index, index + 32768));
-// 插件代码只进入不具同源权限的页面；该页面允许脚本，应用页面不执行插件脚本。
-const policy = "default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
-const documentSource = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer"><style>${payload.css.replace(/<\/style/gi, "<\\/style")}body{margin:0;padding:2px;color:var(--el-text-color-primary);background:transparent;font-family:var(--el-font-family);font-size:var(--el-font-size-base);overflow-wrap:anywhere}*{box-sizing:border-box}#toolView{min-width:0}</style></head><body><div id="toolView"></div><script src="data:text/javascript;base64,${btoa(binary)}"><\/script></body></html>`;
+import { createFrameDocument } from "@/lib/frameDocument";
+const documentSource = createFrameDocument(payload, "toolView", "body{margin:0;padding:2px;color:var(--el-text-color-primary);background:transparent;font-family:var(--el-font-family);font-size:var(--el-font-size-base);overflow-wrap:anywhere}*{box-sizing:border-box}#toolView{min-width:0}");
 </script>
 
 <script setup lang="ts">
@@ -32,7 +28,6 @@ const frameTitle = computed(() => `${props.tool.name} 工具界面`);
 const emit = defineEmits<{ copy: [content: string] }>();
 const workspace = useWorkspaceStore();
 const getCanvas = inject<() => CanvasContext | undefined>("canvas");
-const activateCanvasPanel = inject<() => Promise<boolean>>("activateCanvasPanel");
 const frame = ref<HTMLIFrameElement>();
 const height = ref(48);
 const loading = ref(true);
@@ -104,13 +99,6 @@ async function operate(action: string, data: any) {
     const { answer, values, skipped, cancelled } = body;
     const response = await axios.post("/api/agent/answer", { directory, callId: question.callId, answer, values, skipped, cancelled }, { headers: { "x-toonflow-workspace": "1" }, signal: controller.signal });
     return response.data;
-  }
-  if (action === "activateCanvas") {
-    if (!directory || workspace.project?.directory !== directory) throw new Error("原工作空间当前不可用");
-    const activated = await activateCanvasPanel?.();
-    if (activated === false) return false;
-    currentCanvas();
-    return true;
   }
   if (action === "canvas") {
     const canvas = currentCanvas();

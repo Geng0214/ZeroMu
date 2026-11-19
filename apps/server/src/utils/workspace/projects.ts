@@ -4,7 +4,7 @@ import { z } from "zod";
 import conf from "@/utils/conf";
 import { projectFileName, readProject } from "@/utils/production/format";
 import { projectSchema } from "@/utils/production/schema";
-import { projectCanvasFolder, projectLayoutVersion } from "./projectLayout";
+import { projectCanvasFolder, projectLayoutVersion, projectPath } from "./projectLayout";
 import { isWithin } from "./files";
 
 const workspaceFile = "zeromuWorkspace.json";
@@ -24,12 +24,10 @@ async function ensureFolder(path: string) {
 export function selectedWorkspace() {
   const directory = conf.get("workspaceDirectory", "") || join(dirname(conf.path), "workspaces");
   mkdirSync(directory, { recursive: true });
-  mkdirSync(join(directory, "library"), { recursive: true });
-  mkdirSync(join(directory, "promptLibrary"), { recursive: true });
   return directory;
 }
 async function readWorkspace(directory: string) {
-  const path = join(directory, workspaceFile);
+  const path = join(directory, projectPath(directory, workspaceFile));
   const value = await info(path);
   if (!value?.isFile() || value.isSymbolicLink() || value.size > 65536) fail("工作空间记录无效，请重新选择完整的工作空间", 422);
   try { return workspaceSchema.parse(JSON.parse(await readFile(path, "utf8"))); }
@@ -40,14 +38,16 @@ async function canvasSummary(directory: string) {
   const root = folder ? join(directory, folder) : directory;
   const entries = await readdir(root, { withFileTypes: true }).catch((cause: NodeJS.ErrnoException) => { if (cause.code === "ENOENT") return []; throw cause; });
   let count = 0, updatedAt = 0;
+  const canvases: { canvasId: string; name: string }[] = [];
   for (const entry of entries) {
     if (!entry.isFile() || !/\.json$/i.test(entry.name)) continue;
     const path = join(root, entry.name), handle = await open(path, "r"), header = Buffer.alloc(512);
     try { await handle.read(header, 0, 512, 0); } finally { await handle.close(); }
     if (!/"toonflowCanvas"\s*:\s*true/.test(header.toString("utf8"))) continue;
     count++; updatedAt = Math.max(updatedAt, (await lstat(path)).mtimeMs);
+    canvases.push({ canvasId: `${folder ? folder + "/" : ""}${entry.name}`, name: entry.name.replace(/\.json$/i, "") });
   }
-  return { count, updatedAt };
+  return { count, updatedAt, canvases };
 }
 async function projectInfo(directory: string, name?: string) {
   const record = await readProject(directory);
@@ -128,27 +128,30 @@ export async function workspaceState(directory = conf.get("workspaceDirectory", 
   const current = active && result.find(item => directoryKey(item.directory) === directoryKey(active!.directory));
   return { workspace, projects: result, project: current ?? null, recoverableProjects: [] as typeof result, issues };
 }
-// 一级工作空间：根目录本身就是画布与素材的容器，不再建 projects/项目名/ 子层。
-// 沿用 newWorkspaceProject 的 layout 2 结构，画布 JSON 平铺在根目录，草稿与历史仍收在 projectData/ 下。
+// 新工作空间只创建 canvases、assets、data；旧格式保留原保存位置。
 async function ensureRootProject(root: string) {
-  if (await info(join(root, projectFileName))) return;
-  const initialCanvas = join(root, "无限画布1.json");
+  if (await info(join(root, projectPath(root, projectFileName)))) return;
+  const folder = projectCanvasFolder(root);
+  const initialCanvasId = `${folder ? `${folder}/` : ""}无限画布1.json`;
+  const initialCanvas = join(root, initialCanvasId);
   // 同名文件可能是用户自己的内容；已存在就不再创建，否则独占写抛 EEXIST 会让整个选择流程失败。
-  const canvasPath = (await canvasSummary(root)).count || await info(initialCanvas) ? "" : initialCanvas;
-  const dataDirectory = join(root, "projectData");
+  const existing = await canvasSummary(root);
+  const canvasPath = existing.count || await info(initialCanvas) ? "" : initialCanvas;
+  const dataDirectory = join(root, projectLayoutVersion(root) === 3 ? "data" : "projectData");
   const layoutPath = join(dataDirectory, "layout.json");
-  const manifestPath = join(root, projectFileName);
+  const manifestPath = join(root, projectPath(root, projectFileName));
   const layoutExisted = await info(layoutPath);
   const record = projectSchema.parse({
     zeromuProject: true, schemaVersion: 1, projectId: crypto.randomUUID(), name: basename(root), revision: 0,
     createdAt: Date.now(), updatedAt: Date.now(),
-    canvases: canvasPath ? [{ canvasId: basename(canvasPath), name: basename(canvasPath).replace(/\.json$/i, "") }] : [],
+    canvases: canvasPath ? [{ canvasId: initialCanvasId, name: basename(canvasPath).replace(/\.json$/i, "") }] : existing.canvases,
     sequences: [], shots: [], assets: [], assetVersions: [], candidates: [], adoptionHistory: [], directorBindings: [],
     directorShots: [], edits: [], exports: [], snapshots: [], storyboardDrafts: [],
   });
   let canvasCreated = false, layoutCreated = false, manifestCreated = false;
   try {
     await ensureFolder(dataDirectory);
+    if (folder) await ensureFolder(join(root, folder));
     if (canvasPath) {
       await writeAtomic(canvasPath, JSON.stringify({ toonflowCanvas: true, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }, null, 2), { exclusive: true });
       canvasCreated = true;
@@ -167,13 +170,19 @@ async function ensureRootProject(root: string) {
   }
 }
 export async function selectWorkspace(directory: string) {
+  directory = await realpath(directory);
+  for (let parent = dirname(directory); parent !== dirname(parent); parent = dirname(parent)) {
+    if (await info(join(parent, workspaceFile)) || await info(join(parent, "data", "workspace.json"))) fail("请选择完整的工作空间，不要选择它内部的素材或数据目录", 409);
+  }
   return withFileAccess([join(directory, workspaceFile) + ".mutation"], "write", async () => {
-    if (!await info(join(directory, workspaceFile))) {
-      for (const name of ["library", "promptLibrary"]) await ensureFolder(join(directory, name));
-      await writeAtomic(join(directory, workspaceFile), JSON.stringify({ zeromuWorkspace: true, schemaVersion: 1, workspaceId: crypto.randomUUID(), name: basename(directory), createdAt: Date.now() }, null, 2), { exclusive: true });
+    if (!await info(join(directory, projectPath(directory, workspaceFile)))) {
+      if (!projectLayoutVersion(directory) && !(await canvasSummary(directory)).count && !await info(join(directory, projectFileName))) {
+        for (const name of ["canvases", "assets", "data"]) await ensureFolder(join(directory, name));
+        await writeAtomic(join(directory, "data", "layout.json"), JSON.stringify({ zeromuProjectLayout: 3 }, null, 2), { exclusive: true });
+      }
+      await writeAtomic(join(directory, projectPath(directory, workspaceFile)), JSON.stringify({ zeromuWorkspace: true, schemaVersion: 1, workspaceId: crypto.randomUUID(), name: basename(directory), createdAt: Date.now() }, null, 2), { exclusive: true });
     }
     await readWorkspace(directory);
-    for (const name of ["library", "promptLibrary"]) await ensureFolder(join(directory, name));
     await ensureRootProject(await realpath(directory));
     conf.set("workspaceDirectory", directory);
     return workspaceState(directory);

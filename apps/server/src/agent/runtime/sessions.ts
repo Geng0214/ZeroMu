@@ -8,6 +8,7 @@ import { agentMentionsSchema } from "@/agent/runtime/mentions";
 import conf from "@/utils/conf";
 import { providerSchema, getModelLimits } from "@/utils/ai";
 import { lockWorkspaceFiles, resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
+import { projectPath } from "@/utils/workspace/projectLayout";
 
 export const agentAttachmentsSchema = z
   .array(
@@ -57,7 +58,7 @@ export function hasPendingAgentQuestion(active: ActiveAgentSession, visited = ne
 
 export function trackAgentEvent(cwd: string, file: string | undefined, event: AgentEvent) {
   if (!file || event.type !== "question") return;
-  const active = getActiveAgentSession(resolve(cwd, ".agent/sessions", file));
+  const active = getActiveAgentSession(resolve(cwd, projectPath(cwd, ".agent/sessions"), file));
   const tool = active?.tools.get(event.toolCallId);
   if (tool) tool.question = { callId: event.callId, title: event.title, question: event.question, options: event.options, fields: event.fields };
 }

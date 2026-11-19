@@ -1,5 +1,5 @@
 import axios from "axios";
-import { detectLocale, normalizeLocale } from "@toonflow/i18n";
+import { detectLocale, normalizeLocale, supportedLocales } from "@toonflow/i18n";
 import { computed, nextTick, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { invalidateNodeModels } from "@toonflow/nodes-scaffold/modelCache";
@@ -59,12 +59,9 @@ export const settingsStorage = {
   },
 };
 
-export const uiLanguages = [
-  { code: "zh-CN", name: "简体中文" },
-  { code: "zh-TW", name: "繁體中文" },
-  { code: "en", name: "English" },
-] as const;
-export const defaultUiSettings = { theme: "light", language: "zh-CN", primaryColor: "#409eff", fontScale: 100, radius: 8, startupAnimation: true };
+export const uiLanguages = supportedLocales;
+export const themeAccentColors: Record<"light" | "dark", string> = { light: "#6a5c8e", dark: "#e7b56a" };
+export const defaultUiSettings = { theme: "light", language: "zh-CN", primaryColor: themeAccentColors.light, fontScale: 100, radius: 8, startupAnimation: true };
 export const uiSettings = computed(() => {
   const raw = settings.value.ui;
   const ui = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
@@ -72,8 +69,8 @@ export const uiSettings = computed(() => {
   return {
     language: uiLanguages.find(item => item.code === language)?.code ?? "zh-CN",
     // ACT: 顶部外观入口统一控制页面和弹窗，沿用页面未配置时的深色默认值。
-    theme: settings.value.homeTheme === "light" ? "light" : "dark",
-    primaryColor: typeof ui.primaryColor === "string" && /^#[\da-f]{6}$/i.test(ui.primaryColor) ? ui.primaryColor : defaultUiSettings.primaryColor,
+    theme: settings.value.homeTheme === "light" ? "light" as const : "dark" as const,
+    primaryColor: typeof ui.primaryColor === "string" && /^#[\da-f]{6}$/i.test(ui.primaryColor) ? ui.primaryColor : themeAccentColors[settings.value.homeTheme === "light" ? "light" : "dark"],
     fontScale: typeof ui.fontScale === "number" && Number.isFinite(ui.fontScale) ? Math.min(150, Math.max(85, ui.fontScale)) : defaultUiSettings.fontScale,
     radius: typeof ui.radius === "number" && Number.isFinite(ui.radius) ? Math.min(16, Math.max(0, ui.radius)) : defaultUiSettings.radius,
     startupAnimation: ui.startupAnimation !== false,

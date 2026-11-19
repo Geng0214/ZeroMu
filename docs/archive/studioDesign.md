@@ -110,7 +110,7 @@ colors:
 
 ## 渠道 API 格式（2026-10-05）
 
-API 格式取代渠道用途下拉，保留原地址和密钥。可用格式为 OpenAI（生图、视频、音频）、APIMart（生图、视频）、MiniMax & METASO（当前适配视频）；Gemini、Grok2API、88API、RunningHub 和 ComfyUI 显示“未接入”并禁用，避免把未适配的请求当作 OpenAI 发送。APIMart 与 MiniMax 复用项目现有适配器，使用渠道填写的地址。
+API 格式取代渠道用途下拉，保留原地址和密钥。可用格式为 OpenAI（生图、视频、音频）、APIMart（生图、视频）、MiniMax & METASO（当前适配视频）；Gemini、Grok2API 和 88API 显示“未接入”并禁用，避免把未适配的请求当作 OpenAI 发送。APIMart 与 MiniMax 复用项目现有适配器，使用渠道填写的地址。
 
 模型用途在“选择模型与用途”弹窗逐项设置；修改用途或移除模型会清理该模型不再适用的默认选择。旧数据的渠道 kind 字段作为兼容回退，保存后写入每个模型的 type；空渠道允许保存。没有恢复任何预置模型或自动安装流程。
 

@@ -28,13 +28,13 @@
       <button aria-label="导演台" title="添加导演台" :disabled="!canvasId || !remoteNodes.some(node => node.type === 'remote-director3dNode')" @click="emit('addNode', 'remote-director3dNode')"><component :is="IconCube3dSphere" :size="18" /></button>
       <button aria-label="拆分图片" :title="canSplitImage ? '拆分选中的图片' : '选中一张图片后拆分'" :disabled="!canSplitImage" @click="emit('splitImage')"><icon-scissors :size="18" /></button>
       <span class="toolDivider"></span>
-      <el-popover v-for="library in libraries" :key="library.id" :visible="libraryVisible === library.id" trigger="click" placement="top-end" :width="340" :showArrow="false" :persistent="true" popperClass="canvasLibraryPopover"
+      <el-popover :visible="assetsVisible" trigger="click" placement="top-end" :width="340" :showArrow="false" :persistent="true" popperClass="canvasLibraryPopover"
         :popperOptions="{ strategy: 'fixed', modifiers: [{ name: 'preventOverflow', options: { rootBoundary: 'viewport', tether: false, altAxis: true, padding: 12 } }] }"
-        @update:visible="updateLibraryVisibility(library.id, $event)">
-        <template #reference><button :aria-label="library.label" :title="library.label" :aria-expanded="libraryVisible === library.id" :class="{ active: libraryVisible === library.id }" aria-haspopup="dialog" @keydown.esc.stop="libraryVisible = ''"><component :is="library.icon" :size="18" /></button></template>
-        <section class="libraryPanel" role="dialog" :aria-label="library.label" @dblclick.stop @keydown.esc.capture.stop="libraryVisible = ''">
-          <header><h3>{{ library.label }}</h3><el-button text :icon="IconX" :aria-label="`关闭${library.label}`" @click="libraryVisible = ''" /></header>
-          <slot :name="library.id" />
+        @update:visible="updateAssetsVisibility">
+        <template #reference><button aria-label="资产库" title="资产库" :aria-expanded="assetsVisible" :class="{ active: assetsVisible }" aria-haspopup="dialog" @keydown.esc.stop="assetsVisible = false"><icon-folders :size="18" /></button></template>
+        <section class="libraryPanel" role="dialog" aria-label="资产库" @dblclick.stop @keydown.esc.capture.stop="assetsVisible = false">
+          <header><h3>资产库</h3><el-button text :icon="IconX" aria-label="关闭资产库" @click="assetsVisible = false" /></header>
+          <slot name="assets" />
         </section>
       </el-popover>
       <canvasAppearance />
@@ -47,7 +47,7 @@ import { textNodeIcon, imageNodeIcon, videoNodeIcon, audioNodeIcon } from "@toon
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { Panel, useVueFlow } from "@vue-flow/core";
 import { MiniMap } from "@vue-flow/minimap";
-import { IconMap2, IconMagnet, IconLayoutGrid, IconPointer, IconHandStop, IconArrowBackUp, IconArrowForwardUp, IconCube3dSphere, IconRoute, IconFolders, IconBook, IconX, IconScissors } from "@tabler/icons-vue";
+import { IconMap2, IconMagnet, IconLayoutGrid, IconPointer, IconHandStop, IconArrowBackUp, IconArrowForwardUp, IconCube3dSphere, IconRoute, IconFolders, IconX, IconScissors } from "@tabler/icons-vue";
 import { ElMessage } from "element-plus";
 import { arrangeCanvas } from "../arrangeCanvas";
 import canvasAppearance from "./canvasAppearance.vue";
@@ -64,12 +64,10 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ undo: []; redo: []; addNode: [type: string]; splitImage: [] }>();
 const selectedTool = defineModel<'move' | 'hand'>('selectedTool', { default: 'move' });
-const libraryVisible = defineModel<"assets" | "prompts" | "">("libraryVisible", { default: "" });
-const libraries = [{ id: "assets", label: "资产库", icon: IconFolders }, { id: "prompts", label: "提示词库", icon: IconBook }] as const;
-function updateLibraryVisibility(id: "assets" | "prompts", visible: boolean) {
-  if (visible) libraryVisible.value = id;
+const assetsVisible = defineModel<boolean>("assetsVisible", { default: false });
+function updateAssetsVisibility(visible: boolean) {
   // 素材预览和操作菜单挂在 body 下，不能把它们的点击当作离开资产库。
-  else if (libraryVisible.value === id && !(id === "assets" && props.assetsInteractionActive)) libraryVisible.value = "";
+  if (visible || !props.assetsInteractionActive) assetsVisible.value = visible;
 }
 const quickNodes = [
   { type: 'remote-textNode', label: '添加文本节点', icon: textNodeIcon },

@@ -2,11 +2,13 @@
   <nodeSkeleton class="mediaNode"
     v-bind="nodeProps"
     v-model:bottomVisible="node.selected"
+    :topVisible="node.selected"
     :downloadUrl="exporting ? '' : previewUrl"
     :downloadName="outputFile?.url.split(/[\\/]/).at(-1)"
     @fullscreen="player?.enterFullscreen()"
     :bottomWidth="720">
-    <input ref="fileInput" type="file" accept="video/*" hidden aria-label="选择视频" :disabled="generating || deleting || exporting || uploading" @change="replaceOutput" />
+    <template #topActions><el-button text :icon="IconScissors" :disabled="!outputFile || generating || deleting || uploading || exporting || mediaProcessing" @click="createFrameAnalysis().catch(error => showNodeError(error, '创建拉片失败'))">逐帧拉片</el-button></template>
+    <input ref="fileInput" type="file" accept="video/*" hidden aria-label="选择视频" :disabled="generating || deleting || exporting || uploading || mediaProcessing" @change="replaceOutput" />
     <div v-loading="generating || uploading" class="videoContent nopan" :aria-busy="generating || uploading">
       <div v-if="exporting" class="exportLoading" role="status" aria-label="视频导出中">
         <el-progress type="circle" :percentage="exportProgress" :width="64" :strokeWidth="3" />
@@ -23,7 +25,7 @@
         @loadedmetadata="resizeVideo" />
       <div v-else-if="outputFile" class="mediaEmpty" role="status"><span class="emptyHint">{{ previewInfo ? '视频文件无法读取，请重新上传' : '正在加载视频…' }}</span></div>
       <div v-else class="mediaEmpty">
-        <el-button class="uploadButton nodrag" text :disabled="generating || deleting || exporting || uploading" aria-label="上传视频" @dblclick.stop @click.stop="fileInput?.click()">
+        <el-button class="uploadButton nodrag" text :disabled="generating || deleting || exporting || uploading || mediaProcessing" aria-label="上传视频" @dblclick.stop @click.stop="fileInput?.click()">
           <span class="uploadPrompt"><icon-upload :size="32" stroke="1.5" aria-hidden="true" /><span>上传视频</span></span>
         </el-button>
         <span class="emptyHint">或连接输入生成</span>
@@ -65,40 +67,47 @@
                 :value="JSON.stringify([item.providerId, item.modelId])" />
             </el-option-group>
           </el-select>
+          <videoModeSelect v-model="data.mode" :modes="modeOptions" :disabled="generating || deleting || exporting || !selectedModel" />
+          <span class="footerDivider" aria-hidden="true" />
           <generationSettings
             v-model:duration="data.duration"
             v-model:resolution="data.resolution"
             v-model:ratio="data.ratio"
-            v-model:mode="data.mode"
             v-model:generateAudio="data.generateAudio"
             :ratios="ratioOptions"
             :model="selectedModel"
             :disabled="generating || deleting || exporting || !selectedModel" />
-          <cameraControl v-model="data.camera" video :disabled="generating || deleting || uploading || exporting" />
-          <el-button
-            class="sendButton"
-            :icon="generating ? IconPlayerStop : IconArrowUp"
-            :disabled="deleting || uploading || exporting || (!generating && (!ai.canGenerate || !generationPrompt || !selectedModel || !!capabilityError))"
-            :title="generating ? '停止生成' : ai.canGenerate ? '生成视频' : '隔离试运行暂未开放生成'"
-            :aria-label="generating ? '停止生成' : '生成视频'"
-            @click="generating ? generationController?.abort() : startGeneration().catch((error) => showNodeError(error, '视频生成失败'))" />
+          <div class="footerActions">
+            <cameraControl v-model="data.camera" video :disabled="generating || deleting || uploading || exporting" />
+            <el-button
+              class="sendButton"
+              :icon="generating ? IconPlayerStop : IconArrowUp"
+              :disabled="deleting || uploading || exporting || mediaProcessing || (!generating && (!ai.canGenerate || !generationPrompt || !selectedModel || !!capabilityError))"
+              :title="generating ? '停止生成' : ai.canGenerate ? '生成视频' : '隔离试运行暂未开放生成'"
+              :aria-label="generating ? '停止生成' : '生成视频'"
+              @click="generating ? generationController?.abort() : startGeneration().catch((error) => showNodeError(error, '视频生成失败'))" />
+          </div>
           <p v-if="!ai.canGenerate" class="generationUnavailable" role="status">隔离试运行暂未开放生成。</p>
         </template>
       </nodeComposer>
     </template>
   </nodeSkeleton>
+  <mediaActions v-model:processing="mediaProcessing" kind="video" :file="outputFile" :src="previewUrl" :active="node.selected" :disabled="generating || deleting || uploading || exporting" />
 </template>
 
 <script setup lang="ts">
 import { videoNodeIcon } from "@toonflow/nodes-scaffold/nodeIcons";
-import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from "vue";
+import { computed, inject, nextTick, onMounted, onScopeDispose, ref, watch } from "vue";
+import { useVueFlow } from "@vue-flow/core";
 import { ElButton, ElSelect, ElOption, ElOptionGroup, ElLoading, ElProgress } from "element-plus";
-import { IconUpload, IconSparkles, IconArrowUp, IconPlayerStop } from "@tabler/icons-vue";
+import { IconUpload, IconSparkles, IconArrowUp, IconPlayerStop, IconScissors } from "@tabler/icons-vue";
 import { appendCameraPrompt, cameraControl, cameraSettingsSchema, readCameraSettings, getMediaCapabilityError, groupNodeModels, nodeSkeleton, nodeComposer, nodeTools, showNodeError, useNode, useNodeGeneration, useNodeReferences, z, type CameraSettings, type NodeMediaModel, type NodeVideoRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import promptInput from "@toonflow/nodes-scaffold/promptInput";
 import videoPlayer from "@toonflow/nodes-scaffold/videoPlayer";
+import mediaActions from "@toonflow/nodes-scaffold/mediaActions";
 import referenceItem from "@toonflow/nodes-scaffold/referenceItem";
 import generationSettings from "./components/generationSettings.vue";
+import videoModeSelect from "./components/videoModeSelect.vue";
 
 defineOptions({
   inheritAttrs: false,
@@ -112,6 +121,29 @@ const vLoading = ElLoading.directive;
 const { id, node, nodeProps, nodeEvent, outputs, files, ai, updateNodeInternals } = useNode({
   label: "视频",
 });
+const flow = useVueFlow();
+const loadNodeTypes = inject<(types: string[]) => Promise<void>>("loadNodeTypes", async () => {});
+const batchHistory = inject<(action: () => Promise<void>) => Promise<void>>("batchCanvasHistory", action => action());
+async function createFrameAnalysis(signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  if (!outputFile.value || generating.value || deleting.value || uploading.value || exporting.value || mediaProcessing.value) throw new Error("请先准备好视频并完成当前操作");
+  await loadNodeTypes(["remote-frameAnalysisNode"]);
+  signal?.throwIfAborted();
+  if (disposed || flow.findNode(id) !== node) throw new Error("原视频节点已关闭");
+  if (!flow.nodeTypes?.value?.["remote-frameAnalysisNode"]) throw new Error("请先启用逐帧拉片节点插件");
+  const nodeId = crypto.randomUUID();
+  const edgeId = crypto.randomUUID();
+  await batchHistory(async () => {
+    signal?.throwIfAborted();
+    try {
+      flow.addNodes({ id: nodeId, type: "remote-frameAnalysisNode", position: { x: node.computedPosition.x + (node.dimensions.width || 320) + 96, y: node.computedPosition.y }, data: { label: "逐帧拉片" } });
+      flow.addEdges({ id: edgeId, source: id, sourceHandle: "video", target: nodeId, targetHandle: "in" });
+      await nextTick();
+    } catch (error) { flow.removeNodes(nodeId, true, false); throw error; }
+  });
+  return { nodeId, edgeId };
+}
+nodeTools.register({ name: "createFrameAnalysis", description: "为本视频创建逐帧拉片节点并连接输入，不启动分析。", parameters: z.strictObject({}), execute: (_args, { signal }) => createFrameAnalysis(signal) });
 // ACT: 保留旧类型、节点 ID 和文件引用，只统一内置默认标题。
 if (["视频素材", "视频生成"].includes(String(node.data.label))) node.data.label = "视频";
 type PromptModel = NonNullable<InstanceType<typeof promptInput>["$props"]["modelValue"]>;
@@ -127,6 +159,7 @@ const { refList, referenceMentions, setReferencePreview, removeReference } = use
 const models = ref<NodeMediaModel[]>([]);
 const modelsLoading = ref(false);
 const uploading = ref(false);
+const mediaProcessing = ref(false);
 const fileInput = ref<HTMLInputElement>();
 let disposed = false;
 const deleting = ref(false);
@@ -163,6 +196,19 @@ function getMatchingModes(choice?: NodeMediaModel) {
     return ["endFrameOptional", "startFrameOptional"].includes(mode) && image >= 1 && image <= 2;
   });
 }
+
+const modeLabels: Record<string, string> = {
+  text: "文生视频", singleImage: "单图参考", startEndRequired: "首尾帧必填", endFrameOptional: "尾帧可选", startFrameOptional: "首帧可选",
+};
+// 模式菜单展示模型声明的全部模式；当前引用不满足条件的置灰而不是隐藏，方便看出缺什么素材。
+const modeOptions = computed(() => (selectedModel.value?.mode ?? []).map(item => {
+  const value = JSON.stringify(item);
+  return {
+    value,
+    label: Array.isArray(item) ? "混合参考" : modeLabels[item] ?? item,
+    disabled: !matchingModes.value.some(match => JSON.stringify(match) === value),
+  };
+}));
 
 function getDurations(choice: NodeMediaModel) {
   return [...new Set((choice.durationResolutionMap ?? []).flatMap((item) => item.duration))].sort((a, b) => a - b);
@@ -215,7 +261,7 @@ async function replaceOutput(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
-  if (!file || generating.value || deleting.value || exporting.value || uploading.value || disposed) return;
+  if (!file || generating.value || deleting.value || exporting.value || uploading.value || mediaProcessing.value || disposed) return;
   if (!file.type.startsWith("video/")) return void showNodeError("请选择视频文件", "视频替换失败");
   if (!file.size || file.size > 100 * 1024 * 1024) return void showNodeError("视频不能为空且不能超过 100 MB", "视频替换失败");
   uploading.value = true;
@@ -273,7 +319,7 @@ const capabilityError = computed(() => selectedModel.value ? getMediaCapabilityE
 async function startGeneration() {
   const choice = selectedModel.value;
   if (generating.value) throw new Error("视频正在生成，请等待完成");
-  if (uploading.value || exporting.value) throw new Error("视频处理中，请等待完成");
+  if (uploading.value || exporting.value || mediaProcessing.value) throw new Error("视频处理中，请等待完成");
   if (deleting.value) throw new Error("节点正在删除");
   if (!choice) throw new Error("请先选择视频模型");
   if (capabilityError.value) throw new Error(capabilityError.value);
@@ -303,12 +349,12 @@ async function startGeneration() {
   return { status: "generating" };
 }
 
-nodeEvent.on("canUnload", () => !generating.value && !uploading.value && !deleting.value && !exporting.value);
+nodeEvent.on("canUnload", () => !generating.value && !uploading.value && !deleting.value && !exporting.value && !mediaProcessing.value);
 nodeEvent.on("save", (reason) => {
-  if (reason === "reload" && (generating.value || uploading.value || deleting.value || exporting.value)) throw new Error("视频处理中，请完成后再刷新节点");
+  if (reason === "reload" && (generating.value || uploading.value || deleting.value || exporting.value || mediaProcessing.value)) throw new Error("视频处理中，请完成或取消后再刷新节点");
 });
 nodeEvent.on("delete", async () => {
-  if (uploading.value || exporting.value) throw new Error("视频处理中，请稍后删除节点");
+  if (uploading.value || exporting.value || mediaProcessing.value) throw new Error("视频处理中，请完成或取消后再删除节点");
   deleting.value = true;
   generationController?.abort();
   try {
@@ -335,7 +381,7 @@ nodeTools.register({
   }),
   async execute({ path, mimeType }, { signal }) {
     signal?.throwIfAborted();
-    if (disposed || uploading.value || generating.value || deleting.value || exporting.value) throw new Error("视频处理中，请稍后重试");
+    if (disposed || uploading.value || generating.value || deleting.value || exporting.value || mediaProcessing.value) throw new Error("视频处理中，请稍后重试");
     uploading.value = true;
     try {
       const content = await files.getWorkspaceFiles().read(path);

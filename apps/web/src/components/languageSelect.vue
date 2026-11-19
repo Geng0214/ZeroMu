@@ -64,7 +64,9 @@ const visible = ref(false);
 const panel = ref<HTMLDivElement>();
 const triggerButton = ref<HTMLButtonElement>();
 const popoverPanel = ref<{ focusSelected: () => void }>();
-const flagIds = { "zh-CN": "cn", "zh-TW": "cn", en: "us" };
+const flagIds: Record<typeof uiLanguages[number]["code"], string> = {
+  "zh-CN": "cn", "zh-TW": "cn", en: "us",
+};
 const selectedName = computed(() => uiLanguages.find(language => language.code === uiSettings.value.language)?.name);
 
 function changeLanguage(language: typeof uiLanguages[number]["code"]) {

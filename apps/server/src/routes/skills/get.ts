@@ -1,31 +1,35 @@
-import { loadSkillsFromDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import { readFile } from "@toonflow/file";
-import { dirname, resolve } from "node:path";
 import { Router } from "express";
 import { success } from "@/lib/responseFormat";
 import u from "@/utils";
 
 const router = Router();
 
-export default router.get("/", async (_req, res) => {
-  const { skills } = loadSkillsFromDir({ dir: resolve(dirname(u.conf.path), "skills"), source: "user" });
-  const items = await Promise.all(skills.map(async (skill) => {
-    const { frontmatter } = parseFrontmatter(await readFile(skill.filePath, "utf8"));
-    const metadata = frontmatter.metadata && typeof frontmatter.metadata === "object" && !Array.isArray(frontmatter.metadata)
-      ? frontmatter.metadata as Record<string, unknown> : {};
-    let github = "";
-    if (typeof metadata.github === "string" && URL.canParse(metadata.github)) {
-      const url = new URL(metadata.github);
-      if (url.origin === "https://github.com" && !url.username && !url.password) github = url.href;
-    }
-    return {
-      name: skill.name,
-      version: typeof metadata.version === "string" ? metadata.version.trim() : "",
-      displayName: typeof metadata.displayName === "string" && metadata.displayName.trim() ? metadata.displayName : skill.name,
-      description: skill.description,
-      author: typeof metadata.author === "string" ? metadata.author : "",
-      github,
-    };
-  }));
-  res.json(success(items.sort((left, right) => left.name.localeCompare(right.name))));
+export default router.get("/", async (req, res) => {
+  const { skills } = u.skillFile.loadSkillDirectories([u.skillFile.directory()]);
+  const bundledNames = req.app.locals.bundledSkillNames as ReadonlySet<string> | undefined;
+  const optionalBundledNames = req.app.locals.uninstallableBundledSkillNames as ReadonlySet<string> | undefined;
+  const displayNames = u.skillFile.readDisplayNames();
+  const items = [];
+  for (const skill of skills) {
+    const bundled = bundledNames?.has(skill.name) ?? false;
+    const canUninstall = !bundled || optionalBundledNames?.has(skill.name) === true;
+    const metadata = await u.readSkillMetadata(skill);
+    const cover = bundled ? undefined : await u.skillFile.readCover(skill.name, skill.filePath).catch((cause: NodeJS.ErrnoException & { status?: number }) => {
+      if (cause.code === "ENOENT" || cause.code === "ENOTDIR" || cause.status === 403 || cause.status === 404 || cause.status === 413) return undefined;
+      throw cause;
+    });
+    items.push({
+      name: skill.name, description: skill.description, ...metadata, bundled,
+      displayName: displayNames.get(skill.name) ?? metadata.displayName,
+      userSelectable: bundled ? canUninstall : metadata.userSelectable,
+      canUninstall,
+      installedAt: bundled ? 0 : await u.skillFile.readInstallTime(skill.filePath),
+      ...(cover && { coverRevision: cover.coverRevision, customCover: cover.customCover }),
+    });
+  }
+  items.sort((left, right) => Number(left.bundled) - Number(right.bundled)
+    || right.installedAt - left.installedAt
+    || left.name.localeCompare(right.name));
+  res.set("X-Toonflow-Can-Manage", u.workspace.isLocalWorkspaceRequest(req) ? "true" : "false");
+  res.json(success(items.map(({ installedAt, ...item }) => item)));
 });

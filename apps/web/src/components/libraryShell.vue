@@ -15,11 +15,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import { translate } from "@toonflow/i18n/vue";
 import appHeader from "@/components/appHeader.vue";
 import settings from "@/components/settings/index.vue";
 import { settings as appSettings } from "@/stores/settings";
+import { settingsOpenRequest } from "@/lib/mcpControl";
 
 const props = defineProps<{ settingsHandler?: (panel: string) => void }>();
 const lightLibrary = computed(() => appSettings.value.homeTheme === "light");
@@ -29,15 +31,15 @@ const route = useRoute();
 const navigation = [
   { number: "00", label: "创作首页", path: "/home" },
   { number: "01", label: "无限画布", path: "/canvas" },
-  { number: "02", label: "创作中心", path: "/studio/image" },
-  { number: "03", label: "提示词库", path: "/prompts" },
-  { number: "04", label: "我的素材", path: "/assets" },
+  { number: "02", get label() { return translate("技能仓库"); }, path: "/skills" },
+  { number: "03", label: "我的素材", path: "/assets" },
 ];
-function isCurrent(path: string) { return path.startsWith("/studio/") ? route.path.startsWith("/studio/") : route.path === path; }
+function isCurrent(path: string) { return route.path === path; }
 onMounted(() => document.documentElement.classList.add("indexInterface"));
 onBeforeUnmount(() => document.documentElement.classList.remove("indexInterface"));
 
 function openSettings(panel: string) { if (props.settingsHandler) return props.settingsHandler(panel); settingsPanel.value = panel; settingsVisible.value = true; }
+watch(settingsOpenRequest, () => openSettings("ui"));
 </script>
 
 <style scoped lang="scss">
@@ -74,7 +76,7 @@ function openSettings(panel: string) { if (props.settingsHandler) return props.s
   @media(max-width:900px) { .libraryBody { grid-template-columns: 140px minmax(0, 1fr); } .libraryIndex a { gap: 12px; padding-inline: 24px; } .libraryContent { padding: 24px; } }
   @media(max-width:600px) {
     .libraryBody { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-    .libraryIndex { border-right: 0; border-bottom: 1px solid var(--homeLine); padding: 0 8px; nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; } a { justify-content: center; gap: 6px; min-height: 48px; padding: 8px 4px; font-size: 13px; &::before { inset: auto 12px 0; width: auto; height: 2px; } } .indexNumber { font-size: 10px; } .indexSignature { display: none; } }
+    .libraryIndex { border-right: 0; border-bottom: 1px solid var(--homeLine); padding: 0 8px; nav { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; } a { justify-content: center; gap: 6px; min-height: 48px; padding: 8px 4px; font-size: 13px; text-align: center; &::before { inset: auto 12px 0; width: auto; height: 2px; } } .indexNumber { font-size: 10px; } .indexSignature { display: none; } }
     .libraryContent { padding: 20px 16px; } :deep(.pageHeading) { margin-bottom:16px; h1 { font-size:26px; } }
   }
   @media(max-width:420px) { .libraryIndex { a { padding-inline: 0; } .indexNumber { display: none; } } }

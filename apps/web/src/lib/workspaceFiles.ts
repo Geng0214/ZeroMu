@@ -120,19 +120,21 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     // mtime 是服务端给出的毫秒级修改时间，用于判断两次读取之间文件是否被别的窗口改写。
     return {
       data: JSON.parse(response.data) as T,
+      text: response.data,
       modifiedAt: response.headers["last-modified"] as string | undefined,
       mtime: Number(response.headers["x-toonflow-mtime"]) || undefined,
     };
   }
 
-  async function write(path: string, content: string | Blob | ArrayBuffer, exclusive = false, signal?: AbortSignal) {
+  async function write(path: string, content: string | Blob | ArrayBuffer, exclusive = false, signal?: AbortSignal, expectedText?: string) {
     const directory = getDirectory();
-    await client.put("/write", content, { params: { directory, path, exclusive }, signal, headers: { "Content-Type": "application/octet-stream" } });
+    const expectedHash = expectedText === undefined ? undefined : Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(expectedText))), value => value.toString(16).padStart(2, "0")).join("");
+    await client.put("/write", content, { params: { directory, path, exclusive, expectedHash }, signal, headers: { "Content-Type": "application/octet-stream" } });
     invalidateUrls(directory, path);
   }
 
-  function writeJson(path: string, data: unknown, exclusive = false, signal?: AbortSignal) {
-    return write(path, `${JSON.stringify(data, null, 2)}\n`, exclusive, signal);
+  function writeJson(path: string, data: unknown, exclusive = false, signal?: AbortSignal, expectedText?: string) {
+    return write(path, `${JSON.stringify(data, null, 2)}\n`, exclusive, signal, expectedText);
   }
 
   async function rename(path: string, target: string, signal?: AbortSignal) {

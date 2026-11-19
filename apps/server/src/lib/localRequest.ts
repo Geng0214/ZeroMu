@@ -1,8 +1,16 @@
 import type { Request, Response, NextFunction } from "express";
+import { isIP } from "node:net";
 import { error } from "@/lib/responseFormat";
 
 const loopbackAddresses = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+// ACT: 容器只信任 Compose 显式指定的单个网关，仍校验本机 Host 和同源请求；不开放整个私网。
+export const containerGateway = process.platform === "linux" ? process.env.TOONFLOW_CONTAINER_GATEWAY : undefined;
+if (containerGateway && isIP(containerGateway) !== 4) throw new Error("TOONFLOW_CONTAINER_GATEWAY 必须是容器网关的 IPv4 地址");
+if (containerGateway) {
+  loopbackAddresses.add(containerGateway);
+  loopbackAddresses.add(`::ffff:${containerGateway}`);
+}
 
 // 桌面文件和插件接口没有公网账号体系，必须在解析请求体和加载路由前保护本机边界。
 export default function localRequest(req: Request, res: Response, next: NextFunction) {

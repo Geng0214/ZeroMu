@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./client": "./src/client.ts",
     "./skill": {
       "types": "./src/skill.d.ts",
       "default": "./skills/zeromu/SKILL.md"
@@ -19,11 +20,11 @@
   },
   "dependencies": {
     "@toonflow/file": "workspace:*",
-    "@modelcontextprotocol/client": "2.2.0",
-    "@modelcontextprotocol/core": "2.2.0",
-    "@modelcontextprotocol/node": "^2.0.0",
-    "@modelcontextprotocol/server": "2.2.0",
-    "zod": "^4.6.2",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/core": "2.4.0",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "^4.6.7",
     "@toonflow/i18n": "workspace:*"
   },
   "peerDependencies": {

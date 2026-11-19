@@ -1,152 +1,265 @@
 <template>
-  <el-popover trigger="click" placement="top-start" width="min(340px, calc(100vw - 24px))" :disabled="disabled" :showArrow="false" :popperStyle="{ padding: '14px' }">
+  <el-popover
+    trigger="click"
+    placement="top-start"
+    :width="PANEL_WIDTH"
+    :disabled="disabled"
+    :show-arrow="false"
+    :popper-style="popperStyle">
     <template #reference>
-      <el-button class="settingsButton" text size="small" :disabled="disabled" aria-label="视频生成设置">
+      <el-button class="settingsButton" text :disabled="disabled" aria-label="视频生成设置">
         <span v-if="ratio" class="ratioShape" :style="ratioStyle(ratio)" aria-hidden="true" />
-        <span>{{ [ratio, resolution, duration ? `${duration}秒` : '', model?.audio !== false && generateAudio ? '有声' : ''].filter(Boolean).join(' · ') || '渠道默认' }}</span>
-        <icon-chevron-up :size="14" aria-hidden="true" />
+        <span class="summary">{{ summary }}</span>
+        <icon-chevron-down :size="12" aria-hidden="true" />
       </el-button>
     </template>
-    <div class="generationSettings nodrag nopan nowheel" @pointerdown.stop @mousedown.stop @dblclick.stop @keydown.stop @wheel.stop>
-      <div v-if="modes.length" class="sectionLabel">生成模式</div>
-      <el-select v-if="modes.length" v-model="mode" :disabled="disabled" :teleported="false" aria-label="视频生成模式">
-        <el-option v-for="item in modes" :key="item.value" :value="item.value" :label="item.label" />
-      </el-select>
-      <div v-if="durations.length || resolutions.length" class="outputOptions">
-        <div v-if="durations.length" class="outputField">
-          <div class="sectionLabel">时长</div>
-          <el-select v-model="duration" clearable placeholder="渠道默认" :disabled="disabled" :teleported="false" aria-label="视频时长">
-            <el-option v-for="item in durations" :key="item" :value="item" :label="`${item}秒`" />
-          </el-select>
-        </div>
-        <div v-if="resolutions.length" class="outputField">
-          <div class="sectionLabel">分辨率</div>
-          <el-select v-model="resolution" clearable placeholder="渠道默认" :disabled="disabled" :teleported="false" aria-label="视频分辨率">
-            <el-option v-for="item in resolutions" :key="item" :value="item" :label="item" />
-          </el-select>
-        </div>
-      </div>
-      <div class="sectionLabel">模型比例</div>
-      <div class="ratioOptions" role="group" aria-label="视频比例">
-        <el-button class="ratioButton" :disabled="disabled" :aria-pressed="!ratio" @click="ratio = ''">渠道默认</el-button>
-        <el-button v-for="item in ratios" :key="item" class="ratioButton" :disabled="disabled" :aria-label="`比例 ${item}`" :aria-pressed="ratio === item" @click="ratio = item">
-          <span class="ratioContent">
+    <div class="optionPanel nodrag nopan nowheel" @pointerdown.stop @mousedown.stop @dblclick.stop @keydown.stop @wheel.stop>
+      <section v-if="ratios.length" class="optionSection">
+        <div class="optionLabel">比例</div>
+        <div class="ratioGrid">
+          <button
+            v-for="item in ratios"
+            :key="item"
+            type="button"
+            class="ratioButton"
+            :class="{ isActive: ratio === item }"
+            :aria-pressed="ratio === item"
+            :aria-label="`比例 ${item}`"
+            :disabled="disabled"
+            :title="ratio === item ? '再次点击恢复渠道默认' : `比例 ${item}`"
+            @click="ratio = ratio === item ? '' : item">
             <span class="ratioShape" :style="ratioStyle(item)" aria-hidden="true" />
             <span>{{ item }}</span>
-          </span>
-        </el-button>
-      </div>
-      <div v-if="model?.audio === 'optional'" class="audioOption">
-        <span class="sectionLabel">生成音频</span>
-        <el-switch v-model="generateAudio" :disabled="disabled" aria-label="生成音频" />
-      </div>
+          </button>
+        </div>
+      </section>
+
+      <section v-if="resolutions.length" class="optionSection">
+        <div class="optionLabel">清晰度</div>
+        <div class="optionGrid" :style="gridStyle(resolutions.length)">
+          <button
+            v-for="item in resolutions"
+            :key="item"
+            type="button"
+            class="optionButton"
+            :class="{ isActive: resolution === item }"
+            :aria-pressed="resolution === item"
+            :disabled="disabled"
+            :title="resolution === item ? '再次点击恢复渠道默认' : item"
+            @click="resolution = resolution === item ? '' : item">{{ item }}</button>
+        </div>
+      </section>
+
+      <section v-if="durations.length" class="optionSection">
+        <div class="optionLabel">视频时长</div>
+        <div class="durationRow">
+          <el-slider
+            v-model="sliderValue"
+            :min="durationMin"
+            :max="durationMax"
+            :step="durationStep"
+            :show-tooltip="false"
+            :disabled="disabled || durationMin === durationMax"
+            aria-label="视频时长" />
+          <span class="durationValue">{{ duration ?? "默认" }}<small v-if="duration">s</small></span>
+        </div>
+      </section>
+
+      <section v-if="model?.audio === 'optional'" class="optionSection">
+        <div class="switchRow">
+          <span class="optionLabel">生成音频</span>
+          <el-switch v-model="generateAudio" :disabled="disabled" aria-label="生成音频" />
+        </div>
+      </section>
     </div>
   </el-popover>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { ElButton, ElPopover, ElSelect, ElOption, ElSwitch } from "element-plus";
-import { IconChevronUp } from "@tabler/icons-vue";
+import { ElButton, ElPopover, ElSlider, ElSwitch } from "element-plus";
+import { IconChevronDown } from "@tabler/icons-vue";
 import type { NodeMediaModel } from "@toonflow/nodes-scaffold/runtime";
 
 const props = defineProps<{ model?: NodeMediaModel; disabled?: boolean; ratios: string[] }>();
 const duration = defineModel<number | undefined>("duration", { required: true });
 const resolution = defineModel<string>("resolution", { required: true });
 const ratio = defineModel<string>("ratio", { required: true });
-const mode = defineModel<string>("mode", { required: true });
 const generateAudio = defineModel<boolean>("generateAudio", { required: true });
-const modeLabels: Record<string, string> = {
-  text: "文生视频", singleImage: "单图参考", startEndRequired: "首尾帧必填", endFrameOptional: "尾帧可选", startFrameOptional: "首帧可选",
-};
-const modes = computed(() => (props.model?.mode ?? []).map(item => ({
-  value: JSON.stringify(item),
-  label: Array.isArray(item) ? "混合参考" : modeLabels[item] ?? item,
-})));
+
+const PANEL_WIDTH = "min(380px, calc(100vw - 24px))";
+const popperStyle = { padding: "16px", borderRadius: "12px", boxShadow: "0 16px 40px rgba(0, 0, 0, 0.45)" };
+
 const mappings = computed(() => props.model?.durationResolutionMap ?? []);
 const durations = computed(() => [...new Set(mappings.value.flatMap(item => item.duration))].sort((a, b) => a - b));
 const resolutions = computed(() => resolutionsFor(duration.value));
+const durationMin = computed(() => durations.value[0] ?? 0);
+const durationMax = computed(() => durations.value[durations.value.length - 1] ?? 0);
+// 供应商给的时长是离散档位，滑杆步长取相邻档位的最小间隔，松手后再吸附到最近的合法值。
+const durationStep = computed(() => {
+  const gaps = durations.value.slice(1).map((value, index) => value - durations.value[index]).filter(value => value > 0);
+  return gaps.length ? Math.min(...gaps) : 1;
+});
+const sliderValue = computed({
+  get: () => duration.value ?? durationMin.value,
+  set: (value: number) => {
+    const nearest = durations.value.reduce((closest, item) => Math.abs(item - value) < Math.abs(closest - value) ? item : closest, durationMin.value);
+    duration.value = nearest;
+  },
+});
+// 摘要只列已设置的项；一项都没设置时用「默认」占位，避免出现「默认 · 768P」这种自相矛盾的组合。
+const details = computed(() => [ratio.value, resolution.value, duration.value ? `${duration.value}s` : ""].filter(Boolean));
+const summary = computed(() => (details.value.length ? details.value.join(" · ") : "默认"));
 
 function resolutionsFor(value: number | undefined) {
   return [...new Set(mappings.value.filter(item => value === undefined || item.duration.includes(value)).flatMap(item => item.resolution))];
 }
 
+// 分段按钮最多三列，选项不足三列时按实际数量均分，和参考图里两三项撑满一行的效果一致。
+function gridStyle(length: number) {
+  return { gridTemplateColumns: `repeat(${Math.min(Math.max(length, 1), 3)}, minmax(0, 1fr))` };
+}
+
 function ratioStyle(value: string) {
   const [width = 1, height = 1] = value.split(":").map(Number);
-  return { width: `${16 * Math.min(width / height, 1)}px`, height: `${16 * Math.min(height / width, 1)}px` };
+  return { width: `${20 * Math.min(width / height, 1)}px`, height: `${20 * Math.min(height / width, 1)}px` };
 }
 </script>
 
 <style scoped lang="scss">
 .ratioShape {
   display: inline-block;
-  flex-shrink: 0;
+  flex: none;
   border: 1px solid currentColor;
-  border-radius: calc(var(--ui-radius, 8px) * 0.25);
+  border-radius: 2px;
   box-sizing: border-box;
 }
 
 .settingsButton {
   flex-shrink: 0;
   :deep(> span) { gap: 6px; }
+  .summary { font-variant-numeric: tabular-nums; }
 }
 
-.generationSettings {
+.optionPanel {
+  display: flex;
+  flex-direction: column;
   text-align: left;
 
-  .sectionLabel {
+  .optionSection + .optionSection { margin-top: 14px; }
+
+  .optionLabel {
     margin-bottom: 8px;
     color: var(--el-text-color-secondary);
-    font-size: 12px;
-    font-weight: 500;
+    font-size: 13px;
+    line-height: 18px;
   }
 
-  > .el-select { margin-bottom: 14px; }
-
-  .outputOptions {
-    display: flex;
-    gap: 12px;
-    margin-bottom: 14px;
-    .outputField { flex: 1; min-width: 0; }
-  }
-
-  .ratioOptions {
+  .optionGrid {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
+  }
 
-    .ratioButton {
-      height: 60px;
-      margin: 0;
-      padding: 8px 4px;
-      color: var(--el-text-color-secondary);
-      --el-button-bg-color: var(--el-fill-color-light);
-      --el-button-hover-bg-color: var(--el-fill-color);
-      --el-button-hover-text-color: var(--el-text-color-primary);
-      --el-button-hover-border-color: var(--el-border-color-darker);
+  button {
+    min-width: 0;
+    border: 1px solid var(--el-border-color-light);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--el-text-color-regular);
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
 
-      &[aria-pressed="true"] {
-        color: var(--el-text-color-primary);
-        border-color: var(--el-text-color-regular);
-        background: var(--el-fill-color);
-      }
+    &:hover:not(:disabled) {
+      border-color: var(--el-border-color-darker);
+      color: var(--el-text-color-primary);
+    }
 
-      .ratioContent {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 8px;
-        font-size: 12px;
-      }
+    &.isActive {
+      border-color: var(--el-text-color-regular);
+      background: var(--el-fill-color-light);
+      color: var(--el-text-color-primary);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--el-color-primary);
+      outline-offset: 1px;
     }
   }
 
-  .audioOption {
+  .optionButton {
+    height: 40px;
+    padding: 0 10px;
+    overflow: hidden;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ratioGrid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ratioButton {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 58px;
+    padding: 0 4px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .durationRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 2px 0;
+
+    :deep(.el-slider) {
+      flex: 1;
+      min-width: 0;
+      --el-slider-height: 4px;
+      --el-slider-button-size: 14px;
+      --el-slider-button-wrapper-offset: -16px;
+      --el-slider-main-bg-color: var(--el-text-color-regular);
+      --el-slider-runway-bg-color: var(--el-border-color-light);
+    }
+
+    .durationValue {
+      display: inline-flex;
+      flex: none;
+      gap: 2px;
+      align-items: baseline;
+      justify-content: center;
+      width: 60px;
+      height: 34px;
+      padding-top: 8px;
+      border: 1px solid var(--el-border-color-light);
+      border-radius: 8px;
+      color: var(--el-text-color-primary);
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      small { color: var(--el-text-color-secondary); font-size: 11px; }
+    }
+  }
+
+  .switchRow {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-top: 14px;
-    .sectionLabel { margin: 0; }
+
+    .optionLabel { margin: 0; }
   }
 }
 </style>

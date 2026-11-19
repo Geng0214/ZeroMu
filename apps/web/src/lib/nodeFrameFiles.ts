@@ -4,7 +4,7 @@ import useWorkspaceFiles from "./workspaceFiles";
 
 export type NodeFrameWorkspaceFiles = ReturnType<typeof useWorkspaceFiles>;
 
-type FileRequest = { path?: unknown; target?: unknown; content?: unknown; data?: unknown; exclusive?: unknown; recursive?: unknown; start?: unknown; length?: unknown; etag?: unknown };
+type FileRequest = { path?: unknown; target?: unknown; content?: unknown; data?: unknown; exclusive?: unknown; expectedText?: unknown; recursive?: unknown; start?: unknown; length?: unknown; etag?: unknown };
 const rootMkdirs = new Map<string, Promise<unknown>>();
 
 function isBusy(error: unknown) {
@@ -121,9 +121,10 @@ export function createNodeFrameFileOperations(
         if (typeof request.content !== "string" && !(request.content instanceof Blob) && !(request.content instanceof ArrayBuffer)) throw new Error("节点文件内容无效");
         if (typeof request.content !== "string" && (request.content instanceof Blob ? request.content.size : request.content.byteLength) > 100 * 1024 * 1024) throw new Error("节点媒体文件超过 100 MB");
         if (request.exclusive !== undefined && typeof request.exclusive !== "boolean") throw new Error("节点文件写入选项无效");
+        if (request.expectedText !== undefined && (typeof request.expectedText !== "string" || request.expectedText.length > 1_000_000)) throw new Error("节点文本版本无效");
         return request.exclusive === true
           ? retryBusy(() => files.write(path, request.content as string | Blob | ArrayBuffer, true, signal), signal)
-          : files.write(path, request.content, false, signal);
+          : files.write(path, request.content, false, signal, typeof request.expectedText === "string" ? request.expectedText : undefined);
       }
       case "files.writeJson": {
         const path = own(request.path);

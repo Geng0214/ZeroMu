@@ -29,7 +29,6 @@
     "apps/web/src/components/agent/attachmentPreview.vue",
     "apps/web/src/components/agent/conversation.vue",
     "apps/web/src/components/agent/mentionContent.vue",
-    "apps/web/src/pages/studio/index.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
   ],
@@ -37,8 +36,7 @@
     "apps/web/src/components/agent/attachmentPreview.vue"
   ],
   "移除 {0}": [
-    "apps/web/src/components/agent/attachmentPreview.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/components/agent/attachmentPreview.vue"
   ],
   "移除附件": [
     "apps/web/src/components/agent/attachmentPreview.vue"
@@ -73,29 +71,26 @@
     "apps/web/src/components/agent/conversation.vue"
   ],
   "{0} 秒": [
-    "apps/web/src/components/agent/conversation.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/components/agent/conversation.vue"
   ],
   "取消": [
     "apps/web/src/components/agent/conversation.vue",
-    "apps/web/src/components/agent/index.vue",
     "apps/web/src/components/agent/menu.vue",
     "apps/web/src/components/agent/settingsDialog.vue",
-    "apps/web/src/components/promptEditor.vue",
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/index.vue",
-    "apps/web/src/components/settings/panels/mediaChannel/index.vue",
+    "apps/web/src/components/settings/panels/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/localExtensions/index.vue",
+    "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue",
+    "apps/web/src/components/settings/panels/localModels.vue",
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue",
     "apps/web/src/components/settings/panels/mediaChannel/modelCapabilitiesDialog.vue",
     "apps/web/src/components/settings/panels/mediaChannel/modelPickerDialog.vue",
     "apps/web/src/components/settings/panels/personalization.vue",
+    "apps/web/src/lib/confirmDestructiveAction.ts",
     "apps/web/src/lib/desktopProtocol.ts",
     "apps/web/src/lib/i18n.ts",
     "apps/web/src/pages/assets/materialCollection.vue",
     "apps/web/src/pages/canvasLibrary/index.vue",
     "apps/web/src/pages/home/workspacePicker.vue",
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/studio/useStudio.ts",
     "apps/web/src/pages/workspace/components/filmPanel.vue",
     "apps/web/src/pages/workspace/components/productionPanel.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue",
@@ -151,6 +146,9 @@
     "apps/web/src/components/agent/conversation.vue"
   ],
   "添加提及失败": [
+    "apps/web/src/components/agent/conversation.vue"
+  ],
+  "插入技能指令失败": [
     "apps/web/src/components/agent/conversation.vue"
   ],
   "已复制": [
@@ -217,8 +215,7 @@
     "apps/web/src/components/agent/textAttachments.ts"
   ],
   "每条消息最多添加 20 个附件": [
-    "apps/web/src/components/agent/conversation.vue",
-    "apps/web/src/pages/home/index.vue"
+    "apps/web/src/components/agent/conversation.vue"
   ],
   "确认生成": [
     "apps/web/src/components/agent/generationConfirmation.vue",
@@ -261,20 +258,6 @@
   "对话文件名无效": [
     "apps/web/src/components/agent/index.vue"
   ],
-  "确定移除“{0}”？对话文件 {1} 会一并删除，其中的提示词与整理结果无法找回。": [
-    "apps/web/src/components/agent/index.vue"
-  ],
-  "移除历史对话": [
-    "apps/web/src/components/agent/index.vue",
-    "apps/web/src/components/agent/menu.vue"
-  ],
-  "移除": [
-    "apps/web/src/components/agent/index.vue",
-    "apps/web/src/pages/assets/materialCollection.vue",
-    "apps/web/src/pages/studio/useStudio.ts",
-    "apps/web/src/pages/workspace/components/filmPanel.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
   "移除历史对话失败": [
     "apps/web/src/components/agent/index.vue"
   ],
@@ -297,9 +280,6 @@
     "apps/web/src/components/agent/isolatedToolView.vue"
   ],
   "工具界面没有本次操作权限": [
-    "apps/web/src/components/agent/isolatedToolView.vue"
-  ],
-  "原工作空间当前不可用": [
     "apps/web/src/components/agent/isolatedToolView.vue"
   ],
   "工具界面只能定位当前记录中的节点": [
@@ -349,10 +329,8 @@
   ],
   "重试": [
     "apps/web/src/components/agent/mentionMenu.vue",
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
     "apps/web/src/components/settings/panels/personalization.vue",
-    "apps/web/src/main.ts",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/main.ts"
   ],
   "不支持": [
     "apps/web/src/components/agent/mentionMenu.vue"
@@ -406,8 +384,6 @@
     "apps/web/src/components/agent/mentionMenu.vue",
     "apps/web/src/components/libraryImportDialog.vue",
     "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/studio/useStudio.ts",
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/canvasElements.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue",
@@ -422,11 +398,9 @@
   "视频": [
     "apps/web/src/components/agent/mentionMenu.vue",
     "apps/web/src/components/libraryImportDialog.vue",
+    "apps/web/src/components/settings/panels/localModels.vue",
     "apps/web/src/components/settings/panels/mediaChannel/types.ts",
     "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/studio/useStudio.ts",
     "apps/web/src/pages/workspace/components/filmPanel.vue",
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/canvasElements.vue",
@@ -442,9 +416,6 @@
     "apps/web/src/components/libraryImportDialog.vue",
     "apps/web/src/components/settings/panels/mediaChannel/types.ts",
     "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/studio/useStudio.ts",
     "apps/web/src/pages/workspace/components/filmPanel.vue",
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/canvasElements.vue",
@@ -460,8 +431,8 @@
   ],
   "画布": [
     "apps/web/src/components/agent/mentionMenu.vue",
+    "apps/web/src/components/settings/panels/mcp/server.vue",
     "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/canvasLibrary/index.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue",
     "apps/server/src/utils/production/schema.ts"
   ],
@@ -473,6 +444,7 @@
   ],
   "节点": [
     "apps/web/src/components/agent/mentionMenu.vue",
+    "apps/web/src/components/settings/panels/localExtensions/index.vue",
     "apps/web/src/lib/desktopProtocol.ts",
     "apps/server/src/utils/plugins/install.ts"
   ],
@@ -527,6 +499,13 @@
   "工作区已切换，请重新选择": [
     "apps/web/src/components/agent/mentionSources.ts"
   ],
+  "设置": [
+    "apps/web/src/components/agent/menu.vue",
+    "apps/web/src/components/appHeader.vue",
+    "apps/web/src/components/settings/index.vue",
+    "apps/web/src/pages/workspace/index.vue",
+    "apps/server/src/routes/settings/save.ts"
+  ],
   "创作 Agent": [
     "apps/web/src/components/agent/menu.vue",
     "apps/web/src/pages/workspace/index.vue"
@@ -567,7 +546,10 @@
   "重命名对话": [
     "apps/web/src/components/agent/menu.vue"
   ],
-  "移除历史对话 {0}": [
+  "删除历史对话 {0}": [
+    "apps/web/src/components/agent/menu.vue"
+  ],
+  "删除历史对话": [
     "apps/web/src/components/agent/menu.vue"
   ],
   "新建对话": [
@@ -598,7 +580,6 @@
   "失败": [
     "apps/web/src/components/agent/menu.vue",
     "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/studio/index.vue",
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "达到限制": [
@@ -606,7 +587,7 @@
   ],
   "已取消": [
     "apps/web/src/components/agent/menu.vue",
-    "apps/web/src/pages/studio/index.vue",
+    "apps/web/src/components/settings/panels/ffmpeg.vue",
     "apps/server/src/utils/media/channelRuntime.ts"
   ],
   "等待补充": [
@@ -618,6 +599,10 @@
   ],
   "保存": [
     "apps/web/src/components/agent/menu.vue",
+    "apps/web/src/components/settings/panels/localExtensions/index.vue",
+    "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue",
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue",
+    "apps/web/src/components/settings/panels/mcp/server.vue",
     "apps/web/src/components/settings/panels/personalization.vue",
     "apps/web/src/pages/canvasLibrary/index.vue",
     "apps/web/src/pages/home/workspacePicker.vue",
@@ -672,6 +657,37 @@
   "Agent 设置保存失败，请重试": [
     "apps/web/src/components/agent/settingsDialog.vue"
   ],
+  "选择技能": [
+    "apps/web/src/components/agent/skillMenu.vue"
+  ],
+  "选择技能（/）": [
+    "apps/web/src/components/agent/skillMenu.vue"
+  ],
+  "搜索技能": [
+    "apps/web/src/components/agent/skillMenu.vue",
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "技能指令": [
+    "apps/web/src/components/agent/skillMenu.vue"
+  ],
+  "正在加载技能…": [
+    "apps/web/src/components/agent/skillMenu.vue",
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "没有匹配的技能": [
+    "apps/web/src/components/agent/skillMenu.vue",
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "暂无已安装的技能": [
+    "apps/web/src/components/agent/skillMenu.vue",
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "技能列表格式错误": [
+    "apps/web/src/components/agent/skillMenu.vue"
+  ],
+  "加载技能失败，请重新打开重试": [
+    "apps/web/src/components/agent/skillMenu.vue"
+  ],
   "文本附件不能超过 100000 字符": [
     "apps/web/src/components/agent/textAttachments.ts"
   ],
@@ -712,8 +728,7 @@
     "apps/web/src/components/agent/toolMessage.vue"
   ],
   "已中断": [
-    "apps/web/src/components/agent/toolMessage.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/components/agent/toolMessage.vue"
   ],
   "零幕首页": [
     "apps/web/src/components/appHeader.vue"
@@ -727,23 +742,32 @@
     "apps/web/src/components/appHeader.vue",
     "apps/web/src/components/libraryShell.vue"
   ],
+  "切换工作空间：{0}": [
+    "apps/web/src/components/appHeader.vue"
+  ],
   "选择工作空间": [
     "apps/web/src/components/appHeader.vue",
-    "apps/web/src/pages/canvasLibrary/index.vue",
-    "apps/web/src/pages/home/index.vue",
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/productionPanel.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+    "apps/web/src/pages/workspace/components/productionPanel.vue"
+  ],
+  "工作空间：{0}，点击切换": [
+    "apps/web/src/components/appHeader.vue"
+  ],
+  "工作空间": [
+    "apps/web/src/components/appHeader.vue",
+    "apps/web/src/components/taskCenter.vue"
+  ],
+  "点击选择": [
+    "apps/web/src/components/appHeader.vue"
+  ],
+  "更新记录": [
+    "apps/web/src/components/appHeader.vue"
+  ],
+  "更新": [
+    "apps/web/src/components/appHeader.vue"
   ],
   "模型配置": [
     "apps/web/src/components/appHeader.vue",
-    "apps/web/src/components/settings/index.vue",
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "设置": [
-    "apps/web/src/components/appHeader.vue",
-    "apps/web/src/components/settings/index.vue",
-    "apps/server/src/routes/settings/save.ts"
+    "apps/web/src/components/settings/index.vue"
   ],
   "切换幕黑夜间主题": [
     "apps/web/src/components/appHeader.vue"
@@ -751,39 +775,19 @@
   "切换暖纸日间主题": [
     "apps/web/src/components/appHeader.vue"
   ],
+  "无法切换工作空间，请重试": [
+    "apps/web/src/components/appHeader.vue"
+  ],
   "无限画布": [
     "apps/web/src/components/appHeader.vue",
-    "apps/web/src/pages/home/index.vue"
+    "apps/web/src/pages/canvasLibrary/index.vue",
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "生图创作": [
+  "技能仓库": [
     "apps/web/src/components/appHeader.vue",
-    "apps/web/src/components/promptEditor.vue",
-    "apps/web/src/pages/home/index.vue",
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/studio/index.vue",
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "视频创作": [
-    "apps/web/src/components/appHeader.vue",
-    "apps/web/src/components/promptEditor.vue",
-    "apps/web/src/pages/home/index.vue",
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/studio/index.vue",
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "音频创作": [
-    "apps/web/src/components/appHeader.vue",
-    "apps/web/src/components/promptEditor.vue",
-    "apps/web/src/pages/home/index.vue",
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/studio/index.vue",
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "提示词库": [
-    "apps/web/src/components/appHeader.vue",
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue"
+    "apps/web/src/components/libraryShell.vue",
+    "apps/web/src/pages/home/cinematicHome.vue",
+    "apps/web/src/pages/skills/index.vue"
   ],
   "我的资产": [
     "apps/web/src/components/appHeader.vue"
@@ -800,9 +804,11 @@
     "apps/web/src/components/languageSelect.vue",
     "apps/web/src/components/libraryImportDialog.vue",
     "apps/web/src/components/settings/panels/about.vue",
+    "apps/web/src/components/settings/panels/localExtensions/agentEditorDialog.vue",
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue",
     "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/studio/transferDialog.vue",
-    "apps/web/src/pages/workspace/components/productionPanel.vue"
+    "apps/web/src/pages/workspace/components/productionPanel.vue",
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "从全局素材库带入工作空间": [
     "apps/web/src/components/libraryImportDialog.vue"
@@ -910,11 +916,13 @@
   ],
   "费用与预算": [
     "apps/web/src/components/mediaCostPanel.vue",
-    "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/components/taskCenter.vue"
   ],
   "刷新": [
     "apps/web/src/components/mediaCostPanel.vue",
+    "apps/web/src/components/settings/panels/localExtensions/index.vue",
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue",
+    "apps/web/src/components/settings/panels/mcp/server.vue",
     "apps/web/src/components/taskCenter.vue",
     "apps/web/src/pages/workspace/components/productionPanel.vue"
   ],
@@ -1000,7 +1008,6 @@
   "选择模型": [
     "apps/web/src/components/mediaCostPanel.vue",
     "apps/web/src/components/modelPopover.vue",
-    "apps/web/src/pages/studio/index.vue",
     "apps/web/src/pages/workspace/components/filmPanel.vue",
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
@@ -1057,10 +1064,9 @@
   ],
   "编辑": [
     "apps/web/src/components/mediaCostPanel.vue",
-    "apps/web/src/components/settings/panels/languageModel/index.vue",
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue",
     "apps/web/src/components/settings/panels/personalization.vue",
     "apps/web/src/pages/assets/materialCollection.vue",
-    "apps/web/src/pages/prompts/index.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue",
     "apps/desktop/src/index.ts"
   ],
@@ -1178,10 +1184,15 @@
   ],
   "模型": [
     "apps/web/src/components/modelPopover.vue",
-    "apps/web/src/components/settings/panels/mediaChannel/modelCapabilitiesDialog.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/components/settings/panels/mediaChannel/modelCapabilitiesDialog.vue"
   ],
   "推理等级": [
+    "apps/web/src/components/modelPopover.vue"
+  ],
+  "当前没有可用的文本模型。": [
+    "apps/web/src/components/modelPopover.vue"
+  ],
+  "打开模型配置": [
     "apps/web/src/components/modelPopover.vue"
   ],
   "默认": [
@@ -1197,154 +1208,11 @@
   "高": [
     "apps/web/src/components/modelPopover.vue"
   ],
-  "填写{0}": [
-    "apps/web/src/components/promptComposer.vue"
+  "需要 FFmpeg": [
+    "apps/web/src/components/settings/ffmpegRequired.vue"
   ],
-  "填入本次内容": [
-    "apps/web/src/components/promptComposer.vue"
-  ],
-  "只填充文字；不会执行生成或更改已保存的默认值。": [
-    "apps/web/src/components/promptComposer.vue"
-  ],
-  "· 必填": [
-    "apps/web/src/components/promptComposer.vue"
-  ],
-  "请填写{0}": [
-    "apps/web/src/components/promptComposer.vue",
-    "apps/server/src/utils/plugins/nodes.ts"
-  ],
-  "查看提示词模板": [
-    "apps/web/src/components/promptComposer.vue"
-  ],
-  "填充预览": [
-    "apps/web/src/components/promptComposer.vue"
-  ],
-  "提示词内容": [
-    "apps/web/src/components/promptComposer.vue",
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "提示词预览": [
-    "apps/web/src/components/promptComposer.vue"
-  ],
-  "提示词已复制": [
-    "apps/web/src/components/promptComposer.vue"
-  ],
-  "复制提示词": [
-    "apps/web/src/components/promptComposer.vue"
-  ],
-  "请填写必填变量，再使用提示词": [
-    "apps/web/src/components/promptComposer.vue"
-  ],
-  "复制失败，请在预览中选择文字后手动复制": [
-    "apps/web/src/components/promptComposer.vue"
-  ],
-  "编辑个人提示词": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "新增个人提示词": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "检查{0}": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "刷新并核对最新内容": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "草稿另存副本": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "最新保存内容": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "分类：{0} · 使用位置：{1}": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "标签：{0}": [
-    "apps/web/src/components/promptEditor.vue",
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "变量说明与默认值 · {0} 项": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "必填": [
-    "apps/web/src/components/promptEditor.vue",
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "可留空": [
-    "apps/web/src/components/promptEditor.vue",
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "载入会替换当前草稿。也可以将当前草稿另存为独立提示词。": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "载入最新内容，替换草稿": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "标题": [
-    "apps/web/src/components/promptEditor.vue",
-    "apps/web/src/pages/assets/materialCollection.vue",
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "使用位置": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "画布构思": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "分类名称": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "标签，以逗号分隔": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "使用双花括号添加变量，例如": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "。名称以英文字母开头，只含字母和数字；下面可以填写中文显示名称。": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "变量说明与默认值": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "显示名称": [
-    "apps/web/src/components/promptEditor.vue",
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
-  ],
-  "{0}显示名称": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "{0}必填": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "默认值": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "{0}默认值": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "默认值随个人提示词保存在本机；导出时默认清空。": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "保存提示词": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "这条提示词已归档或不存在。草稿仍保留，可以另存副本": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "当前提示词修改尚未保存。放弃后不会更改原记录。": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "保留提示词草稿": [
-    "apps/web/src/components/promptEditor.vue"
-  ],
-  "继续编辑": [
-    "apps/web/src/components/promptEditor.vue",
-    "apps/web/src/components/settings/panels/personalization.vue",
-    "apps/web/src/pages/workspace/index.vue"
-  ],
-  "放弃草稿": [
-    "apps/web/src/components/promptEditor.vue"
+  "当前音视频操作缺少可用的 FFmpeg 或 ffprobe。安装或配置完成后，请重新发起刚才的操作。": [
+    "apps/web/src/components/settings/ffmpegRequired.vue"
   ],
   "设置分类": [
     "apps/web/src/components/settings/index.vue",
@@ -1359,12 +1227,22 @@
   "画布设置": [
     "apps/web/src/components/settings/index.vue"
   ],
+  "本地模型": [
+    "apps/web/src/components/settings/index.vue",
+    "apps/server/src/utils/desktop/index.ts"
+  ],
+  "MCP 连接": [
+    "apps/web/src/components/settings/index.vue"
+  ],
+  "音视频依赖": [
+    "apps/web/src/components/settings/index.vue"
+  ],
   "创作偏好": [
     "apps/web/src/components/settings/index.vue"
   ],
   "关于零幕": [
     "apps/web/src/components/settings/index.vue",
-    "apps/web/src/pages/home/index.vue"
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
   "设置内容显示失败": [
     "apps/web/src/components/settings/index.vue"
@@ -1378,7 +1256,7 @@
   ],
   "从零开始，创造第一幕。": [
     "apps/web/src/components/settings/panels/about.vue",
-    "apps/web/src/pages/home/index.vue"
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
   "零幕版本更新": [
     "apps/web/src/components/settings/panels/about.vue"
@@ -1513,6 +1391,156 @@
   "开发版本不提供更新检查，请使用正式桌面客户端。": [
     "apps/web/src/components/settings/panels/about.vue"
   ],
+  "检测失败": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "检测中": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "已就绪": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "待配置": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "重新检测": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "音视频处理需要 FFmpeg 和 ffprobe；下载会一并安装两个组件。": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "下载线路": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "{0} 条可用线路": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "选择下载线路": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "FFmpeg 下载源": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "重试安装": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "重新安装": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "下载并安装": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "下载较慢时，可取消后切换线路。": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "来源网站": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "已检测到可用版本，无需重复安装。": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "下载后自动完成安装，无需手动解压或配置。": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "当前平台暂不提供下载，请在高级设置中使用系统安装版。": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "当前仅使用系统安装版。如需使用下载的版本，请在高级设置中切换运行方式。": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "· 组件 {0}/2": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "高级设置": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "运行方式": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "FFmpeg 运行方式": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "自动选择": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "使用下载版": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "使用系统安装版": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "运行环境：{0} / {1}": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "下载版本：{0} · {1}": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "保存在当前零幕服务的数据目录，下载后自动复用。": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "下载版": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "系统安装版": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "不可用": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "优先使用已下载的版本；未下载时，从当前零幕服务的系统 PATH 查找。": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "仅使用此页面下载的版本。": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "仅从当前零幕服务的系统 PATH 查找 FFmpeg 与 ffprobe。": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "等待下载": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "正在下载": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "正在校验": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "正在安装": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "下载完成": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "下载失败": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue",
+    "apps/server/src/utils/media/generation.ts"
+  ],
+  "常用线路": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "更多加速线路": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "操作失败": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/localExtensions/index.vue",
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "读取下载进度失败": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "下载进度格式错误，请重新检测": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "{0}，请刷新查看下载状态。": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "读取 FFmpeg 状态失败": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
+  "FFmpeg 状态格式错误，请重新检测": [
+    "apps/web/src/components/settings/panels/ffmpeg.vue"
+  ],
   "画布快捷键": [
     "apps/web/src/components/settings/panels/general/canvasShortcuts.vue"
   ],
@@ -1528,7 +1556,7 @@
   "恢复默认": [
     "apps/web/src/components/settings/panels/general/canvasShortcuts.vue"
   ],
-  "点击键帽录制，Esc 退出；右侧 × 取消绑定。": [
+  "点击键帽录制，Esc 退出；右侧可取消绑定。": [
     "apps/web/src/components/settings/panels/general/canvasShortcuts.vue"
   ],
   "使用按键代号，如 Ctrl+KeyG / Alt+KeyG；回车或移开焦点保存，留空取消绑定。": [
@@ -1594,203 +1622,625 @@
   "取消绑定": [
     "apps/web/src/components/settings/panels/general/keyInput.vue"
   ],
-  "编辑供应商": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "Agent 文件": [
+    "apps/web/src/components/settings/panels/localExtensions/agentEditorDialog.vue"
   ],
-  "添加自定义供应商": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/index.vue"
+  "说明": [
+    "apps/web/src/components/settings/panels/localExtensions/agentEditorDialog.vue"
   ],
-  "例如 myProvider": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "保存当前文件": [
+    "apps/web/src/components/settings/panels/localExtensions/agentEditorDialog.vue",
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue"
   ],
-  "供应商的显示名称": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "Agent 文件列表无效": [
+    "apps/web/src/components/settings/panels/localExtensions/agentEditorDialog.vue"
   ],
-  "API 地址": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  "修改尚未保存，确定放弃修改并关闭吗？": [
+    "apps/web/src/components/settings/panels/localExtensions/agentEditorDialog.vue",
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue"
   ],
-  "API 协议": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "未保存的修改": [
+    "apps/web/src/components/settings/panels/localExtensions/agentEditorDialog.vue",
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue"
   ],
-  "API 密钥": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  "放弃修改": [
+    "apps/web/src/components/settings/panels/localExtensions/agentEditorDialog.vue",
+    "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue",
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue",
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue",
+    "apps/web/src/components/settings/panels/mcp/server.vue"
   ],
-  "无法解密，请重新输入": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "继续编辑": [
+    "apps/web/src/components/settings/panels/localExtensions/agentEditorDialog.vue",
+    "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue",
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue",
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue",
+    "apps/web/src/components/settings/panels/mcp/server.vue",
+    "apps/web/src/components/settings/panels/personalization.vue",
+    "apps/web/src/pages/workspace/index.vue"
   ],
-  "已安全保存，留空保留": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "保存失败": [
+    "apps/web/src/components/settings/panels/localExtensions/agentEditorDialog.vue",
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue"
   ],
-  "本地无鉴权服务可留空": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "已保存": [
+    "apps/web/src/components/settings/panels/localExtensions/agentEditorDialog.vue",
+    "apps/web/src/pages/canvasLibrary/index.vue",
+    "apps/server/src/routes/agents/save.ts",
+    "apps/server/src/routes/settings/personalization/save.ts",
+    "apps/server/src/routes/skills/save.ts"
   ],
-  "清除已保存密钥": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "搜索技能名称、指令或用途": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "模型列表": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
+  "搜索本地技能与扩展": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "获取模型列表": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "安装技能": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "模型 ID": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
+  "安装本地文件": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "模型显示名称": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "扩展类型": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "展开 token 设置": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "全部": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue",
+    "apps/web/src/pages/assets/materialCollection.vue"
   ],
-  "删除模型": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "正在加载本地扩展…": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "上下文窗口": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "更换“{0}”的封面": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "未设置": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  "更换封面": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "最大输出 token": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "恢复“{0}”的原封面": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "手动添加模型": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "恢复原封面": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "保存修改": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "修改“{0}”的中文名称": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "确定添加供应商": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
+  "修改中文名称": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "选择要添加的模型": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "启用 {0}": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "搜索模型 ID 或显示名称": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "查看 / 编辑": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "搜索模型": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaChannel/modelPickerDialog.vue"
+  "配置": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "{0} 个结果，已勾选 {1} 个": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "卸载": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "添加勾选的模型（{0}）": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "工具": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue",
+    "apps/web/src/lib/desktopProtocol.ts",
+    "apps/server/src/utils/plugins/install.ts"
   ],
-  "请输入 Provider ID": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "技能": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue",
+    "apps/web/src/lib/desktopProtocol.ts",
+    "apps/server/src/utils/plugins/install.ts"
   ],
-  "仅支持字母、数字、点、下划线和短横线": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "没有匹配的本地扩展": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "请输入显示名称": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "暂无已安装的本地扩展": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "请输入有效的 HTTP API 基础地址，不包含查询参数": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "请选择非空且不超过 5 MB 的封面图片": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "获取模型列表失败": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaChannel/fetchChannelModels.ts"
+  "保存封面失败": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "获取模型列表失败，请检查连接配置": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "封面已更换": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "模型 ID 不能为空或重复": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "已恢复原封面": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "token 限制必须为正整数或留空": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "保存封面失败，请重试": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "已保存的供应商配置格式不正确": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
+  "列表格式错误": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "Provider ID 已存在": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "加载失败，请刷新重试": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
   ],
-  "供应商已不存在": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  "请选择 .zip、.md、.tar、.tar.gz 或 .tgz 技能文件": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue",
+    "apps/server/src/utils/plugins/install.ts"
+  ],
+  "请选择节点 .umd.js、工具 .tool.js、Agent .agent.zip 或技能 .zip、.md、.tar、.tar.gz、.tgz 文件": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "请在当前分类安装对应类型的文件": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "请选择非空且不超过 20 MB 的扩展文件": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "安装“{0}”？扩展可能执行代码并访问本地文件，请仅安装信任的文件。同名扩展更新会替换本地文件，请先备份需要保留的修改。": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "安装本地扩展": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "安装": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "{0}已安装": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue",
+    "apps/web/src/lib/desktopProtocol.ts"
+  ],
+  "安装失败，请重试": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "请输入技能的中文名称": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "请输入 1–80 个字符的单行名称": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "修改名称失败": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "技能名称已修改": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "修改名称失败，请重试": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "确定卸载“{0}”？{1}": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "卸载技能": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "卸载本地扩展": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "扩展已卸载": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "扩展已启用": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "扩展已停用": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue"
+  ],
+  "操作失败，请重试": [
+    "apps/web/src/components/settings/panels/localExtensions/index.vue",
+    "apps/web/src/pages/home/workspacePicker.vue"
+  ],
+  "请选择非空且不超过 20 MB 的插件文件": [
+    "apps/web/src/components/settings/panels/localExtensions/installPluginFile.ts"
+  ],
+  "安装插件失败": [
+    "apps/web/src/components/settings/panels/localExtensions/installPluginFile.ts",
+    "apps/web/src/lib/desktopProtocol.ts"
+  ],
+  "安装接口未返回有效的插件名称": [
+    "apps/web/src/components/settings/panels/localExtensions/installPluginFile.ts"
+  ],
+  "{0}配置": [
+    "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue"
+  ],
+  "配置尚未保存，确定放弃修改并关闭吗？": [
+    "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue"
+  ],
+  "未保存的配置": [
+    "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue",
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue",
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "保存插件配置失败": [
+    "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue"
+  ],
+  "插件配置已保存": [
+    "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue"
   ],
   "保存失败，请重试；当前填写的内容已保留": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
+    "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue"
   ],
-  "添加供应商": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/index.vue"
+  "保存失败，请重试": [
+    "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue",
+    "apps/web/src/components/settings/panels/personalization.vue"
   ],
-  "选择厂商": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
+  "技能 · {0}": [
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue"
   ],
-  "连接配置": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
+  "技能文件": [
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue"
   ],
-  "正在获取…": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
-  ],
-  "未获取到模型": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
-  ],
-  "填写 API Key 后自动获取模型列表": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
-  ],
-  "获取模型列表失败，请检查 API Key 后重试": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
-  ],
-  "请填写 API Key": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
-  ],
-  "此供应商已添加，请在供应商列表中编辑": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
-  ],
-  "{0} 个模型": [
-    "apps/web/src/components/settings/panels/languageModel/index.vue",
+  "未保存": [
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue",
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
-  "确定删除此供应商及其模型？": [
-    "apps/web/src/components/settings/panels/languageModel/index.vue"
+  "name 为技能标识，不可修改": [
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue"
   ],
-  "删除": [
-    "apps/web/src/components/settings/panels/languageModel/index.vue",
-    "apps/web/src/components/settings/panels/mediaChannel/index.vue",
-    "apps/web/src/components/settings/panels/personalization.vue",
-    "apps/web/src/lib/canvasShortcuts.ts",
-    "apps/web/src/pages/assets/materialCollection.vue",
+  "{0} 源码": [
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue"
+  ],
+  "技能文件列表格式错误": [
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue"
+  ],
+  "技能内容格式错误": [
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue"
+  ],
+  "技能文件已保存": [
+    "apps/web/src/components/settings/panels/localExtensions/skillEditorDialog.vue"
+  ],
+  "添加模型": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "添加本地模型": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "模型类型": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "生图": [
+    "apps/web/src/components/settings/panels/localModels.vue",
+    "apps/web/src/components/settings/panels/mediaChannel/types.ts"
+  ],
+  "支持 Stable Diffusion 1.5 的 .safetensors 权重。": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "支持 Wan 2.1 T2V 1.3B 的 .gguf 或 .safetensors 权重，可复用已有文本编码器和 VAE。": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "未选择文件": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "使用已有文件": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "选择{0}": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "选择文件": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "使用已有{0}": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "模型文件": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "文本编码器": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "VAE 文件": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "无法选择模型文件": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "添加本地模型失败": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "本地模型已添加": [
+    "apps/web/src/components/settings/panels/localModels.vue"
+  ],
+  "MCP 功能": [
+    "apps/web/src/components/settings/panels/mcp/index.vue"
+  ],
+  "外部工具": [
+    "apps/web/src/components/settings/panels/mcp/index.vue"
+  ],
+  "允许外部控制": [
+    "apps/web/src/components/settings/panels/mcp/index.vue"
+  ],
+  "连接本地或远程 MCP 服务，供 Agent 调用工具。保存后在下一轮对话生效。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "添加 MCP": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "请在桌面端或服务器本机添加、编辑和测试 MCP。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "尚未添加外部 MCP 服务。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "· {0} 个工具": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "已保存的凭据不可用，请编辑并重新填写。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "停用": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "启用": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "移除“{0}”及其已保存凭据？需要时需重新添加。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "移除服务": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "编辑 MCP": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "名称": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue",
     "apps/web/src/pages/canvasLibrary/index.vue",
     "apps/web/src/pages/home/workspacePicker.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+    "apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue"
   ],
-  "配置格式错误": [
-    "apps/web/src/components/settings/panels/languageModel/index.vue"
+  "连接方式": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
   ],
-  "删除失败，请重试": [
-    "apps/web/src/components/settings/panels/languageModel/index.vue",
-    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  "MCP 连接方式": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "启动命令": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "命令以运行零幕的系统用户权限启动，请添加你信任的本地服务。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "参数（每行一个）": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "每行作为一个完整参数，路径含空格时无需加引号。访问凭据请放在环境变量中。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "工作目录（可选）": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "服务地址": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue",
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "填写 HTTP 或 HTTPS 地址。地址中的查询参数会单独加密保存，不会回显。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "查询参数（可选）": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "已保存查询参数；留空保留，填写则完整替换。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "可单独填写 key=value&key2=value2，或直接粘贴含查询参数的服务地址。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "清除已保存的查询参数": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "环境变量（JSON，可选）": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "请求头（JSON，可选）": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "已保存 {0}；值不会回显。留空保留，输入 '{''}' 清除，填写 JSON 则完整替换。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "填写键和值均为字符串的 JSON 对象。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "启用此 MCP 服务": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "启用此 MCP": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "连接成功，发现 {0} 个工具。": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "查看工具": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "测试连接": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "本地（stdio）": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "远程（Streamable HTTP）": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "远程（SSE）": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "已停用": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "待使用": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "已连接": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "连接失败": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "MCP 操作正在进行，请等待完成或先取消连接测试": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "MCP 配置尚未保存，确定放弃修改吗？": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "读取 MCP 服务失败": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "MCP 服务列表格式错误": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "请填写 MCP 名称": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "环境变量或请求头必须是有效的 JSON 对象": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "环境变量或请求头的所有值必须是字符串": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "请填写启动命令": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue",
+    "packages/mcp/src/client.ts"
+  ],
+  "请输入有效的 MCP 服务地址": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "保存 MCP 配置失败": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "MCP 配置已保存": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue",
+    "apps/server/src/routes/mcp/servers/save.ts"
+  ],
+  "MCP 连接失败": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "MCP 工具列表格式错误": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "更新 MCP 状态失败": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "移除 MCP 失败": [
+    "apps/web/src/components/settings/panels/mcp/mcpServers.vue"
+  ],
+  "开启 MCP": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "允许外部 Coding 工具和 Agent 操作零幕。开启后，将客户端配置添加到对应工具中。": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "连接状态": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "已开启": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "已关闭": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "{0} 个界面已连接": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "首页": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "应用": [
+    "apps/web/src/components/settings/panels/mcp/server.vue",
+    "apps/web/src/components/settings/panels/mediaChannel/modelCapabilitiesDialog.vue"
+  ],
+  "画布与节点操作需要零幕界面保持打开。": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "首选本地端口": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "默认 10588，占用时自动顺延。保存后自动切换 MCP 端口，地址变化后请重新复制客户端配置。": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "MCP 服务地址": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "当前本地监听端口：{0}": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "首选端口 {0} 已被占用，已顺延至 {1}。": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "复制 HTTP 配置": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "复制 stdio 配置": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "HTTP 配置包含访问凭证，请仅提供给可信的客户端。": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "零幕 Skill": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "教外部 Agent 组合使用零幕工具。将 SKILL.md 安装到对应 Coding 工具的技能目录。": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "查看 Skill": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "复制": [
+    "apps/web/src/components/settings/panels/mcp/server.vue",
+    "apps/web/src/lib/i18n.ts",
+    "apps/desktop/src/index.ts"
+  ],
+  "导出 Skill": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "复制 {0}": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "此配置包含访问凭证，请仅提供给可信的客户端。": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "浏览器无法自动复制，请选中文本后手动复制。{0}": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "读取 MCP 状态失败": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "MCP 状态格式错误，请重新检测": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "端口必须是 1 到 65535 的整数": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "MCP 配置": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "{0}已复制": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "MCP 操作正在进行，请等待完成": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
+  ],
+  "MCP 端口尚未保存，确定放弃修改吗？": [
+    "apps/web/src/components/settings/panels/mcp/server.vue"
   ],
   "此格式请手动添加模型 ID": [
     "apps/web/src/components/settings/panels/mediaChannel/fetchChannelModels.ts",
     "apps/web/src/components/settings/panels/mediaChannel/modelPickerDialog.vue"
   ],
+  "获取模型列表失败": [
+    "apps/web/src/components/settings/panels/mediaChannel/fetchChannelModels.ts"
+  ],
   "重新读取渠道": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
+  "已接入模型": [
+    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  ],
   "模型渠道": [
-    "apps/web/src/components/settings/panels/mediaChannel/index.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  ],
+  "{0} 个可用模型": [
+    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "新增渠道": [
+    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  ],
+  "暂无本地模型": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "暂无渠道": [
@@ -1806,7 +2256,13 @@
   "API 格式": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
+  "API 地址": [
+    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  ],
   "粘贴服务商提供的 API 地址": [
+    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  ],
+  "API 密钥": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "请重新输入密钥": [
@@ -1821,13 +2277,16 @@
   "清除 {0} 的密钥": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
-  "清除": [
+  "清除密钥": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "连接成功": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "连接失败：{0}": [
+    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  ],
+  "（已保存 {0}）": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "管理模型{0}": [
@@ -1846,17 +2305,17 @@
     "apps/web/src/components/settings/panels/mediaChannel/index.vue",
     "apps/server/src/agent/runtime/mentions.ts"
   ],
-  "未保存": [
-    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
-  ],
   "密钥无法解密，请重新输入": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue",
     "apps/server/src/utils/ai/models.ts"
   ],
-  "未配置密钥": [
+  "未配置密钥，模型暂不可用": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "默认模型": [
+    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  ],
+  "未设置": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "创作默认参数": [
@@ -1878,8 +2337,7 @@
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "音频格式": [
-    "apps/web/src/components/settings/panels/mediaChannel/index.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "默认音频格式": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
@@ -1926,10 +2384,10 @@
   "保存渠道失败，请重试": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
-  "该 API 格式不支持渠道中部分模型的用途，请先在“管理模型”中调整": [
+  "API 密钥已清除": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
-  "确定删除此渠道及其模型？": [
+  "该 API 格式不支持渠道中部分模型的用途，请先在“管理模型”中调整": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "读取最新设置失败": [
@@ -1939,6 +2397,9 @@
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "读取配置失败": [
+    "apps/web/src/components/settings/panels/mediaChannel/index.vue"
+  ],
+  "删除失败，请重试": [
     "apps/web/src/components/settings/panels/mediaChannel/index.vue"
   ],
   "请先接入该模型，再设置为默认模型": [
@@ -1986,9 +2447,6 @@
   "音色数组中的每项为 title 与 voice；支持的格式数组；语速范围为 min 与 max。": [
     "apps/web/src/components/settings/panels/mediaChannel/modelCapabilitiesDialog.vue"
   ],
-  "应用": [
-    "apps/web/src/components/settings/panels/mediaChannel/modelCapabilitiesDialog.vue"
-  ],
   "{0}：能力声明无法解析，请检查 JSON": [
     "apps/web/src/components/settings/panels/mediaChannel/modelCapabilitiesDialog.vue"
   ],
@@ -2005,6 +2463,9 @@
     "apps/web/src/components/settings/panels/mediaChannel/modelPickerDialog.vue"
   ],
   "已选择 {0} / {1} 可接入": [
+    "apps/web/src/components/settings/panels/mediaChannel/modelPickerDialog.vue"
+  ],
+  "搜索模型": [
     "apps/web/src/components/settings/panels/mediaChannel/modelPickerDialog.vue"
   ],
   "搜索": [
@@ -2071,10 +2532,6 @@
   "当前 API 格式不支持 {0} 的模型类型，请取消勾选该模型或更换渠道的 API 格式。": [
     "apps/web/src/components/settings/panels/mediaChannel/modelPickerDialog.vue"
   ],
-  "生图": [
-    "apps/web/src/components/settings/panels/mediaChannel/types.ts",
-    "apps/web/src/pages/prompts/index.vue"
-  ],
   "Gemini（未接入）": [
     "apps/web/src/components/settings/panels/mediaChannel/types.ts"
   ],
@@ -2085,12 +2542,6 @@
     "apps/web/src/components/settings/panels/mediaChannel/types.ts"
   ],
   "88API（未接入）": [
-    "apps/web/src/components/settings/panels/mediaChannel/types.ts"
-  ],
-  "RunningHub（未接入）": [
-    "apps/web/src/components/settings/panels/mediaChannel/types.ts"
-  ],
-  "ComfyUI（未接入）": [
     "apps/web/src/components/settings/panels/mediaChannel/types.ts"
   ],
   "创作习惯": [
@@ -2125,8 +2576,6 @@
   "重新读取": [
     "apps/web/src/components/settings/panels/personalization.vue",
     "apps/web/src/pages/canvasLibrary/index.vue",
-    "apps/web/src/pages/studio/transferDialog.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/imageSplitDialog.vue"
   ],
   "此渠道最多同时执行的生成任务数，超出后排队。默认 2。": [
@@ -2198,9 +2647,6 @@
   "内容不能超过 {0} 个字符": [
     "apps/web/src/components/settings/panels/personalization.vue"
   ],
-  "保存失败，请重试": [
-    "apps/web/src/components/settings/panels/personalization.vue"
-  ],
   "{0}已保存": [
     "apps/web/src/components/settings/panels/personalization.vue"
   ],
@@ -2209,6 +2655,15 @@
   ],
   "将删除所有工作区共用的本地记忆及未保存的记忆修改，此操作无法撤销。创作习惯会保留。": [
     "apps/web/src/components/settings/panels/personalization.vue"
+  ],
+  "删除": [
+    "apps/web/src/components/settings/panels/personalization.vue",
+    "apps/web/src/lib/canvasShortcuts.ts",
+    "apps/web/src/pages/assets/materialCollection.vue",
+    "apps/web/src/pages/canvasLibrary/index.vue",
+    "apps/web/src/pages/home/workspacePicker.vue",
+    "apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue",
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "本地记忆已更新，未删除任何内容。请重新查看后重试。": [
     "apps/web/src/components/settings/panels/personalization.vue"
@@ -2307,34 +2762,11 @@
   "正在加载设置…": [
     "apps/web/src/components/settings/panelStatus.vue"
   ],
-  "任务": [
-    "apps/web/src/components/taskButton.vue"
-  ],
-  "有任务需要处理": [
-    "apps/web/src/components/taskButton.vue"
-  ],
-  "，{0} 个进行中": [
-    "apps/web/src/components/taskButton.vue"
-  ],
-  "，{0} 个需要处理": [
-    "apps/web/src/components/taskButton.vue"
-  ],
-  "，状态读取失败": [
-    "apps/web/src/components/taskButton.vue"
-  ],
-  "任务中心{0}{1}{2}": [
-    "apps/web/src/components/taskButton.vue"
-  ],
   "任务中心": [
     "apps/web/src/components/taskCenter.vue"
   ],
   "尚未选择工作空间": [
     "apps/web/src/components/taskCenter.vue"
-  ],
-  "工作空间": [
-    "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/canvasLibrary/index.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "未选择": [
     "apps/web/src/components/taskCenter.vue"
@@ -2373,8 +2805,7 @@
     "apps/web/src/components/taskCenter.vue"
   ],
   "继续排队": [
-    "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/components/taskCenter.vue"
   ],
   "取回剩余结果": [
     "apps/web/src/components/taskCenter.vue"
@@ -2404,8 +2835,7 @@
     "apps/web/src/components/taskCenter.vue"
   ],
   "已保存结果": [
-    "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/studio/transferDialog.vue"
+    "apps/web/src/components/taskCenter.vue"
   ],
   "关闭结果预览": [
     "apps/web/src/components/taskCenter.vue"
@@ -2429,19 +2859,16 @@
     "apps/web/src/components/taskCenter.vue"
   ],
   "任务分页": [
-    "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/components/taskCenter.vue"
   ],
   "上一页": [
-    "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/components/taskCenter.vue"
   ],
   "{0} / {1} · 共 {2} 项": [
     "apps/web/src/components/taskCenter.vue"
   ],
   "下一页": [
-    "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/components/taskCenter.vue"
   ],
   "工作站": [
     "apps/web/src/components/taskCenter.vue"
@@ -2472,7 +2899,6 @@
   ],
   "部分完成": [
     "apps/web/src/components/taskCenter.vue",
-    "apps/web/src/pages/studio/index.vue",
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "可恢复": [
@@ -2506,13 +2932,7 @@
   "页面跳转未完成，请先处理当前页面的保存状态": [
     "apps/web/src/components/taskCenter.vue"
   ],
-  "构建代码": [
-    "apps/web/src/components/updateBox.vue"
-  ],
   "关闭更新说明": [
-    "apps/web/src/components/updateBox.vue"
-  ],
-  "构建 {0} 的色块图": [
     "apps/web/src/components/updateBox.vue"
   ],
   "更新内容": [
@@ -2624,14 +3044,6 @@
   "写入剪贴板失败": [
     "apps/web/src/lib/clipboard.ts"
   ],
-  "工具": [
-    "apps/web/src/lib/desktopProtocol.ts",
-    "apps/server/src/utils/plugins/install.ts"
-  ],
-  "技能": [
-    "apps/web/src/lib/desktopProtocol.ts",
-    "apps/server/src/utils/plugins/install.ts"
-  ],
   "供应商": [
     "apps/web/src/lib/desktopProtocol.ts",
     "apps/server/src/utils/plugins/install.ts"
@@ -2639,9 +3051,6 @@
   "待确认的安装请求过多，请稍后重试": [
     "apps/web/src/lib/desktopProtocol.ts",
     "apps/desktop/src/index.ts"
-  ],
-  "安装插件失败": [
-    "apps/web/src/lib/desktopProtocol.ts"
   ],
   "安装插件": [
     "apps/web/src/lib/desktopProtocol.ts"
@@ -2659,9 +3068,6 @@
     "apps/web/src/lib/desktopProtocol.ts"
   ],
   "安装接口未返回有效的插件名称，请先检查插件列表，再重试": [
-    "apps/web/src/lib/desktopProtocol.ts"
-  ],
-  "{0}已安装": [
     "apps/web/src/lib/desktopProtocol.ts"
   ],
   "安装失败，请稍后重试": [
@@ -2691,13 +3097,8 @@
   "折叠": [
     "apps/web/src/lib/i18n.ts"
   ],
-  "复制": [
-    "apps/web/src/lib/i18n.ts",
-    "apps/desktop/src/index.ts"
-  ],
   "下载": [
     "apps/web/src/lib/i18n.ts",
-    "apps/web/src/pages/studio/index.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue"
   ],
   "最小化": [
@@ -2827,6 +3228,15 @@
   "未知资源类型": [
     "apps/web/src/lib/mcpControl.ts"
   ],
+  "请先打开画布": [
+    "apps/web/src/lib/mcpControl.ts"
+  ],
+  "未知应用面板": [
+    "apps/web/src/lib/mcpControl.ts"
+  ],
+  "页面切换已取消": [
+    "apps/web/src/lib/mcpControl.ts"
+  ],
   "缺少工作目录": [
     "apps/web/src/lib/mcpControl.ts"
   ],
@@ -2918,6 +3328,9 @@
   "节点文件写入选项无效": [
     "apps/web/src/lib/nodeFrameFiles.ts"
   ],
+  "节点文本版本无效": [
+    "apps/web/src/lib/nodeFrameFiles.ts"
+  ],
   "节点文件删除选项无效": [
     "apps/web/src/lib/nodeFrameFiles.ts"
   ],
@@ -2952,6 +3365,9 @@
   ],
   "节点界面操作无法传输": [
     "apps/web/src/lib/nodeFrameProtocol.ts"
+  ],
+  "工作空间目录格式不受支持，请更新客户端": [
+    "apps/web/src/lib/projectPaths.ts"
   ],
   "选择保存位置失败": [
     "apps/web/src/lib/saveFile.ts"
@@ -3006,7 +3422,7 @@
   "前往微软官网更新": [
     "apps/web/src/main.ts"
   ],
-  "仓库": [
+  "素材仓库": [
     "apps/web/src/pages/assets/index.vue",
     "apps/web/src/pages/assets/materialCollection.vue"
   ],
@@ -3050,24 +3466,16 @@
     "apps/web/src/pages/canvasLibrary/index.vue"
   ],
   "素材类型": [
-    "apps/web/src/pages/assets/materialCollection.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/pages/assets/materialCollection.vue"
   ],
   "分类": [
-    "apps/web/src/pages/assets/materialCollection.vue",
-    "apps/web/src/pages/prompts/index.vue"
+    "apps/web/src/pages/assets/materialCollection.vue"
   ],
   "素材分类": [
     "apps/web/src/pages/assets/materialCollection.vue"
   ],
-  "全部": [
-    "apps/web/src/pages/assets/materialCollection.vue",
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/studio/index.vue"
-  ],
   "标签": [
-    "apps/web/src/pages/assets/materialCollection.vue",
-    "apps/web/src/pages/prompts/index.vue"
+    "apps/web/src/pages/assets/materialCollection.vue"
   ],
   "素材标签": [
     "apps/web/src/pages/assets/materialCollection.vue"
@@ -3111,6 +3519,11 @@
   "添加": [
     "apps/web/src/pages/assets/materialCollection.vue"
   ],
+  "移除": [
+    "apps/web/src/pages/assets/materialCollection.vue",
+    "apps/web/src/pages/workspace/components/filmPanel.vue",
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
   "仅{0}选定标签，其他标签保留。": [
     "apps/web/src/pages/assets/materialCollection.vue"
   ],
@@ -3121,8 +3534,7 @@
     "apps/web/src/pages/assets/materialCollection.vue"
   ],
   "正在读取素材…": [
-    "apps/web/src/pages/assets/materialCollection.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/pages/assets/materialCollection.vue"
   ],
   "没有找到匹配的素材": [
     "apps/web/src/pages/assets/materialCollection.vue"
@@ -3153,8 +3565,7 @@
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue"
   ],
   "下载 {0}": [
-    "apps/web/src/pages/assets/materialCollection.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/pages/assets/materialCollection.vue"
   ],
   "下载素材": [
     "apps/web/src/pages/assets/materialCollection.vue"
@@ -3163,8 +3574,7 @@
     "apps/web/src/pages/assets/materialCollection.vue"
   ],
   "更多操作": [
-    "apps/web/src/pages/assets/materialCollection.vue",
-    "apps/web/src/pages/studio/index.vue"
+    "apps/web/src/pages/assets/materialCollection.vue"
   ],
   "查看素材": [
     "apps/web/src/pages/assets/materialCollection.vue"
@@ -3181,6 +3591,9 @@
     "apps/web/src/pages/assets/materialCollection.vue"
   ],
   "编辑素材": [
+    "apps/web/src/pages/assets/materialCollection.vue"
+  ],
+  "标题": [
     "apps/web/src/pages/assets/materialCollection.vue"
   ],
   "素材标题": [
@@ -3265,6 +3678,9 @@
   "已导入 {0} 个素材": [
     "apps/web/src/pages/assets/materialCollection.vue"
   ],
+  "请等待素材操作完成": [
+    "apps/web/src/pages/assets/materialCollection.vue"
+  ],
   "不是有效的零幕画布文件": [
     "apps/web/src/pages/canvasLibrary/canvasTransfer.ts"
   ],
@@ -3297,7 +3713,6 @@
   ],
   "新建画布": [
     "apps/web/src/pages/canvasLibrary/index.vue",
-    "apps/web/src/pages/studio/transferDialog.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "画布视图": [
@@ -3339,13 +3754,7 @@
   ],
   "全选": [
     "apps/web/src/pages/canvasLibrary/index.vue",
-    "apps/web/src/pages/studio/index.vue",
     "apps/desktop/src/index.ts"
-  ],
-  "名称": [
-    "apps/web/src/pages/canvasLibrary/index.vue",
-    "apps/web/src/pages/home/workspacePicker.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue"
   ],
   "修改时间": [
     "apps/web/src/pages/canvasLibrary/index.vue"
@@ -3380,7 +3789,8 @@
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "{0} 个节点 · {1} 条连线": [
-    "apps/web/src/pages/canvasLibrary/index.vue"
+    "apps/web/src/pages/canvasLibrary/index.vue",
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "回车保存 · Esc 取消": [
     "apps/web/src/pages/canvasLibrary/index.vue"
@@ -3390,12 +3800,6 @@
   ],
   "更新于 {0}": [
     "apps/web/src/pages/canvasLibrary/index.vue"
-  ],
-  "已保存": [
-    "apps/web/src/pages/canvasLibrary/index.vue",
-    "apps/server/src/routes/agents/save.ts",
-    "apps/server/src/routes/settings/personalization/save.ts",
-    "apps/server/src/routes/skills/save.ts"
   ],
   "保存画布名称": [
     "apps/web/src/pages/canvasLibrary/index.vue"
@@ -3460,13 +3864,13 @@
   "这 {0} 张画布": [
     "apps/web/src/pages/canvasLibrary/index.vue"
   ],
-  "将删除{0}的画布文件，文件会移入工作空间的 {1} 目录，需要时可以从那里取回。素材文件会保留。": [
+  "将删除{0}的画布文件，文件会移入工作空间的回收目录，需要时可以从那里取回。素材文件会保留。": [
     "apps/web/src/pages/canvasLibrary/index.vue"
   ],
   "{0} 已变更，请刷新后重试": [
     "apps/web/src/pages/canvasLibrary/index.vue"
   ],
-  "画布已移入 {0}，可在文件夹里取回": [
+  "画布已移入回收目录，可在文件夹里取回": [
     "apps/web/src/pages/canvasLibrary/index.vue"
   ],
   "画布已删除": [
@@ -3484,91 +3888,46 @@
   "画布已导入": [
     "apps/web/src/pages/canvasLibrary/index.vue"
   ],
-  "跳到创作输入框": [
-    "apps/web/src/pages/home/index.vue"
+  "零幕创作灵感": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "创作灵感推荐": [
-    "apps/web/src/pages/home/index.vue"
+  "进入画布": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "构思": [
-    "apps/web/src/pages/home/index.vue"
+  "选择轮播画面": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "镜头": [
-    "apps/web/src/pages/home/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue",
-    "apps/server/src/utils/production/schema.ts"
+  "继续自动轮播": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "成片": [
-    "apps/web/src/pages/home/index.vue"
+  "暂停自动轮播": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "上一条推荐": [
-    "apps/web/src/pages/home/index.vue"
+  "第 {0} 幕：{1}{2}": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "下一条推荐": [
-    "apps/web/src/pages/home/index.vue"
+  "每一种想象，都有它的表达。": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "选择推荐": [
-    "apps/web/src/pages/home/index.vue"
+  "选择你的创作方式": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "创作输入框": [
-    "apps/web/src/pages/home/index.vue"
+  "让故事自由生长": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "创作类型": [
-    "apps/web/src/pages/home/index.vue",
-    "apps/web/src/pages/studio/index.vue"
+  "管理创作技能": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "自由创作": [
-    "apps/web/src/pages/home/index.vue",
-    "apps/web/src/pages/prompts/index.vue"
+  "我的素材": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
-  "创作描述": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "打开已有画布": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "开始创作": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "零幕 ZEROMU": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "选择存放画布与素材的工作空间": [
-    "apps/web/src/pages/home/index.vue"
+  "整理创作素材": [
+    "apps/web/src/pages/home/cinematicHome.vue"
   ],
   "无法切换到该工作空间，请重试": [
     "apps/web/src/pages/home/index.vue"
   ],
-  "描述创作目标，让零幕陪你完成第一幕…": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "导演台": [
-    "apps/web/src/pages/home/index.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue",
-    "apps/server/src/utils/production/director.ts"
-  ],
-  "描述故事、题材、目标受众或已有剧本，让导演助手规划创作方向…": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "描述画面主体、风格与光线，让想象成为画面…": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "描述镜头、动作与节奏，开始你的短片创作…": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "输入旁白或对白，为故事生成声音…": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "添加文本附件失败，请重试": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "取回文本失败，请重试": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "请先添加一个文本模型，用于驱动创作助手": [
-    "apps/web/src/pages/home/index.vue"
-  ],
-  "创建画布失败，请重试": [
+  "无法打开工作空间选择器，请重试": [
     "apps/web/src/pages/home/index.vue"
   ],
   "选择工作目录": [
@@ -3630,736 +3989,8 @@
     "apps/web/src/pages/home/workspacePicker.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue"
   ],
-  "操作失败，请重试": [
-    "apps/web/src/pages/home/workspacePicker.vue"
-  ],
-  "创作模板库": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "新增提示词": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "导入": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "刷新提示词库": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "导入提示词文件": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "· 个人库读取成功后才能保存。": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "正在读取个人提示词…": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "搜索标题、内容或标签": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "搜索提示词": [
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  "提示词范围": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "标签筛选": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "全部标签": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "提示词分类": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "提示词列表": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "{0} 条提示词": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "内置": [
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  "我的": [
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  " · 已收藏": [
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  "提示词详情": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "内置提示词，另存后可编辑": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "已归档，原内容仍保留": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "个人提示词 · 保存在本机": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "取消收藏": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "收藏": [
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "存为我的提示词": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "导出提示词": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "恢复": [
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/workspace/components/productionPanel.vue"
-  ],
-  "归档": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "还没有提示词": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "没有找到匹配的提示词": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "添加你自己的创作方法，留给下一次使用。": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "换一个关键词，或查看全部分类。": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "查看全部": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "检查导出内容": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "导出标题、分类、标签、正文与变量说明。默认清空变量默认值；请检查正文中的私人信息。": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "包含变量默认值": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "不导出": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "{0}（{1}） · {2} · 默认值{3}": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "不会导出应用渠道配置、凭据、工作空间路径、收藏或记录编号。重新导入会创建独立副本。": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "下载提示词文件": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "故事构思": [
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "归档后原内容和收藏仍保留，可以在「已归档」中恢复。": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "归档「{0}」": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "保留": [
-    "apps/web/src/pages/prompts/index.vue",
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "提示词文件不能超过 2 MB": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "文件不是支持的零幕提示词格式，或内容校验未通过": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "提示词文件不是有效的 JSON，请保留原件并重新导出": [
-    "apps/web/src/pages/prompts/index.vue"
-  ],
-  "草稿范围无效": [
-    "apps/web/src/pages/studio/draftStorage.ts"
-  ],
-  "草稿尚未读取，请保持页面并重试": [
-    "apps/web/src/pages/studio/draftStorage.ts"
-  ],
-  "草稿参考无法读取，原缓存已保留，请保持页面并重新添加该参考": [
-    "apps/web/src/pages/studio/draftStorage.ts"
-  ],
-  "服务未返回有效草稿，请确认服务已更新": [
-    "apps/web/src/pages/studio/draftStorage.ts"
-  ],
-  "草稿参考“{0}”内容与摘要不符，原文件已保留，请先备份后处理": [
-    "apps/web/src/pages/studio/draftStorage.ts"
-  ],
-  "本地草稿存储不可用": [
-    "apps/web/src/pages/studio/draftStorage.ts"
-  ],
-  "浏览器草稿存储响应超时，请重试": [
-    "apps/web/src/pages/studio/draftStorage.ts"
-  ],
-  "草稿存储被其他窗口占用，请关闭旧窗口后重试": [
-    "apps/web/src/pages/studio/draftStorage.ts"
-  ],
-  "草稿存储连接已关闭，请重试": [
-    "apps/web/src/pages/studio/draftStorage.ts"
-  ],
-  "草稿保存失败": [
-    "apps/web/src/pages/studio/draftStorage.ts"
-  ],
-  "创作中心": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "{0}参数": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "粘贴提示词": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "粘贴文字": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "清空提示词": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "创作提示词": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "添加参考素材": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "参考素材": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "参考素材类型": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "从电脑上传": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "快捷上传{0}": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "粘贴参考素材": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "从剪贴板粘贴": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
-  ],
-  "打开素材库": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "从素材库选择": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "文生视频模式不使用参考素材。": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "当前模型不支持参考素材。": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "切换为参考模式": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "打开提示词库": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "已添加的参考素材": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "刷新模型": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "管理模型渠道": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "生成模型": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "读取中…": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "尚未配置模型": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "尺寸": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "图片尺寸": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "只显示模型已声明的尺寸；其他情况使用渠道默认": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "宽高比": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "图片宽高比": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "只显示模型已声明的宽高比": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "渠道默认": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "质量": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "图片质量": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "数量": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "生成张数": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "视频宽高比": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "时长（秒）": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "视频时长": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "渠道未声明可调整时长，使用默认值": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "分辨率": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "视频分辨率": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "渠道未声明可调整分辨率，使用默认值": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "生成模式": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "视频生成模式": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "模型默认": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "音色": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "请选择音色": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "格式": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "语速": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "收起参数": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "更多参数": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "更多生成参数": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "自定义宽高须为 {0}–{1} 像素，且为 {2} 的倍数。在尺寸中选择“自定义宽高”后调整。": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "宽度（px）": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "图片宽度": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "高度（px）": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "图片高度": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "同时生成声音": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "单图模式需要一张图片参考。": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "仅一张图片时用作尾帧；两张图片按顺序用作首帧、尾帧。": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "图片按顺序用作首帧、尾帧；请按所选模式添加参考。": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "保存到": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "草稿和参考文件保存在当前工作空间": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "未选保存位置的草稿保存在应用数据中": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "恢复草稿中…": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "保存草稿中…": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "草稿已保存": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "取消等待": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "填写提示词后即可生成": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "生成结果": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "生成记录": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "全部展示": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "按日期分组": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "新建": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "取消全选": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "移除记录，保留原文件": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "移除{0}": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "刷新任务": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "清理未引用参考缓存": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "较新任务": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "{0} / {1} · 共 {2} 个任务": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "较早任务": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "任务进行中，刷新或离开后仍可查看": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  " · 渠道任务 {0}": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "查看此任务": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "仅重试未完成结果": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "继续查询／下载": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "重试读取": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "结果返回后会自动保存在当前工作空间": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "正在读取项目结果…": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "生成结果会保存在这里": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "文件不可用或无法预览": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "正在加载预览…": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "选择结果 {0}": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "复用提示词": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "更多结果操作": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "发送到画布": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "收藏到素材库": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "结果分页": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "选择{0}": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "搜索素材名称或标签": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "素材库中暂无此类媒体，可以从电脑上传。": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "添加为参考": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "图片创作": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "提交结果待核对": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "任务生成中…": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "读取模型中…": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "配置 API": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "请选择模型": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "生成{0}": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "参考图": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "参考视频": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "参考音频": [
-    "apps/web/src/pages/studio/index.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "替换当前提示词草稿？": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "使用提示词": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "替换": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "清空当前提示词和参考素材，开始新的创作？已生成结果会保留。": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "新建创作": [
-    "apps/web/src/pages/studio/index.vue"
-  ],
-  "把结果加入制作": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "项目：{0}。登记已有结果不会发起生成，也不会自动采用为作品。": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "正在读取目标…": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "结果去向": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "追加到当前画布": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "当前工作空间暂无打开的画布": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "选择已有画布": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "登记为镜头候选": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "目标画布": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "选择画布": [
-    "apps/web/src/pages/studio/transferDialog.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
-  ],
-  "目标镜头": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "选择镜头": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "到 {0}": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "为镜头候选": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "结果已保存{0}。再次打开会使用原位置。": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "打开已保存的位置": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "登记候选并打开": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "加入画布并打开": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "保存目标已切换，结果保留在原工作空间，请重新打开": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "结果已保存，可重新打开。": [
-    "apps/web/src/pages/studio/transferDialog.vue"
-  ],
-  "草稿保存失败：{0}，请保持页面开启": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "草稿读取失败：{0}。输入暂未切换，请重试读取后继续": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "当前模型或模式未声明此类参考能力；已有参考可保留，生成前请更换模式或移除不兼容参考": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "“{0}”不是有效的{1}": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "“{0}”为空或超过大小限制": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "最多添加 {0} 个同类参考素材": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "剪贴板中没有文字": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "剪贴板没有此类媒体，请使用上传": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "无法读取剪贴板，请允许浏览器权限，或直接粘贴／上传": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "结果记录格式无效，请先备份并检查记录文件": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "从结果列表移除所选记录？已生成的原文件会保留在工作空间目录。": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "移除结果": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "请先刷新任务并确认已有任务状态，再开始新的生成": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "当前任务仍在生成，请等待结果或查看任务状态": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "图片宽高须在模型声明的范围内": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "视频时长须为 1 到 3600 秒之间的数值": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "生成张数须为 1 到 10 的整数": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "当前为文生视频模式，请移除参考素材或切换生成模式": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "当前模式最多支持 {0} 个{1}参考": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "首尾帧模式仅接受图片参考": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "当前模式最多支持两张首尾帧参考图，单图模式只支持一张": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "请添加尾帧参考图；两张图片按顺序作为首帧、尾帧": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "请添加当前模式所需的首帧／尾帧参考图": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "提交响应未确认：{0}。请先刷新任务确认状态，勿重复生成。": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "任务已提交，离开或刷新页面后可继续查看结果": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "已停止准备素材；已提交的任务可在任务列表中继续查看。": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "仅清理超过 24 小时、且未被工作空间文档、对话或任务记录引用的参考缓存。已生成作品会保留。": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "清理参考缓存": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "清理": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "已清理 {0} 个未引用缓存": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "请先选择保存位置，再发送到画布": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "目标未能打开，原结果和传递记录已经保存，请重试打开": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "为素材起一个方便查找的名称": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "请输入 1–200 字的名称": [
-    "apps/web/src/pages/studio/useStudio.ts",
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "已收藏，可在素材库按名称搜索和复用": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "；原文件已收藏为 {0}，可在素材库补充名称": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "请先等待当前保存或提交完成": [
-    "apps/web/src/pages/studio/useStudio.ts"
-  ],
-  "草稿未保存成功，请保留此页面并重试": [
-    "apps/web/src/pages/studio/useStudio.ts"
+  "在画布的 Agent 对话框输入 /，即可选择技能。": [
+    "apps/web/src/pages/skills/index.vue"
   ],
   "剪辑与导出": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
@@ -4610,6 +4241,9 @@
   "为这组镜头命名": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
+  "请输入 1–200 字的名称": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
   "AI 返回的剪辑清单不完整，请重新生成": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
@@ -4689,13 +4323,13 @@
     "apps/web/src/pages/workspace/components/floatingAgent.vue"
   ],
   "制作记录": [
-    "apps/web/src/pages/workspace/components/productionPanel.vue",
-    "apps/web/src/pages/workspace/index.vue"
+    "apps/web/src/pages/workspace/components/productionPanel.vue"
   ],
   "智能剪辑": [
     "apps/web/src/pages/workspace/components/productionPanel.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
+    "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue",
+    "apps/web/src/pages/workspace/panels/canvas/useCanvasTools.ts"
   ],
   "导出 MP4": [
     "apps/web/src/pages/workspace/components/productionPanel.vue"
@@ -4760,6 +4394,9 @@
   "镜头顺序、参考和采用结果将恢复到快照。之后新增的版本、候选和历史会保留；快照后新增的镜头会归档。画布布局保持当前状态。": [
     "apps/web/src/pages/workspace/components/productionPanel.vue"
   ],
+  "恢复": [
+    "apps/web/src/pages/workspace/components/productionPanel.vue"
+  ],
   "批次制作单元": [
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
@@ -4784,13 +4421,41 @@
   "· 需调整": [
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
+  "镜头": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue",
+    "apps/server/src/utils/production/schema.ts"
+  ],
   "媒体类型": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "生成模型": [
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "朗读文本": [
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "生成提示词": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "数量": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "尺寸": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "渠道默认": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "质量": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "生成模式": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "时长（秒）": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "分辨率": [
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "音轨": [
@@ -4800,6 +4465,18 @@
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "不生成音轨": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "音色": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "请选择音色": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "格式": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "语速": [
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "镜头固定参考": [
@@ -4877,6 +4554,12 @@
   "参考图片": [
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
+  "参考视频": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "参考音频": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
   "首帧": [
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
@@ -4949,9 +4632,6 @@
   "正在打开…": [
     "apps/web/src/pages/workspace/index.vue"
   ],
-  "剪辑": [
-    "apps/web/src/pages/workspace/index.vue"
-  ],
   "工作区已关闭": [
     "apps/web/src/pages/workspace/index.vue",
     "apps/web/src/pages/workspace/panels/canvas/canvasHost.vue",
@@ -4963,22 +4643,16 @@
   "AI 对话加载失败，请重新打开": [
     "apps/web/src/pages/workspace/index.vue"
   ],
-  "当前工作区仅支持画布": [
-    "apps/web/src/pages/workspace/index.vue"
-  ],
-  "文档栏目已移除，请使用工作区文件接口访问文档": [
-    "apps/web/src/pages/workspace/index.vue"
-  ],
   "采用结果正在同步到画布，请稍后退出": [
     "apps/web/src/pages/workspace/index.vue"
   ],
-  "画布操作尚未完成，请稍后退出": [
+  "工作区操作尚未完成，请稍后退出": [
     "apps/web/src/pages/workspace/index.vue"
   ],
-  "无法保存制作记录：{0}。文件或目录可能已被移动或删除。仍然退出将丢弃尚未保存的修改。": [
+  "无法保存工作区：{0}。仍然退出将丢弃尚未保存的修改。": [
     "apps/web/src/pages/workspace/index.vue"
   ],
-  "制作记录未保存": [
+  "工作区未保存": [
     "apps/web/src/pages/workspace/index.vue"
   ],
   "仍然退出": [
@@ -5006,6 +4680,9 @@
   "节点 {0} 的分组关系无效": [
     "apps/web/src/pages/workspace/panels/canvas/arrangeSelection.ts"
   ],
+  "素材拖拽信息已失效，请重新选择": [
+    "apps/web/src/pages/workspace/panels/canvas/canvasDrop.ts"
+  ],
   "{0}：该文件类型暂不支持导入画布": [
     "apps/web/src/pages/workspace/panels/canvas/canvasDrop.ts"
   ],
@@ -5015,10 +4692,6 @@
   "文件导入失败": [
     "apps/web/src/pages/workspace/panels/canvas/canvasDrop.ts",
     "apps/web/src/pages/workspace/panels/canvas/index.vue"
-  ],
-  "画布尚未就绪": [
-    "apps/web/src/pages/workspace/panels/canvas/canvasHost.vue",
-    "apps/web/src/pages/workspace/panels/canvas/useCanvasHistory.ts"
   ],
   "节点已删除，请重新选择": [
     "apps/web/src/pages/workspace/panels/canvas/canvasHost.vue",
@@ -5046,6 +4719,10 @@
   ],
   "机位所属画布尚未打开，请重试": [
     "apps/web/src/pages/workspace/panels/canvas/canvasHost.vue"
+  ],
+  "画布尚未就绪": [
+    "apps/web/src/pages/workspace/panels/canvas/canvasHost.vue",
+    "apps/web/src/pages/workspace/panels/canvas/useCanvasHistory.ts"
   ],
   "节点不存在：{0}": [
     "apps/web/src/pages/workspace/panels/canvas/canvasQueries.ts",
@@ -5121,6 +4798,9 @@
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue"
   ],
   "文件夹名称不能包含斜杠": [
+    "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue"
+  ],
+  "素材来源工作区已关闭，请重新选择输出": [
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue"
   ],
   "已保存到素材库": [
@@ -5240,6 +4920,10 @@
   "拖动画布（空格）": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue"
   ],
+  "导演台": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue",
+    "apps/server/src/utils/production/director.ts"
+  ],
   "添加导演台": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue"
   ],
@@ -5253,10 +4937,10 @@
   "选中一张图片后拆分": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue"
   ],
-  "关闭{0}": [
+  "资产库": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue"
   ],
-  "资产库": [
+  "关闭资产库": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue"
   ],
   "添加文本节点": [
@@ -5311,13 +4995,28 @@
   "画布菜单": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
+  "画布导航": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+  ],
   "回到主页": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "画布管理": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
-  "按工作空间管理画布": [
+  "画布预览": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+  ],
+  "关闭画布预览": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+  ],
+  "选择预览画布": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+  ],
+  "返回当前画布": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+  ],
+  "打开此画布": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "画布列表": [
@@ -5339,6 +5038,12 @@
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "重试保存": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+  ],
+  "读取画布预览失败": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+  ],
+  "选择画布": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "读取画布失败": [
@@ -5377,7 +5082,7 @@
   "切换画布失败": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
-  "确定删除“{0}”？画布文件会移入工作空间的 {1} 目录，需要时可以从那里取回结构；对应的 {2} 独占节点素材仍会被删除，其他画布共用的素材会保留。": [
+  "确定删除“{0}”？画布文件会移入工作空间的回收目录，需要时可以从那里取回结构；对应的 {1} 独占节点素材仍会被删除，其他画布共用的素材会保留。": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "画布已变更，请重新选择": [
@@ -5389,7 +5094,7 @@
   "画布已删除，但 {0} 个素材目录清理失败：{1}": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
-  "画布已移入 {0}，独占素材已删除": [
+  "画布已移入回收目录，独占素材已删除": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "删除画布失败": [
@@ -5404,32 +5109,8 @@
   "重命名画布失败": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
-  "搜索画布提示词": [
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  "只看收藏": [
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  "管理个人提示词": [
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  "正在读取提示词…": [
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  "填入变量并添加": [
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  "添加为文本节点": [
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  "没有匹配的提示词": [
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  "填入变量": [
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
-  ],
-  "画布已切换，请关闭后重新打开提示词，再核对添加位置。": [
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasPrompts.vue"
+  "画布不存在": [
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "分组名称": [
     "apps/web/src/pages/workspace/panels/canvas/components/groupNode.vue"
@@ -5570,6 +5251,9 @@
   "粘贴中…": [
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
   ],
+  "从剪贴板粘贴": [
+    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
+  ],
   "返回操作菜单": [
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
   ],
@@ -5648,6 +5332,9 @@
   "移除节点": [
     "apps/web/src/pages/workspace/panels/canvas/components/remoteNode.vue"
   ],
+  "此节点类型已不可用": [
+    "apps/web/src/pages/workspace/panels/canvas/components/remoteNode.vue"
+  ],
   "远程节点未加载，请确认插件已安装并启用": [
     "apps/web/src/pages/workspace/panels/canvas/components/remoteNode.vue"
   ],
@@ -5674,6 +5361,9 @@
   ],
   "节点状态字段无效": [
     "apps/web/src/pages/workspace/panels/canvas/components/remoteNode.vue"
+  ],
+  "已保存的成果可以继续查看。": [
+    "apps/web/src/pages/workspace/panels/canvas/components/savedNodeOutput.vue"
   ],
   "已保存的成果可以继续查看。恢复编辑需安装并启用原节点插件。": [
     "apps/web/src/pages/workspace/panels/canvas/components/savedNodeOutput.vue"
@@ -5720,6 +5410,9 @@
   "连接视频节点以开始剪辑": [
     "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
   ],
+  "正在导入视频…": [
+    "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
+  ],
   "打开智能剪辑": [
     "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
   ],
@@ -5727,6 +5420,21 @@
     "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
   ],
   "视频输入": [
+    "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
+  ],
+  "每次剪辑最多导入 64 个视频，请减少连接后重试。所有视频连接均已保留。": [
+    "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
+  ],
+  "画布尚未就绪，请稍后重试。": [
+    "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
+  ],
+  "请先把连接的视频保存到当前工作区，再导入剪辑。": [
+    "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
+  ],
+  "正在导入视频": [
+    "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
+  ],
+  "请先连接视频节点": [
     "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
   ],
   "请输入整数行数、列数和边缘裁去像素": [
@@ -5745,6 +5453,9 @@
     "apps/web/src/pages/workspace/panels/canvas/imageSplit.ts"
   ],
   "断开连接": [
+    "apps/web/src/pages/workspace/panels/canvas/index.vue"
+  ],
+  "所需媒体节点未启用": [
     "apps/web/src/pages/workspace/panels/canvas/index.vue"
   ],
   "画布菜单尚未就绪": [
@@ -5790,29 +5501,6 @@
     "apps/web/src/pages/workspace/panels/canvas/index.vue"
   ],
   "目标节点已变化，采用记录仍在原工作空间，请重新同步": [
-    "apps/web/src/pages/workspace/panels/canvas/index.vue"
-  ],
-  "工作目录已切换，请重新打开节点": [
-    "apps/web/src/pages/workspace/panels/canvas/index.vue"
-  ],
-  "文件不是有效画布": [
-    "apps/web/src/pages/workspace/panels/canvas/index.vue",
-    "apps/server/src/agent/mentionFiles.ts",
-    "apps/server/src/utils/production/index.ts"
-  ],
-  "节点已删除，请刷新文件树": [
-    "apps/web/src/pages/workspace/panels/canvas/index.vue"
-  ],
-  "节点数据无效": [
-    "apps/web/src/pages/workspace/panels/canvas/index.vue"
-  ],
-  "文本文件路径必须位于工作区内": [
-    "apps/web/src/pages/workspace/panels/canvas/index.vue"
-  ],
-  "节点没有文本输出，请刷新文件树": [
-    "apps/web/src/pages/workspace/panels/canvas/index.vue"
-  ],
-  "文本输出已删除，请重新打开节点": [
     "apps/web/src/pages/workspace/panels/canvas/index.vue"
   ],
   "添加节点失败": [
@@ -6001,6 +5689,16 @@
   "A2A 设置已修改，当前任务已取消": [
     "apps/server/src/agent/a2a/settings.ts"
   ],
+  "来源必须是当前工作区内的普通文件": [
+    "apps/server/src/agent/assets.ts"
+  ],
+  "素材文件不能超过 100 MB": [
+    "apps/server/src/agent/assets.ts",
+    "apps/server/src/utils/assets/index.ts"
+  ],
+  "只能读取本次已授权的素材快照": [
+    "apps/server/src/agent/assets.ts"
+  ],
   "画布调用所属对话已结束": [
     "apps/server/src/agent/bridge/canvas.ts"
   ],
@@ -6061,18 +5759,19 @@
   "画布正在保存，请重试": [
     "apps/server/src/agent/mentionFiles.ts"
   ],
-  "分页已失效，请重新搜索": [
+  "文件不是有效画布": [
     "apps/server/src/agent/mentionFiles.ts",
-    "apps/server/src/agent/mentionSources.ts"
-  ],
-  "上一页仍在读取，请稍后重试": [
-    "apps/server/src/agent/mentionFiles.ts"
+    "apps/server/src/utils/production/index.ts"
   ],
   "请选择非空且不超过 100 MB 的素材文件": [
     "apps/server/src/agent/mentionFiles.ts"
   ],
   "文本输出": [
     "apps/server/src/agent/mentionSources.ts"
+  ],
+  "分页已失效，请重新搜索": [
+    "apps/server/src/agent/mentionSources.ts",
+    "apps/server/src/utils/assets/index.ts"
   ],
   "这个输出暂无内容，请重新选择": [
     "apps/server/src/agent/mentionSources.ts"
@@ -6151,6 +5850,9 @@
     "apps/server/src/agent/runtime/mentions.ts"
   ],
   "提及已失效或与正文不匹配，请删除后重新选择": [
+    "apps/server/src/agent/runtime/mentions.ts"
+  ],
+  "素材库已切换，请切回来源工作空间或重新选择引用": [
     "apps/server/src/agent/runtime/mentions.ts"
   ],
   "须为非空且不超过 100 MB 的文件": [
@@ -6463,6 +6165,9 @@
   "仅允许桌面页面发起操作。": [
     "apps/server/src/lib/desktop.ts"
   ],
+  "TOONFLOW_CONTAINER_GATEWAY 必须是容器网关的 IPv4 地址": [
+    "apps/server/src/lib/localRequest.ts"
+  ],
   "仅允许本机零幕页面访问，请从客户端或本机地址打开。": [
     "apps/server/src/lib/localRequest.ts"
   ],
@@ -6479,6 +6184,9 @@
     "apps/server/src/routes/agent/mentionSource.ts"
   ],
   "请选择素材": [
+    "apps/server/src/routes/agent/mentionSource.ts"
+  ],
+  "请重新选择素材来源": [
     "apps/server/src/routes/agent/mentionSource.ts"
   ],
   "请选择画布": [
@@ -6545,6 +6253,9 @@
     "apps/server/src/routes/assets/metadata.ts",
     "apps/server/src/routes/assets/organize.ts"
   ],
+  "素材已被修改，请保留当前内容，重新读取后合并": [
+    "apps/server/src/routes/assets/metadata.ts"
+  ],
   "此素材不支持文本编辑": [
     "apps/server/src/routes/assets/metadata.ts"
   ],
@@ -6559,6 +6270,9 @@
     "apps/server/src/routes/assets/save.ts",
     "apps/server/src/routes/workspaces/files/write.ts"
   ],
+  "生图模型不接受视频配套权重": [
+    "apps/server/src/routes/desktop/localModels/add.ts"
+  ],
   "插件已安装": [
     "apps/server/src/routes/desktop/plugins/install.ts"
   ],
@@ -6568,7 +6282,21 @@
   "FFmpeg 请求已在执行": [
     "apps/server/src/routes/ffmpeg/execute.ts"
   ],
-  "模型目录接口连接成功；尚不代表生成接口、用量或费用可用": [
+  "请在桌面端或服务器本机管理 MCP": [
+    "apps/server/src/routes/mcp/servers/remove.ts",
+    "apps/server/src/routes/mcp/servers/save.ts",
+    "apps/server/src/routes/mcp/servers/setEnabled.ts"
+  ],
+  "MCP 已移除": [
+    "apps/server/src/routes/mcp/servers/remove.ts"
+  ],
+  "请在桌面端或服务器本机测试 MCP": [
+    "apps/server/src/routes/mcp/servers/test.ts"
+  ],
+  "MCP 连接成功": [
+    "apps/server/src/routes/mcp/servers/test.ts"
+  ],
+  "渠道接口连接成功；尚不代表生成接口、用量或费用可用": [
     "apps/server/src/routes/mediaChannel/check.ts"
   ],
   "节点不存在": [
@@ -6652,6 +6380,9 @@
   "设置已保存": [
     "apps/server/src/routes/settings/save.ts"
   ],
+  "技能封面不存在": [
+    "apps/server/src/routes/skills/cover.ts"
+  ],
   "请在桌面端或服务器本机新增技能文件": [
     "apps/server/src/routes/skills/create.ts"
   ],
@@ -6701,6 +6432,15 @@
   "该文件不是有效的 UTF-8 文本，无法在编辑器中打开": [
     "apps/server/src/routes/skills/read.ts"
   ],
+  "请输入 1 至 80 个字符的单行名称": [
+    "apps/server/src/routes/skills/rename.ts"
+  ],
+  "请在桌面端或服务器本机修改技能名称": [
+    "apps/server/src/routes/skills/rename.ts"
+  ],
+  "技能名称已保存": [
+    "apps/server/src/routes/skills/rename.ts"
+  ],
   "请在桌面端或服务器本机编辑技能": [
     "apps/server/src/routes/skills/save.ts"
   ],
@@ -6710,14 +6450,26 @@
   "SKILL.md 必须包含合法 YAML、与原技能相同的字符串 name，以及非空且不超过 1024 字符的 description": [
     "apps/server/src/routes/skills/save.ts"
   ],
+  "请在桌面端或服务器本机设置技能封面": [
+    "apps/server/src/routes/skills/setCover.ts"
+  ],
+  "内置技能不能更换封面": [
+    "apps/server/src/routes/skills/setCover.ts"
+  ],
+  "已恢复技能封面": [
+    "apps/server/src/routes/skills/setCover.ts"
+  ],
+  "技能封面已保存": [
+    "apps/server/src/routes/skills/setCover.ts"
+  ],
   "请在桌面端或服务器本机卸载技能": [
+    "apps/server/src/routes/skills/uninstall.ts"
+  ],
+  "系统所需的内置技能不能卸载": [
     "apps/server/src/routes/skills/uninstall.ts"
   ],
   "技能已卸载": [
     "apps/server/src/routes/skills/uninstall.ts"
-  ],
-  "请发送草稿参考的原始内容": [
-    "apps/server/src/routes/studioDrafts/writeFile.ts"
   ],
   "工具已禁用": [
     "apps/server/src/routes/tools/client.ts"
@@ -6753,6 +6505,15 @@
   ],
   "只能预览文件": [
     "apps/server/src/routes/workspaces/files/preview.ts"
+  ],
+  "文本文件已移除或不再是可编辑文本，请重新打开": [
+    "apps/server/src/routes/workspaces/files/write.ts"
+  ],
+  "文件不是有效 UTF-8 文本，请重新打开": [
+    "apps/server/src/routes/workspaces/files/write.ts"
+  ],
+  "文本文件已被其他操作修改，请保留当前内容并重新打开后合并": [
+    "apps/server/src/routes/workspaces/files/write.ts"
   ],
   "只能选择服务器工作区内的目录": [
     "apps/server/src/routes/workspaces/list.ts"
@@ -6790,8 +6551,48 @@
   "模型列表分页游标重复": [
     "apps/server/src/utils/ai/models.ts"
   ],
+  "拉取模型超时（15 秒），请检查网络后重试": [
+    "apps/server/src/utils/ai/models.ts",
+    "apps/server/src/utils/media/channel.ts"
+  ],
   "API 地址或协议已改变，请重新输入密钥": [
     "apps/server/src/utils/ai/models.ts"
+  ],
+  "素材库目录不能重定向到其他位置": [
+    "apps/server/src/utils/assets/index.ts"
+  ],
+  "素材库路径不是目录": [
+    "apps/server/src/utils/assets/index.ts"
+  ],
+  "只能读取普通素材文件": [
+    "apps/server/src/utils/assets/index.ts"
+  ],
+  "素材已被修改，请重新读取后再更新": [
+    "apps/server/src/utils/assets/index.ts"
+  ],
+  "不能把素材文件夹移动到自身的子目录": [
+    "apps/server/src/utils/assets/index.ts"
+  ],
+  "只能删除普通素材文件或空文件夹": [
+    "apps/server/src/utils/assets/index.ts"
+  ],
+  "导入目标必须位于素材库之外，不能通过 import 修改素材库": [
+    "apps/server/src/utils/assets/index.ts"
+  ],
+  "素材分页游标关闭失败": [
+    "apps/server/src/utils/assets/index.ts"
+  ],
+  "上一页仍在读取，请稍后重试": [
+    "apps/server/src/utils/assets/index.ts"
+  ],
+  "素材查询及游标关闭失败": [
+    "apps/server/src/utils/assets/index.ts"
+  ],
+  "素材资料格式无效，请保留原文件并修复后重试": [
+    "apps/server/src/utils/assets/metadata.ts"
+  ],
+  "素材操作失败且无法恢复资料，请核对素材库后再试": [
+    "apps/server/src/utils/assets/metadata.ts"
   ],
   "带密钥的请求须使用 HTTPS；仅本机服务允许 HTTP": [
     "apps/server/src/utils/conf/credentialFetch.ts"
@@ -6841,6 +6642,9 @@
   "尚未配置零幕更新源，请在关于页的更新源设置中填写专用 HTTPS 更新地址。": [
     "apps/server/src/utils/desktop/index.ts"
   ],
+  "本地媒体渠道 ID 已被其他供应商占用": [
+    "apps/server/src/utils/desktop/index.ts"
+  ],
   "请选择 .ts 供应商文件": [
     "apps/server/src/utils/desktop/index.ts"
   ],
@@ -6872,7 +6676,7 @@
   "更新包缺少目标版本或构建号，请重新下载。": [
     "apps/server/src/utils/desktop/index.ts"
   ],
-  "当前操作需要 FFmpeg 和 ffprobe，未检测到可用版本。": [
+  "当前操作需要 FFmpeg 和 ffprobe，请在设置的音视频依赖中安装或配置可用版本后重试。": [
     "apps/server/src/utils/ffmpeg/index.ts"
   ],
   "正在下载，请等待完成或取消后再试": [
@@ -6899,7 +6703,7 @@
     "apps/server/src/utils/mcp/control.ts",
     "packages/mcp/src/index.ts"
   ],
-  "文件正在零幕中打开，请使用画布或文档工具修改，关闭后再执行文件操作": [
+  "文件正在零幕中打开，请使用画布工具修改，关闭后再执行文件操作": [
     "apps/server/src/utils/mcp/control.ts"
   ],
   "零幕页面已断开，请重新调用 getAppState": [
@@ -6928,6 +6732,24 @@
   ],
   "MCP 设置已修改，控制命令已取消": [
     "apps/server/src/utils/mcp/control.ts"
+  ],
+  "为已有工作目录初始化制作记录；已有记录时返回原记录，保留现有画布和素材。": [
+    "apps/server/src/utils/mcp/operations.ts"
+  ],
+  "通过现有任务中心提交媒体任务，立即返回本机任务 ID；同一 ID 不重复提交。会调用所选渠道生成。": [
+    "apps/server/src/utils/mcp/operations.ts"
+  ],
+  "读取任务状态、原始远端任务号和已保存产物。": [
+    "apps/server/src/utils/mcp/operations.ts"
+  ],
+  "继续查询已有任务或保存结果，复用持久化任务号；提交状态不明确时不会自动重提。": [
+    "apps/server/src/utils/mcp/operations.ts"
+  ],
+  "保存媒体渠道和模型配置，复用渠道版本和凭据保护。": [
+    "apps/server/src/utils/mcp/operations.ts"
+  ],
+  "检查媒体渠道的模型目录接口是否可访问。": [
+    "apps/server/src/utils/mcp/operations.ts"
   ],
   "列出已安装节点的元数据、说明和启用状态。": [
     "apps/server/src/utils/mcp/operations.ts"
@@ -6998,7 +6820,7 @@
   "删除指定媒体供应商及其保存的配置；必须提供当前 revision。": [
     "apps/server/src/utils/mcp/operations.ts"
   ],
-  "列出全局素材库的文件和文件夹树；与工作区 assets 目录不同。": [
+  "列出素材库文件树并返回所属工作空间 directory；后续素材读写须原样传入此 directory，与当前项目目录可能不同。": [
     "apps/server/src/utils/mcp/operations.ts"
   ],
   "在全局素材库创建文件夹，path 为素材库内相对路径。": [
@@ -7061,6 +6883,51 @@
   "重载 MCP 失败：": [
     "apps/server/src/utils/mcp/runtime.ts"
   ],
+  "MCP 配置不存在，请刷新后重试": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "MCP 配置已改变，请刷新后重试": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "地址和查询参数不能同时填写查询内容": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "服务地址或连接方式已改变，请重新填写查询参数，或勾选清除": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "MCP 工作目录必须是绝对路径": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "启动命令、参数或目录已改变，请重新填写环境变量，或输入 {} 清除": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "服务地址或连接方式已改变，请重新填写请求头，或输入 {} 清除": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "保存的 MCP 凭据不可用，请重新填写环境变量或请求头": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "最多添加 128 个 MCP 服务": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "MCP 凭据不可用，请重新编辑后启用": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "MCP 连接已断开，请重新发送消息以加载工具": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "MCP 工具列表过大或分页无效": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "MCP 配置或凭据不可用，请在设置中重新编辑": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "MCP 配置已改变，请重新发送消息以加载工具": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
+  "MCP 工具执行失败": [
+    "apps/server/src/utils/mcp/servers.ts"
+  ],
   "请在 target.directory 指定绝对工作目录，或先选择工作空间": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
@@ -7079,19 +6946,10 @@
   "不能通过 MCP 修改连接凭证或工作空间列表": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
+  "打开零幕首页、画布库、素材库、Skill、设置或当前画布的预览面板。跳转前保存当前画布；canvasOverview 留在当前画布，可指定预览 canvasId。": [
+    "apps/server/src/utils/mcp/tools.ts"
+  ],
   "在目标零幕页面打开已有工作目录，并等待工作区就绪；操作前获取 getAppState 的 connectionId。": [
-    "apps/server/src/utils/mcp/tools.ts"
-  ],
-  "切换工作区的 canvas 画布或 document 文档面板，先保存当前编辑。": [
-    "apps/server/src/utils/mcp/tools.ts"
-  ],
-  "读取当前文档内容和选择状态。writeDocument 必须携带本次读取的 text 作为 expectedText。": [
-    "apps/server/src/utils/mcp/tools.ts"
-  ],
-  "打开工作区中的文档文件(path)，或画布中的文本节点(canvasPath、nodeId，可选handleId)。": [
-    "apps/server/src/utils/mcp/tools.ts"
-  ],
-  "通过文档编辑器保存当前文档；expectedText 必须匹配当前内容，防止覆盖用户新输入。": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "读取页面当前设置，访问凭证脱敏。": [
@@ -7118,7 +6976,7 @@
   "MCP 不提供内置 Agent 会话能力：{0}": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
-  "列出、创建目录、重命名或删除工作区文件；readBinary/writeBinary通过base64传输不超过20MB的媒体，写入默认不覆盖。文本读写复用已启用的文件工具；打开中的画布或文档必须通过专门工具修改。": [
+  "列出、创建目录、重命名或删除工作区文件；readBinary/writeBinary通过base64传输不超过20MB的媒体，写入默认不覆盖。文本读写复用已启用的文件工具；打开中的画布必须通过画布工具修改。": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "工作区文件工具未启用或加载失败": [
@@ -7247,9 +7105,6 @@
   "请先在模型配置中下载并启用本机背景移除": [
     "apps/server/src/utils/media/backgroundRemoval.ts"
   ],
-  "本机背景移除需要 FFmpeg 和 ffprobe，未检测到可用版本": [
-    "apps/server/src/utils/media/backgroundRemoval.ts"
-  ],
   "当前应用缺少本机图片运行环境，请安装包含该能力的完整版本": [
     "apps/server/src/utils/media/backgroundRemoval.ts"
   ],
@@ -7317,6 +7172,9 @@
   "“{0}”的渠道 ID 已被手写供应商文件占用，请更换名称后重试": [
     "apps/server/src/utils/media/channel.ts"
   ],
+  "渠道配置超过 2 MB，请精简模型配置或拆分到多个渠道后保存": [
+    "apps/server/src/utils/media/channel.ts"
+  ],
   "此 API 格式不提供统一模型列表，请手动添加模型 ID": [
     "apps/server/src/utils/media/channel.ts"
   ],
@@ -7336,6 +7194,9 @@
     "apps/server/src/utils/media/channel.ts"
   ],
   "模型列表格式不受支持，请检查 API 地址": [
+    "apps/server/src/utils/media/channel.ts"
+  ],
+  "连接检查超时（8 秒），请检查网络后重试": [
     "apps/server/src/utils/media/channel.ts"
   ],
   "渠道检查失败": [
@@ -7572,13 +7433,10 @@
   "生成结果不是支持的图片、视频或音频格式": [
     "apps/server/src/utils/media/generation.ts"
   ],
-  "请输入生成提示词": [
-    "apps/server/src/utils/media/generation.ts"
-  ],
-  "下载失败": [
-    "apps/server/src/utils/media/generation.ts"
-  ],
   "所选媒体模型不存在或类型不匹配，请重新选择": [
+    "apps/server/src/utils/media/generation.ts"
+  ],
+  "请输入生成提示词": [
     "apps/server/src/utils/media/generation.ts"
   ],
   "此供应商不支持{0}生成": [
@@ -7669,6 +7527,9 @@
     "apps/server/src/utils/media/provider.ts"
   ],
   "供应商说明必须为字符串": [
+    "apps/server/src/utils/media/provider.ts"
+  ],
+  "此渠道使用已移除的 API 格式": [
     "apps/server/src/utils/media/provider.ts"
   ],
   "API Key 要求必须为布尔值": [
@@ -7870,6 +7731,9 @@
   "这是迁移的历史任务，请在原机器核对未完成提交；本机不会继续原付费请求": [
     "apps/server/src/utils/media/tasks.ts"
   ],
+  "历史任务目录无效": [
+    "apps/server/src/utils/media/tasks.ts"
+  ],
   "没有可保存的生成结果": [
     "apps/server/src/utils/media/tasks.ts"
   ],
@@ -7883,6 +7747,9 @@
     "apps/server/src/utils/media/tasks.ts"
   ],
   "任务仍在处理中，请稍后登记已有结果": [
+    "apps/server/src/utils/media/tasks.ts"
+  ],
+  "存在无法读取的任务记录，修复前不能清理引用文件": [
     "apps/server/src/utils/media/tasks.ts"
   ],
   "存在损坏的任务记录，无法确认素材引用；修复记录后再清理": [
@@ -8132,9 +7999,6 @@
   "技能包条目不完整": [
     "apps/server/src/utils/plugins/install.ts"
   ],
-  "请选择 .zip、.md、.tar、.tar.gz 或 .tgz 技能文件": [
-    "apps/server/src/utils/plugins/install.ts"
-  ],
   "技能文件不能为空": [
     "apps/server/src/utils/plugins/install.ts"
   ],
@@ -8162,10 +8026,10 @@
   "现有技能必须是独立的普通目录": [
     "apps/server/src/utils/plugins/install.ts"
   ],
-  "现有技能主文件必须是普通文件": [
+  "目录必须仅包含一个顶层技能主文件，不能整体替换": [
     "apps/server/src/utils/plugins/install.ts"
   ],
-  "目录中包含其他技能，不能整体替换": [
+  "现有技能主文件必须是普通文件": [
     "apps/server/src/utils/plugins/install.ts"
   ],
   "技能暂存目录无效": [
@@ -8275,6 +8139,9 @@
     "apps/server/src/utils/plugins/nodes.ts"
   ],
   "节点配置表单规则无效，请重新构建节点": [
+    "apps/server/src/utils/plugins/nodes.ts"
+  ],
+  "请填写{0}": [
     "apps/server/src/utils/plugins/nodes.ts"
   ],
   "插件不能访问宿主原型、反射方法或代码构造入口": [
@@ -8655,9 +8522,6 @@
   "生成输入缺少所绑定的固定导演参考，请保留原参考或准备新的生成节点": [
     "apps/server/src/utils/production/director.ts"
   ],
-  "成片需要 FFmpeg 和 ffprobe，未检测到可用版本": [
-    "apps/server/src/utils/production/edit.ts"
-  ],
   "媒体缺少有效时长，不能用于成片": [
     "apps/server/src/utils/production/edit.ts"
   ],
@@ -8680,6 +8544,15 @@
     "apps/server/src/utils/production/edit.ts"
   ],
   "字幕文本为空或时间范围超出成片": [
+    "apps/server/src/utils/production/edit.ts"
+  ],
+  "对应剪辑单元已归档，请使用新的智能剪辑节点": [
+    "apps/server/src/utils/production/edit.ts"
+  ],
+  "剪辑的固定素材记录不完整，请保留项目并检查": [
+    "apps/server/src/utils/production/edit.ts"
+  ],
+  "画布视频导入剪辑": [
     "apps/server/src/utils/production/edit.ts"
   ],
   "制作单元不存在": [
@@ -8818,9 +8691,6 @@
   "本地图片编辑支持边长不超过 8192、总像素不超过 1677 万的图片": [
     "apps/server/src/utils/production/image.ts"
   ],
-  "本地图片编辑需要 FFmpeg 和 ffprobe，未检测到可用版本": [
-    "apps/server/src/utils/production/image.ts"
-  ],
   "图片处理只能写入本次的新文件": [
     "apps/server/src/utils/production/image.ts"
   ],
@@ -8880,6 +8750,12 @@
   ],
   "本地编辑": [
     "apps/server/src/utils/production/image.ts"
+  ],
+  "工作空间仍有媒体任务，请完成或取消任务后再移动画布": [
+    "apps/server/src/utils/production/index.ts"
+  ],
+  "画布移动未完成且回滚失败，请保留文件并从制作记录备份恢复": [
+    "apps/server/src/utils/production/index.ts"
   ],
   "制作文件须为不超过 100 MB 的普通文件": [
     "apps/server/src/utils/production/index.ts"
@@ -9022,6 +8898,9 @@
   ],
   "采用版本的媒体文件已失效": [
     "apps/server/src/utils/production/index.ts"
+  ],
+  "素材库已切换，请切回来源工作空间后重试": [
+    "apps/server/src/utils/production/library.ts"
   ],
   "全局素材原件不存在，请刷新素材库并重新选择": [
     "apps/server/src/utils/production/library.ts"
@@ -9269,69 +9148,6 @@
   "固定传递参考已改变或依据缺失，请恢复原文件后再生成": [
     "apps/server/src/utils/production/transfer.ts"
   ],
-  "个人提示词库须为不超过 8 MB 的普通文件，请保留原件并恢复备份": [
-    "apps/server/src/utils/promptLibrary/index.ts"
-  ],
-  "个人提示词库损坏或格式不受支持，原文件已保留，请从已导出的提示词恢复": [
-    "apps/server/src/utils/promptLibrary/index.ts"
-  ],
-  "提示词库已在其他页面更新。草稿已保留，请刷新并核对最新内容": [
-    "apps/server/src/utils/promptLibrary/index.ts"
-  ],
-  "个人提示词库已达 2000 条上限，请先导出并整理库文件": [
-    "apps/server/src/utils/promptLibrary/index.ts"
-  ],
-  "提示词不存在，请刷新列表": [
-    "apps/server/src/utils/promptLibrary/index.ts"
-  ],
-  "请先恢复归档提示词再更改收藏": [
-    "apps/server/src/utils/promptLibrary/index.ts"
-  ],
-  "个人提示词不存在，内置提示词请先另存副本": [
-    "apps/server/src/utils/promptLibrary/index.ts"
-  ],
-  "请先恢复归档提示词再编辑": [
-    "apps/server/src/utils/promptLibrary/index.ts"
-  ],
-  "个人提示词库超过 8 MB，本次未保存。请缩短内容后重试": [
-    "apps/server/src/utils/promptLibrary/index.ts"
-  ],
-  "变量名须以英文字母开头，只含字母和数字，最多 64 字符": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "请填写提示词标题": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "请填写分类名称": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "请填写提示词内容": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "变量请使用 {{product}} 格式，名称只含字母和数字": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "变量名称不能重复": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "变量说明必须与提示词中的变量一致": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "标签不能重复": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "变量值无效或包含未声明的变量": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "填充后的提示词超过 30 万字符，请缩短变量内容": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "提示词编号重复": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
-  "收藏引用无效": [
-    "apps/server/src/utils/promptLibrary/schema.ts"
-  ],
   "技能根目录必须是非符号链接目录": [
     "apps/server/src/utils/skills/files.ts"
   ],
@@ -9351,10 +9167,19 @@
   "技能文件超出目录范围": [
     "apps/server/src/utils/skills/files.ts"
   ],
-  "内置技能不能卸载": [
+  "技能封面不能超过 5 MB": [
+    "apps/server/src/utils/skills/files.ts"
+  ],
+  "请选择有效的 PNG、JPEG、WebP 或 GIF 图片": [
     "apps/server/src/utils/skills/files.ts"
   ],
   "目录中包含其他技能，不能整体卸载": [
+    "apps/server/src/utils/skills/files.ts"
+  ],
+  "技能标识无效": [
+    "apps/server/src/utils/skills/files.ts"
+  ],
+  "内置技能卸载记录路径无效": [
     "apps/server/src/utils/skills/files.ts"
   ],
   "该技能没有可编辑的附属文件": [
@@ -9380,42 +9205,6 @@
   ],
   "顺序列表包含无效或不存在的文件": [
     "apps/server/src/utils/skills/files.ts"
-  ],
-  "草稿记录过大，原文件已保留，请先备份后处理": [
-    "apps/server/src/utils/studioDrafts/index.ts"
-  ],
-  "草稿记录无法读取，原文件已保留，请先备份后处理": [
-    "apps/server/src/utils/studioDrafts/index.ts"
-  ],
-  "草稿格式无法读取，原文件已保留，请使用支持此格式的版本": [
-    "apps/server/src/utils/studioDrafts/index.ts"
-  ],
-  "草稿已在其他窗口更新，本页输入未覆盖原记录。请先保留本页输入，再重新打开工作站": [
-    "apps/server/src/utils/studioDrafts/index.ts"
-  ],
-  "草稿参考文件缺失或大小变化，请保留本页输入并重新添加该参考": [
-    "apps/server/src/utils/studioDrafts/index.ts"
-  ],
-  "草稿内容过大，请减少输入后重试": [
-    "apps/server/src/utils/studioDrafts/index.ts"
-  ],
-  "草稿参考内容或摘要无效": [
-    "apps/server/src/utils/studioDrafts/index.ts"
-  ],
-  "保存草稿参考的磁盘空间不足，请保留页面并腾出空间后重试": [
-    "apps/server/src/utils/studioDrafts/index.ts"
-  ],
-  "草稿参考原文件内容与摘要不符，原文件已保留，请先备份后处理": [
-    "apps/server/src/utils/studioDrafts/index.ts"
-  ],
-  "草稿参考不是文件": [
-    "apps/server/src/utils/studioDrafts/index.ts"
-  ],
-  "草稿参数过多": [
-    "apps/server/src/utils/studioDrafts/schema.ts"
-  ],
-  "草稿参考的类型或大小无效": [
-    "apps/server/src/utils/studioDrafts/schema.ts"
   ],
   "团队名称须为不超过 96 字符的小驼峰名称，且不能使用保留字": [
     "apps/server/src/utils/teams/files.ts"
@@ -9559,6 +9348,9 @@
   "预览链接已过期，请刷新结果": [
     "apps/server/src/utils/workspace/preview.ts"
   ],
+  "工作空间目录格式不受支持，请保留原文件并更新客户端": [
+    "apps/server/src/utils/workspace/projectLayout.ts"
+  ],
   "保存路径中包含链接或非文件夹内容，请选择普通文件夹": [
     "apps/server/src/utils/workspace/projects.ts"
   ],
@@ -9580,10 +9372,10 @@
   "工作空间读取失败": [
     "apps/server/src/utils/workspace/projects.ts"
   ],
-  "无限画布1.json": [
+  "工作空间初始化回滚失败": [
     "apps/server/src/utils/workspace/projects.ts"
   ],
-  "工作空间初始化回滚失败": [
+  "请选择完整的工作空间，不要选择它内部的素材或数据目录": [
     "apps/server/src/utils/workspace/projects.ts"
   ],
   "失败日志写入失败：": [
@@ -9626,6 +9418,9 @@
   "应用构建标识缺失，无法同步内置插件": [
     "apps/desktop/src/index.ts"
   ],
+  "启动本地媒体渠道失败": [
+    "apps/desktop/src/index.ts"
+  ],
   "打开链接失败": [
     "apps/desktop/src/index.ts"
   ],
@@ -9662,6 +9457,21 @@
   "启动恢复失败：": [
     "apps/desktop/src/index.ts"
   ],
+  "所选模型文件已失效或类型不匹配，请重新选择": [
+    "apps/desktop/src/index.ts"
+  ],
+  "本地推理服务未启动，请检查运行环境": [
+    "apps/desktop/src/index.ts"
+  ],
+  "请先完成当前文件选择": [
+    "apps/desktop/src/index.ts"
+  ],
+  "所选文件格式不受支持": [
+    "apps/desktop/src/index.ts"
+  ],
+  "整理内置技能失败，下次启动重试：": [
+    "apps/desktop/src/index.ts"
+  ],
   "无法加载主窗口图标": [
     "apps/desktop/src/index.ts"
   ],
@@ -9676,6 +9486,99 @@
   ],
   "更新启动结果写入失败：": [
     "apps/desktop/src/index.ts"
+  ],
+  "本地媒体配置不是有效的 JSON": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地媒体配置的端口或访问密钥无效": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "无法清理本地媒体生成的临时文件": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地生成结果为空或超过大小限制": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地图片推理": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地视频推理": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地视频封装": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地媒体服务鉴权失败": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "找不到本地媒体接口": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地视频任务不存在、已过期或服务已重启": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地视频尚未生成": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地生成需要 1 到 4000 字符的提示词": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "当前本地模型只支持文本提示词": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地生图每次生成一张 512x512 图片": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "请选择本地生图模型": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地显卡正在生成，请等待当前任务完成": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "请选择本地视频模型": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地视频生成失败": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地媒体生成失败": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "本地媒体服务已停止": [
+    "apps/desktop/src/localMedia.ts"
+  ],
+  "无效或不受支持的模型文件头": [
+    "apps/desktop/src/localMediaModels.ts"
+  ],
+  "Stable Diffusion 1.5 完整权重": [
+    "apps/desktop/src/localMediaModels.ts"
+  ],
+  "Wan 2.1 1.3B 文生视频权重": [
+    "apps/desktop/src/localMediaModels.ts"
+  ],
+  "UMT5 XXL 文本编码器": [
+    "apps/desktop/src/localMediaModels.ts"
+  ],
+  "Stable Diffusion 1.5（本地）": [
+    "apps/desktop/src/localMediaModels.ts"
+  ],
+  "Wan 2.1（本地）": [
+    "apps/desktop/src/localMediaModels.ts"
+  ],
+  "本地模型登记文件格式无效": [
+    "apps/desktop/src/localMediaModels.ts"
+  ],
+  "所选本地模型不存在或权重文件已移动": [
+    "apps/desktop/src/localMediaModels.ts"
+  ],
+  "请选择生图或视频模型": [
+    "apps/desktop/src/localMediaModels.ts"
+  ],
+  "生图模型": [
+    "apps/desktop/src/localMediaModels.ts"
+  ],
+  "视频模型": [
+    "apps/desktop/src/localMediaModels.ts"
   ],
   "安装链接不能超过 8192 个字符": [
     "apps/desktop/src/protocol.ts"
@@ -9952,6 +9855,27 @@
   ],
   "已有窗口未确认唤起": [
     "apps/desktop/src/windowsInstance.ts"
+  ],
+  "不能包含空字符": [
+    "packages/mcp/src/client.ts"
+  ],
+  "最多配置 128 项": [
+    "packages/mcp/src/client.ts"
+  ],
+  "环境变量名称无效": [
+    "packages/mcp/src/client.ts"
+  ],
+  "MCP 地址必须是 HTTP 或 HTTPS，不能包含账号或锚点": [
+    "packages/mcp/src/client.ts"
+  ],
+  "请求头名称或内容无效": [
+    "packages/mcp/src/client.ts"
+  ],
+  "MCP 连接已取消": [
+    "packages/mcp/src/client.ts"
+  ],
+  "MCP 连接超时（15 秒），请检查启动命令或服务地址": [
+    "packages/mcp/src/client.ts"
   ],
   "工具不存在或已停用：{0}": [
     "packages/mcp/src/index.ts"

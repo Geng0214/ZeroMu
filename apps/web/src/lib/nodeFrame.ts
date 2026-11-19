@@ -4,8 +4,6 @@ import * as elementPlusRuntime from "element-plus";
 import { useNodeEvent } from "@toonflow/nodes-scaffold/nodeEvent";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import type { NodeFrameInvoke, NodeFrameInvokeResult, NodeFrameResponse, NodeFrameState, NodeFrameUpdate } from "./nodeFrameProtocol";
-import "element-plus/dist/index.css";
-import "element-plus/theme-chalk/dark/css-vars.css";
 import "@vue-flow/core/dist/style.css";
 import "@vue-flow/core/dist/theme-default.css";
 
@@ -222,7 +220,7 @@ window.addEventListener("message", function initialize(event: MessageEvent) {
       acquireUrl: acquireFileUrl,
       readText: (path: string) => request("files.readText", { path }),
       readJson: (path: string) => request("files.readJson", { path }),
-      write: (path: string, content: string | Blob | ArrayBuffer, exclusive?: boolean) => request("files.write", { path, content, exclusive }),
+      write: (path: string, content: string | Blob | ArrayBuffer, exclusive?: boolean, _signal?: AbortSignal, expectedText?: string) => request("files.write", { path, content, exclusive, expectedText }),
       writeJson: (path: string, data: unknown, exclusive?: boolean) => request("files.writeJson", { path, data, exclusive }),
       rename: (path: string, target: string) => request("files.rename", { path, target }),
       remove: (path: string, recursive?: boolean) => request("files.remove", { path, recursive }),

@@ -2,8 +2,6 @@ import * as vueRuntime from "vue";
 import * as elementPlusRuntime from "element-plus";
 import axios from "axios";
 import formCreate from "@form-create/element-ui";
-import "element-plus/dist/index.css";
-import "element-plus/theme-chalk/dark/css-vars.css";
 import type { ToolFrameState } from "./toolFrameProtocol";
 import type { Component } from "vue";
 
@@ -81,7 +79,6 @@ window.addEventListener("message", function initialize(event: MessageEvent) {
       getNodeLabel: (id: string) => state.canvas?.labels[id],
       call: (requestValue: unknown) => request("canvas", requestValue),
     });
-    app.provide("activateCanvasPanel", () => request("activateCanvas"));
     app.config.errorHandler = () => port?.postMessage({ type: "error", message: "工具界面运行失败，请停止后重新打开" });
     app.mount("#toolView");
     let frame = 0;

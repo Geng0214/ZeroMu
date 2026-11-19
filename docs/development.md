@@ -56,9 +56,16 @@ bun run package:desktop
 
 需要 NSIS 3；非默认位置通过环境变量 `NSIS_PATH` 指向 `makensis.exe`。版本由 `appVersion` 环境变量或 `appVersion.ts` 默认值确定，开发默认值不代表最新验收候选。
 
-产物在 `build/desktop/artifacts/`，安装器为 `zeromu-<版本>-Setup.exe`，并有完整更新包和清单。固定候选时另保留安装器、清单、归档资源及源码摘要；不要混用同版本不同构建。
+Windows 打包生成独立安装程序 `build/desktop/artifacts/zeromu-<版本>-Setup.exe`。完整更新包与清单位于同一目录。
 
-别把 SDK 自带的 `build/desktop/app/stable-win-x64/zeromu-Setup.exe` 当成发布安装器：它与同目录 `zeromu/bin/launcher.exe` 逐字节相同，在 SDK 的 `win-x64-zeromu-Setup.zip` 里才与 `.installer/zeromu-Setup.tar.zst` 配成一对，不含 WebView2 引导、运行中检查与卸载界面。发布交付物只有 `artifacts/zeromu-<版本>-Setup.exe`；缺 NSIS 时 `release.ts` 会因产物缺失拒绝创建发布快照，不会退化成用 SDK 那份顶替。
+如果开发工作区带 Windows 的低完整性标签，从中生成的安装器可能也继承该标签；即使用普通用户终端启动，安装器也不能写入正常的安装目录。本机可以在完成 `bun run build:desktop` 后，使用普通用户终端直接把 NSIS 安装器生成到工作区外的普通目录，无需提权或调整权限：
+
+```powershell
+bun apps/desktop/scripts/packageWindows.ts --outputDirectory "$env:LOCALAPPDATA\zeroMuBuilds"
+```
+
+该选项只改变 NSIS 安装器的输出位置；应用归档仍从默认构建目录读取，CI 和发布产物位置不变。本机静默原地升级前先保存并退出零幕、备份旧程序和数据，再运行 `Setup.exe /S /D=绝对安装根目录`（`/D` 必须放最后且不加引号）。退出码 2 时先查看安装根目录的 `installFailure.log`；若根目录不可写，则查看安装包旁的 `zeromuInstallFailure.log`。
+
 
 桌面普通打包不等于发布。最新候选及实际安装版本只在 [progress](progress.md) 维护。Mac ARM/Intel 构建和签名说明保留在 [历史扩展指南](archive/previousDevelopment.md)，使用前核对当前脚本；本机 Windows 结果不证明 Mac 实机可用。
 
@@ -74,6 +81,10 @@ bun run package:desktop
 | `data`、`work`、`build` | 本地设置/插件、隔离验收、构建产物；不提交 Git |
 
 开发设置在根 `data/`；Windows 安装数据在安装根 `data/`，与可更新的 `app/` 同级。不得把用户数据写入可被更新替换的资源目录。配置与项目验收使用隔离目录，操作前备份。
+
+Windows 桌面可从 `data/localMedia/config.json` 启动本地媒体渠道。使用媒体渠道保存接口登记 ID 为 `localMedia` 的渠道，将 `port` 和 `apiKey` 用于回环地址和鉴权，视频内容路径为 `/v1/videos/{id}/content`。登记后在「设置 → 本地模型」管理模型和默认选项。`executable`、`imageModel`、`videoModel`、`textEncoder`、`vae`、`ffmpeg` 填本机绝对路径，分别指向 stable-diffusion.cpp 的 `sd-cli.exe`、SD 1.5 权重、Wan 2.1 1.3B 权重、UMT5、对应 VAE 和 FFmpeg。程序与权重独立存放在数据目录。模型 ID 为 `sd15Local` 和 `wan21Local`，GPU 任务串行运行。
+
+本地推理服务启动后，在「设置 → 本地模型 → 添加模型」选择完整的 SD 1.5 `.safetensors` 或 Wan 2.1 T2V 1.3B `.gguf`／`.safetensors` 权重。Wan 模型默认沿用已有 UMT5 和 VAE，也可以分别选择。新增模型使用原文件路径，添加后可在对应生成节点中选用。
 
 ## 扩展入口
 
@@ -105,3 +116,5 @@ bun run package:desktop
 更新文件的发布签名用自管 Ed25519，不引额外依赖（`node:crypto` 的 `sign`/`verify`）。生成密钥：`bun run apps/updateServer/scripts/makeSigningKey.ts <私钥路径>`，脚本会打印要贴进 `apps/desktop/src/update/updateSignature.ts` 的公钥 PEM，已存在的密钥不覆盖。本机现有密钥对在 `work/releaseSigning/`（`/work/` 已被 Git 忽略）：私钥 `zeromu-update-signing.pem`，公钥 `zeromu-update-signing-public.pem`。**请把私钥另存进密钥管理器或加密备份**——私钥丢失后只能重生成密钥、替换源码里的公钥并重新发一版应用，用户端换上验新公钥的那版之前，旧版仍按旧公钥校验。
 
 发布时需要环境变量 `ZEROMU_UPDATE_SIGN_KEY` 指向私钥路径：`bun run release:desktop <版本>` 会为快照中每个文件写出同名 `.sig`（签名覆盖文件本身的字节），`publish:update` 只接受带签名的文件并把它们一并发布，客户端逐文件验签后才交给更新助手，验不过就删除该文件并报错，没有签名的发布物一律拒绝。两条注意点：把快照上传到 GitHub Release 时，每个 `.sig` 都要作为资源一起传，少一个对应文件客户端就装不上；验签代码要随应用装上才生效，所以这层保护从"装了含验签版本"之后才开始，此前装好的旧版本仍只靠传输层与摘要校验。
+
+GitHub Actions 使用 `desktop-release` 环境中的 `ZEROMU_UPDATE_SIGN_KEY_PEM` Secret，值为与客户端内置公钥配对的 PEM 私钥全文，不是文件路径。请将该环境的部署分支限制为 `main`，并从 `main` 手动触发、将 `ref` 留空。三个桌面目标共用该签名配置；私钥只传给发布脚本，不传给打包子进程。

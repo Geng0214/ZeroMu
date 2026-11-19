@@ -1,7 +1,8 @@
 import { projectPath } from "@/utils/workspace/projectLayout";
 import { createHash } from "node:crypto";
-import { basename, extname, join } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 import { lstat, mkdir, readFile, readdir, writeAtomic } from "@toonflow/file";
+import { selectedWorkspace } from "@/utils/workspace/projects";
 import { getAssetsDirectory } from "@/utils/assets";
 import { metadataFile, metadataKey, readMetadata } from "@/utils/assets/metadata";
 import { mentionAssetType } from "@/agent/mentionSources";
@@ -15,15 +16,18 @@ const inputHash = (operation: LibraryImportOperation) => digest(JSON.stringify(i
 export const libraryFolder = (directory: string, id: string) => projectPath(directory, `productionLibraryImports/${id}`);
 function fail(message: string, status = 409): never { throw Object.assign(new Error(message), { status }); }
 function sourcePath(directory: string, operation: LibraryImportOperation) { const extension = extname(operation.source.path); return `${libraryFolder(directory, operation.importId)}/original${/^\.[a-z0-9]{1,10}$/i.test(extension) ? extension.toLowerCase() : ".bin"}`; }
-async function globalSource(path: string) {
-  const root = await getAssetsDirectory();
+async function globalSource(path: string, libraryDirectory?: string) {
+  const currentDirectory = selectedWorkspace();
+  const key = (value: string) => process.platform === "win32" ? resolve(value).toLowerCase() : resolve(value);
+  if (libraryDirectory && key(libraryDirectory) !== key(currentDirectory)) fail("素材库已切换，请切回来源工作空间后重试");
+  const root = await getAssetsDirectory(currentDirectory);
   const target = await resolveWorkspacePath(root, path).catch((cause: NodeJS.ErrnoException) => { if (cause.code === "ENOENT") fail("全局素材原件不存在，请刷新素材库并重新选择", 404); throw cause; });
   const info = await lstat(target.path).catch((cause: NodeJS.ErrnoException) => { if (cause.code === "ENOENT") fail("全局素材原件不存在，请刷新素材库并重新选择", 404); throw cause; });
   if (!info.isFile() || info.isSymbolicLink() || info.size > 100 * 1024 * 1024) fail("请选择不超过 100 MB 的普通素材文件", 400);
   const bytes = await readFile(target.path);
   if (bytes.length > 100 * 1024 * 1024) fail("素材文件超过 100 MB", 413);
-  const metadata = (await readMetadata(metadataFile(root)))[metadataKey(path)] ?? { title: basename(path).slice(0, 200), description: "", category: "", tags: [], source: "" };
-  const checked = librarySourceSchema.safeParse({ path: path.replaceAll("\\", "/"), hash: digest(bytes), bytes: bytes.length, mimeType: mentionAssetType(path).mimeType, metadata });
+  const metadata = (await readMetadata(await metadataFile(currentDirectory)))[metadataKey(path)] ?? { title: basename(path).slice(0, 200), description: "", category: "", tags: [], source: "" };
+  const checked = librarySourceSchema.safeParse({ ...(libraryDirectory ? { libraryDirectory } : {}), path: path.replaceAll("\\", "/"), hash: digest(bytes), bytes: bytes.length, mimeType: mentionAssetType(path).mimeType, metadata });
   if (!checked.success) fail("此素材的资料格式无法读取，请保留原件并在素材库核对后重试", 422);
   return { source: checked.data, bytes };
 }
@@ -56,14 +60,14 @@ async function original(directory: string, operation: LibraryImportOperation) {
     try { const bytes = await readProjectFile(directory, sourcePath(directory, operation)); if (bytes.length !== operation.source.bytes || digest(bytes) !== operation.source.hash) fail("中断素材副本已变化，请保留文件并核对原件"); return { bytes, frozen: true }; }
     catch (cause) { if ((cause as NodeJS.ErrnoException).code !== "ENOENT") throw cause; }
   }
-  const current = await globalSource(operation.source.path);
+  const current = await globalSource(operation.source.path, operation.source.libraryDirectory);
   if (JSON.stringify(current.source) !== JSON.stringify(operation.source)) fail("全局素材内容或资料已改变，请重新核对后带入；原工作空间未改动");
   return { bytes: current.bytes, frozen: false };
 }
-export async function prepareLibraryImport(directory: string, expectedRevision: number, input: Omit<LibraryImportOperation, "type" | "source"> & { path: string }): Promise<LibraryImportPreview> {
+export async function prepareLibraryImport(directory: string, expectedRevision: number, input: Omit<LibraryImportOperation, "type" | "source"> & { path: string; libraryDirectory: string }): Promise<LibraryImportPreview> {
   const project = await readProject(directory); if (!project) fail("请先建立制作记录", 404);
   if (project.revision !== expectedRevision) fail("制作记录已更新，请刷新后重新核对");
-  const operation = importLibraryAssetSchema.parse({ type: "importLibraryAsset", importId: input.importId, createdAt: input.createdAt, target: input.target, source: (await globalSource(input.path)).source });
+  const operation = importLibraryAssetSchema.parse({ type: "importLibraryAsset", importId: input.importId, createdAt: input.createdAt, target: input.target, source: (await globalSource(input.path, input.libraryDirectory)).source });
   checkTarget(project, operation); const prepared = await original(directory, operation);
   return preview(project, operation, prepared.frozen);
 }

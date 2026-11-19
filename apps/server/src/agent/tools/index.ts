@@ -13,13 +13,15 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { CanvasContext, QuestionContext, ToolContext, ToolFiles, MediaGenerationRequest, MediaTaskSource } from "@toonflow/tools-scaffold/runtime";
 import conf from "@/utils/conf";
-import { isWithin, resolveWorkspacePath, writeWorkspaceFile, renameWorkspaceFile, lockWorkspaceFiles, protectWorkspaceRoot } from "@/utils/workspace/files";
+import { isWithin, resolveWorkspacePath, writeWorkspaceFile, lockWorkspaceFiles, protectWorkspaceRoot } from "@/utils/workspace/files";
 import { listTools, loadTool, validateToolConfig } from "@/utils/plugins/tools";
 import { createSkillContext } from "@/agent/skills";
+import { createAssetContext } from "@/agent/assets";
 import { assertProductionWrite } from "@/utils/production/format";
 import { readProject, updateProject } from "@/utils/production";
 import { shotInputSchema } from "@/utils/production/schema";
 import { z } from "zod";
+import { createMcpAgentTools } from "@/utils/mcp/servers";
 
 export function createAgentToolContext(cwd: string, config: Record<string, unknown> = {}, canvas?: CanvasContext, question?: QuestionContext): ToolContext {
   async function generate(mediaType: "image" | "video" | "audio", input: MediaGenerationRequest, signal?: AbortSignal, source?: Partial<MediaTaskSource>) {
@@ -84,13 +86,15 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
     mkdir: (path, recursive = false) => withWritePaths([path], async ([target]) => {
       await mkdir(target, { recursive });
     }),
-    rename: (path, target) => withWritePaths([path, target], async ([source, destination]) => {
+    rename: async (path, target) => {
+      const [source, destination] = await Promise.all([resolvePath(path), resolvePath(target)]);
+      await assertProductionWrite(cwd, [source!, destination!], true);
       await assertFileNotOpen(cwd, path);
       await assertFileNotOpen(cwd, target);
       protectWorkspaceRoot(cwd, source);
       protectWorkspaceRoot(cwd, destination);
-      await renameWorkspaceFile(source, resolve(dirname(destination), basename(resolve(cwd, target))));
-    }, 0, true),
+      await (await import("@/utils/production")).renameWorkspaceEntry(cwd, source!, resolve(dirname(destination!), basename(resolve(cwd, target))));
+    },
     remove: (path, recursive = false) => withWritePaths([path], async ([target]) => {
       await assertFileNotOpen(cwd, path);
       protectWorkspaceRoot(cwd, target);
@@ -102,7 +106,7 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
     }, 1),
   };
   return {
-    cwd, config, files, resolvePath, writeFile: files.writeFile, canvas, question, skills: createSkillContext(cwd),
+    cwd, config, files, resolvePath, writeFile: files.writeFile, canvas, question, skills: createSkillContext(cwd), assets: createAssetContext(cwd),
     ffmpeg: signal => createWorkspaceFfmpeg(cwd, signal),
     media: {
       listModels: listMediaModels,
@@ -119,9 +123,10 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
 
 export type AgentTools = ToolDefinition[] & { dispose(): Promise<void> };
 
-export async function createAgentTools(cwd: string, canvas?: CanvasContext, question?: QuestionContext, signal?: AbortSignal): Promise<AgentTools> {
+export async function createAgentTools(cwd: string, canvas?: CanvasContext, question?: QuestionContext, signal?: AbortSignal, includeMcp = true): Promise<AgentTools> {
   const plugins: Awaited<ReturnType<typeof loadTool>>["plugin"][] = [];
-  const dispose = async () => { await Promise.allSettled(plugins.map(plugin => plugin.dispose())); };
+  let externalMcp: Awaited<ReturnType<typeof createMcpAgentTools>> | undefined;
+  const dispose = async () => { await Promise.allSettled([...plugins.map(plugin => plugin.dispose()), externalMcp?.dispose()]); };
   const tools: ToolDefinition[] = [{
     name: "getProjectProduction", label: "读取制作记录",
     description: "读取当前工作空间的制作单元、镜头、固定素材版本、候选和用户采用状态。没有制作记录时返回 null；不得把文字评价当作已采用或已检查状态。",
@@ -171,6 +176,14 @@ export async function createAgentTools(cwd: string, canvas?: CanvasContext, ques
             ...(tool.promptGuidelines ?? []),
           ],
         });
+      }
+    }
+    if (includeMcp) {
+      externalMcp = await createMcpAgentTools(signal);
+      for (const tool of externalMcp.tools) {
+        if (names.has(tool.name)) throw new Error(t`工具名称重复：${tool.name}`);
+        names.add(tool.name);
+        tools.push(tool);
       }
     }
     signal?.throwIfAborted();

@@ -4,6 +4,7 @@ import { extname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import type { AgentMention } from "@/agent/runtime/types";
+import { selectedWorkspace } from "@/utils/workspace/projects";
 import { getAssetsDirectory } from "@/utils/assets";
 import { lockWorkspaceFiles, resolveWorkspacePath } from "@/utils/workspace/files";
 
@@ -39,7 +40,7 @@ export const agentMentionsSchema = z.array(z.strictObject({
       nodeId: z.string().min(1).max(256), nodeName: z.string().min(1).max(255),
       outputId: z.string().min(1).max(256), outputName: z.string().min(1).max(255),
     }),
-    z.strictObject({ kind: z.literal("asset"), path: z.string().min(1).max(4096) }),
+    z.strictObject({ kind: z.literal("asset"), libraryDirectory: z.string().min(1).max(4096).optional(), path: z.string().min(1).max(4096) }),
   ]),
   dataType: z.string().min(1).max(64),
   value: z.unknown().refine(isBoundedValue, "引用内容须为深度不超过 32、长度不超过 100000 的 JSON 值"),
@@ -79,7 +80,9 @@ export async function snapshotMentions(cwd: string, mentions: AgentMention[], sa
       if (previous && !media) { result.push(mention); continue; }
       if (!media && mention.source.kind !== "asset") { result.push(mention); continue; }
       const globalAsset = mention.source.kind === "asset" && !previous;
-      const root = globalAsset ? await getAssetsDirectory() : cwd;
+      const libraryDirectory = selectedWorkspace();
+      if (globalAsset && mention.source.kind === "asset" && mention.source.libraryDirectory && mention.source.libraryDirectory !== libraryDirectory) throw Object.assign(new Error("素材库已切换，请切回来源工作空间或重新选择引用"), { status: 409 });
+      const root = globalAsset ? await getAssetsDirectory(libraryDirectory) : cwd;
       const relativePath = globalAsset && mention.source.kind === "asset" ? mention.source.path : media!.url;
       let source: string;
       try {

@@ -1,5 +1,6 @@
 <template>
   <header class="agentMenu">
+    <el-button v-if="openWorkspaceSettings" class="workspaceSettingsButton" text :icon="IconSettings" aria-label="设置" title="设置" aria-haspopup="dialog" @click="openWorkspaceSettings()" />
     <div class="agentIdentity"><agentIcon :size="16" :strokeWidth="1.6" aria-hidden="true" /><span>创作 Agent</span></div>
     <el-button class="agentMode" disabled title="Codex 暂未接入" aria-label="Codex（暂未接入）"><icon-arrows-exchange :size="16" :strokeWidth="1.6" /><span>Codex</span></el-button>
     <el-button v-if="parentFile" class="backButton" text circle :icon="IconArrowLeft" aria-label="返回父 Agent" title="返回父 Agent" @click="emit('back')" />
@@ -56,8 +57,8 @@
             <el-button class="historyAction" text circle :aria-label="`重命名对话 ${item.name}`" title="重命名对话" @click.stop="renameHistory(item)">
               <icon-pencil :size="14" />
             </el-button>
-            <el-button v-if="history.length > 1" class="historyAction" text circle :aria-label="`移除历史对话 ${item.name}`" title="移除历史对话" @click.stop="emit('remove', item.file)">
-              <icon-x :size="14" />
+            <el-button v-if="history.length > 1" class="historyAction" text circle type="danger" :aria-label="`删除历史对话 ${item.name}`" title="删除历史对话" @click.stop="emit('remove', item.file)">
+              <icon-trash :size="14" />
             </el-button>
           </div>
         </div>
@@ -73,16 +74,16 @@
 
 <script setup lang="ts">
 import agentIcon from "@/components/agent/agentIcon.vue";
-import { ref, watch } from "vue";
+import { inject, ref, watch } from "vue";
 import { ElMessageBox } from "element-plus";
 import settingsDialog from "./settingsDialog.vue";
 import type { AgentHistory } from "./types";
 import type { AgentSubAgent } from "@toonflow/server/agent/types";
 import {
   IconArrowsExchange, IconPlus, IconLayoutSidebarRightCollapse, IconAdjustmentsHorizontal, IconHistory,
-  IconX, IconPencil,
+  IconTrash, IconPencil,
   IconMessageCircle, IconCheck,
-  IconArrowLeft, IconUsersGroup,
+  IconArrowLeft, IconUsersGroup, IconSettings,
 } from "@tabler/icons-vue";
 
 const props = defineProps<{
@@ -94,6 +95,7 @@ const props = defineProps<{
   parentFile?: string;
 }>();
 const emit = defineEmits<{ history: []; select: [file: string]; rename: [file: string, name: string]; remove: [file: string]; close: []; newChat: []; openSubAgent: [file: string]; back: [] }>();
+const openWorkspaceSettings = inject<() => void>("openWorkspaceSettings");
 const settingsVisible = ref(false);
 const historyVisible = ref(false);
 const subAgentsVisible = ref(false);
@@ -139,6 +141,15 @@ async function renameHistory(item: AgentHistory) {
   box-sizing: border-box;
   padding: 0 16px;
   border-bottom: 1px solid var(--agentBorder);
+  .workspaceSettingsButton {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    color: var(--agentMuted);
+    &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
+  }
   .agentIdentity {
     display: flex; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0;
     color: var(--agentText); font-size: 13px; font-weight: 600;

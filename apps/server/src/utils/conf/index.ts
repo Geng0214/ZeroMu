@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import type { RemoteTeam } from "@/utils/teams";
 import type { A2aSettings } from "@/agent/a2a/settings";
 import type { desktopUpdateAttempt } from "@/types/desktop";
+import type { SavedMcpServer } from "@toonflow/mcp/client";
 import { createCredentialStorage } from "./credentialStorage";
 import { publicCredentialSettings, restoreCredentialSettings } from "./credentialSettings";
 
@@ -15,7 +16,7 @@ const configPath = resolve(configDirectory, "settings.json");
 const initialText = existsSync(configPath) ? readFileSync(configPath, "utf8") : "{}";
 const credentialStorage = await createCredentialStorage(JSON.parse(initialText));
 
-type configuration = { workspaceDirectory: string; credentialStorageKeyId: string; settings: Record<string, unknown>; toolConfigs: Record<string, Record<string, unknown>>; nodeConfigs: Record<string, Record<string, unknown>>; remoteConnections: Record<string, RemoteTeam>; a2a: A2aSettings; desktopUpdateAttempt: desktopUpdateAttempt };
+type configuration = { workspaceDirectory: string; credentialStorageKeyId: string; settings: Record<string, unknown>; mcpServers: SavedMcpServer[]; toolConfigs: Record<string, Record<string, unknown>>; nodeConfigs: Record<string, Record<string, unknown>>; remoteConnections: Record<string, RemoteTeam>; a2a: A2aSettings; desktopUpdateAttempt: desktopUpdateAttempt; skillDisplayNames: Record<string, string> };
 const config = new conf<configuration>({
   cwd: configDirectory,
   configName: "settings",
@@ -33,6 +34,10 @@ export function publicSettings(value = config.get("settings", {})) {
   return publicCredentialSettings(value, credentialStorage.revision) as Record<string, unknown>;
 }
 
+export function getCredentialRevision(value: unknown) {
+  return credentialStorage.revision(value);
+}
+
 export function restoreSettingsCredentials(next: Record<string, unknown>, current: Record<string, unknown>, base: Record<string, unknown>) {
   return restoreCredentialSettings(next, current, base, credentialStorage.revision) as Record<string, unknown>;
 }
@@ -40,11 +45,21 @@ export function restoreSettingsCredentials(next: Record<string, unknown>, curren
 export function removeLegacySettings(settings: Record<string, unknown>) {
   let changed = false;
   // ACT: 只清理已废弃字段，保留其他设置和插件配置。
-  for (const [record, key] of [[settings, "agentSystemPrompt"], [settings, "developerConfirmed"], [settings.general, "systemPrompt"], [settings.stores, "toonflow.developer"]] as const) {
+  for (const [record, key] of [[settings, "agentSystemPrompt"], [settings, "developerConfirmed"], [settings, "comfyEngine"], [settings.general, "systemPrompt"], [settings.stores, "toonflow.developer"]] as const) {
     if (record && typeof record === "object" && !Array.isArray(record) && Object.hasOwn(record, key)) {
       Reflect.deleteProperty(record, key);
       changed = true;
     }
+  }
+  const configs = settings.mediaProviderConfigs as Record<string, { protocol?: string } | null> | undefined;
+  const retiredIds = new Set(Object.entries(configs ?? {}).filter(([, config]) => config?.protocol === "comfyui" || config?.protocol === "runninghub").map(([id]) => id));
+  if (configs && retiredIds.size) {
+    for (const id of retiredIds) delete configs[id];
+    const defaults = settings.mediaChannelDefaults as Record<string, { providerId?: string } | null> | undefined;
+    if (defaults) {
+      for (const [kind, selection] of Object.entries(defaults)) if (selection?.providerId && retiredIds.has(selection.providerId)) delete defaults[kind];
+    }
+    changed = true;
   }
   return changed;
 }

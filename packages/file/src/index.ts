@@ -19,6 +19,7 @@ export const lstat = promises.lstat;
 export const realpath = promises.realpath;
 export const chmod = promises.chmod;
 export const mkdtemp = promises.mkdtemp;
+export const watch = native.watch;
 export const existsSync = native.existsSync;
 export const statSync = native.statSync;
 export const lstatSync = native.lstatSync;

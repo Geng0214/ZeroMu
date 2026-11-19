@@ -8,7 +8,7 @@
     <el-scrollbar class="libraryScroll" maxHeight="min(440px, calc(100dvh - 198px))">
       <el-tree ref="assetTree" class="assetTree" :data="displayEntries" nodeKey="path" :props="{ label: 'name' }" :currentNodeKey="folder === '.' ? undefined : folder" :filterNodeMethod="filterEntry" defaultExpandAll highlightCurrent emptyText="暂无素材" @nodeClick="selectFolder">
         <template #default="{ data }">
-          <div class="assetEntry" :title="data.metadata?.title || data.name" :draggable="data.type === 'file'" @dragstart.stop="startAssetDrag($event, data)" @dblclick.stop="openPreview(data)" @contextmenu="openItemMenu($event, data)">
+          <div class="assetEntry" :title="data.metadata?.title || data.name" :draggable="data.type === 'file'" @dragstart.stop="startAssetDrag($event, data, libraryDirectory)" @dblclick.stop="openPreview(data)" @contextmenu="openItemMenu($event, data)">
             <icon-folder-filled v-if="data.type === 'directory'" class="folderIcon" :size="30" />
             <el-image v-else-if="mediaKind(data) === 'image'" class="assetThumbnail" :src="assetUrl(data.path)" fit="cover" loading="lazy" draggable="false" @click.stop="openPreview(data)">
               <template #error><icon-photo :size="22" /></template>
@@ -37,8 +37,8 @@
     </div>
   </el-card>
 
-  <libraryImportDialog v-model="libraryVisible" :sourcePath="libraryPath" :initialDirectory="directory" />
-  <assetMenu v-if="visible" ref="assetMenuRef" :entries="entries" @changed="refreshAssets" />
+  <libraryImportDialog v-model="libraryVisible" :sourcePath="libraryPath" :initialDirectory="directory" :sourceDirectory="libraryDirectory" />
+  <assetMenu v-if="visible" ref="assetMenuRef" :entries="entries" :directory="libraryDirectory" @changed="refreshAssets" />
 
   <el-image-viewer v-if="previewAsset?.kind === 'image'" :urlList="[previewAsset.url]" teleported @close="previewAsset = undefined" />
 
@@ -89,6 +89,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import axios from "axios";
+import assetClient from "@/lib/assetClient";
 import libraryImportDialog from "@/components/libraryImportDialog.vue";
 const libraryVisible = ref(false); const libraryPath = ref("");
 import { ElMessage, ElTree, type InputInstance, type TreeNodeData } from "element-plus";
@@ -106,6 +107,7 @@ const visible = defineModel<boolean>({ default: false });
 const saveVisible = ref(false);
 const saving = ref(false);
 const entries = ref<AssetEntry[]>([]);
+const libraryDirectory = ref("");
 const folder = ref(".");
 const assetName = ref("");
 const assetNameInput = ref<InputInstance>();
@@ -126,7 +128,7 @@ let loadRequest = 0;
 onBeforeUnmount(() => { loadRequest++; });
 
 function assetUrl(path: string) {
-  return `/api/assets/read?path=${encodeURIComponent(path)}`;
+  return `/api/assets/read?directory=${encodeURIComponent(libraryDirectory.value)}&path=${encodeURIComponent(path)}`;
 }
 
 function mediaKind(entry: AssetEntry) {
@@ -223,8 +225,9 @@ function directoryEntries(items: AssetEntry[]): AssetEntry[] {
 async function loadEntries() {
   const request = ++loadRequest;
   try {
-    const { data } = await axios.get<{ data: { entries: AssetEntry[] } }>("/api/assets/list");
+    const { data } = await assetClient.get<{ data: { directory: string; entries: AssetEntry[] } }>("/api/assets/list");
     if (request !== loadRequest) return;
+    libraryDirectory.value = data.data.directory;
     entries.value = data.data.entries;
     await nextTick();
     if (request === loadRequest) assetTree.value?.filter(searchQuery.value);
@@ -276,7 +279,7 @@ async function createFolder() {
 async function createAssetFolder(parent: string, name: string) {
   if (/[\\/]/.test(name)) throw new Error("文件夹名称不能包含斜杠");
   const path = parent === "." ? name : `${parent}/${name}`;
-  await axios.post("/api/assets/mkdir", { path });
+  await assetClient.post("/api/assets/mkdir", { directory: libraryDirectory.value, path });
   return path;
 }
 
@@ -300,12 +303,15 @@ async function saveAsset() {
   const name = assetName.value.trim();
   if (!output || !name || /[\\/]/.test(name) || saving.value || saveFolderName.value !== undefined) return;
   const path = saveDirectory.value === "." ? name : `${saveDirectory.value}/${name}`;
+  const directory = libraryDirectory.value;
+  const source = sourceDirectory;
   saving.value = true;
   try {
+    if (typeof output.value === "object" && !source) throw new Error("素材来源工作区已关闭，请重新选择输出");
     const content = typeof output.value === "object"
-      ? await useWorkspaceFiles(() => sourceDirectory).read(output.value.url)
+      ? await useWorkspaceFiles(source).read(output.value.url)
       : new Blob([String(output.value)]);
-    await axios.put("/api/assets/save", content, { params: { path }, headers: { "Content-Type": "application/octet-stream" } });
+    await assetClient.put("/api/assets/save", content, { params: { directory, path }, headers: { "Content-Type": "application/octet-stream" } });
     saveVisible.value = false;
     ElMessage.success("已保存到素材库");
     await loadEntries();

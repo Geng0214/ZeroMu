@@ -6,18 +6,25 @@ import { execFile } from "node:child_process";
 import { existsSync, writeAtomicSync } from "@toonflow/file";
 import { file } from "@toonflow/file/bun";
 import type { AddressInfo } from "node:net";
-import { resolve } from "node:path";
+import { basename, extname, resolve } from "node:path";
 import { promisify } from "node:util";
 import { dlopen, ptr } from "bun:ffi";
-import type { DesktopRuntime, PluginInstallRequest } from "@toonflow/server/desktop";
+import type { DesktopRuntime, LocalModelSelectionKind, PluginInstallRequest } from "@toonflow/server/desktop";
 import { showNativeSplash } from "@toonflow/startup";
 import Electrobun, { ApplicationMenu, BrowserWindow, PATHS, Screen, Utils, Updater } from "electrobun/main";
 import { parseInstallUrl } from "./protocol";
 import { claimWindowsInstance } from "./windowsInstance";
+import { startLocalMedia } from "./localMedia";
 import saveFile, { selectSaveFile } from "./saveFile";
 import createWindowsUpdater, { confirmWindowsUpdateStartup, waitForWindowsUpdateCommit } from "./update/windowsUpdater";
 
 const execFileAsync = promisify(execFile);
+const localModelFileTypes: Record<LocalModelSelectionKind, string> = {
+  image: "safetensors",
+  video: "gguf,safetensors",
+  textEncoder: "gguf,safetensors",
+  vae: "safetensors",
+};
 // Windows GUI 没有控制台，只 console.error 会让应用和错误一起无声消失；失败一律落盘，并告诉用户文件在哪。
 // ACT: 只保留最近一次失败，避免为追加写引入同步读取；需要历史时看控制台输出。
 const failureLogPath = resolve(PATHS.RESOURCES_FOLDER, "lastFailure.log");
@@ -98,6 +105,7 @@ async function restoreInstallRegistration(installDirectory: string) {
 
 async function start() {
   let splash: Awaited<ReturnType<typeof showNativeSplash>> | undefined;
+  let localMedia: Awaited<ReturnType<typeof startLocalMedia>>;
   let isClosing = false;
   let activationPending = false;
   let activateWindow: (() => void) | undefined;
@@ -182,6 +190,11 @@ async function start() {
     await once(server, "listening");
     if (isClosing) return;
     const address = server.address() as AddressInfo;
+    localMedia = await startLocalMedia(dataDirectory).catch(error => {
+      recordFailure("启动本地媒体渠道失败", error);
+      return undefined;
+    });
+    if (localMedia) process.once("exit", localMedia.stop);
     const { initializeMcpRuntime } = await import("@toonflow/server/mcp");
     await initializeMcpRuntime(app, `http://127.0.0.1:${address.port}`, resolve(PATHS.VIEWS_FOLDER, "../mcp/stdio.js"));
     console.log(`桌面服务：http://127.0.0.1:${address.port}`);
@@ -303,6 +316,19 @@ async function start() {
       mainWindow.activate();
     };
     let finishStartup: Promise<void> | undefined;
+    const modelSelections = new Map<string, { path: string; kind: LocalModelSelectionKind; expiresAt: number }>();
+    let selectingModel = false;
+    function selectedModelPath(id: string, kind: LocalModelSelectionKind) {
+      const selection = modelSelections.get(id);
+      if (!selection || selection.kind !== kind || selection.expiresAt <= Date.now()) {
+        throw Object.assign(new Error(t`所选模型文件已失效或类型不匹配，请重新选择`), { status: 400 });
+      }
+      return selection.path;
+    }
+    function requireLocalMedia() {
+      if (!localMedia || isClosing) throw Object.assign(new Error(t`本地推理服务未启动，请检查运行环境`), { status: 503 });
+      return localMedia;
+    }
     app.locals.desktop = {
       openUrl,
       readClipboardText: Utils.clipboardReadText,
@@ -312,6 +338,40 @@ async function start() {
       async selectProviderFile() {
         const [path] = await Utils.openFileDialog({ allowedFileTypes: "ts", canChooseFiles: true, canChooseDirectory: false, allowsMultipleSelection: false });
         return path ?? null;
+      },
+      async selectLocalModelFile(kind) {
+        requireLocalMedia();
+        if (selectingModel) throw Object.assign(new Error(t`请先完成当前文件选择`), { status: 409 });
+        selectingModel = true;
+        try {
+          const allowedFileTypes = localModelFileTypes[kind];
+          const modelsDirectory = resolve(dataDirectory, "localMedia/models");
+          const [path] = await Utils.openFileDialog({
+            ...(existsSync(modelsDirectory) ? { startingFolder: modelsDirectory } : {}),
+            allowedFileTypes, canChooseFiles: true, canChooseDirectory: false, allowsMultipleSelection: false,
+          });
+          if (!path) return null;
+          if (!allowedFileTypes.split(",").includes(extname(path).slice(1).toLowerCase())) {
+            throw Object.assign(new Error(t`所选文件格式不受支持`), { status: 400 });
+          }
+          const now = Date.now();
+          for (const [id, selection] of modelSelections) if (selection.expiresAt <= now) modelSelections.delete(id);
+          if (modelSelections.size >= 64) modelSelections.delete(modelSelections.keys().next().value!);
+          // ACT: 只传临时凭据和文件名。保留短期凭据可重试渠道写入失败，前端无法传入任意路径。
+          const id = crypto.randomUUID();
+          modelSelections.set(id, { path, kind, expiresAt: now + 15 * 60_000 });
+          return { id, name: basename(path) };
+        } finally { selectingModel = false; }
+      },
+      async addLocalModel(input) {
+        const media = requireLocalMedia();
+        const model = await media.addModel({
+          type: input.type,
+          path: selectedModelPath(input.modelId, input.type),
+          ...(input.textEncoderId ? { textEncoder: selectedModelPath(input.textEncoderId, "textEncoder") } : {}),
+          ...(input.vaeId ? { vae: selectedModelPath(input.vaeId, "vae") } : {}),
+        });
+        return { model, apiUrl: media.apiUrl, apiKey: media.apiKey };
       },
       async selectDirectory() {
         const [path] = await Utils.openFileDialog({ canChooseFiles: false, canChooseDirectory: true, allowsMultipleSelection: false });
@@ -347,7 +407,13 @@ async function start() {
             if (confirmation) await waitForWindowsUpdateCommit(PATHS.RESOURCES_FOLDER, confirmation);
           } else await (Updater as DesktopRuntime["updater"]).confirmStartup?.();
           // 自动回退尚未结束时不改旧技能；正常安装在首个成功界面就绪后迁移。
-          if (!isClosing) await (await import("@toonflow/server/skills")).migrateBundledSkills(resolve(PATHS.VIEWS_FOLDER, "../skills"));
+          if (!isClosing) {
+            try {
+              await (await import("@toonflow/server/skills")).migrateBundledSkills(resolve(PATHS.VIEWS_FOLDER, "../skills"));
+            } catch (error) {
+              console.error("整理内置技能失败，下次启动重试：", error);
+            }
+          }
         })();
         await finishStartup;
       },
@@ -385,6 +451,7 @@ async function start() {
     }
     mainWindow.on("close", () => {
       isClosing = true;
+      localMedia?.stop();
       clearStartupTimers();
       deliverInstall = undefined;
       pendingInstalls.length = 0;
@@ -397,6 +464,7 @@ async function start() {
       writeAtomicSync(resolve(PATHS.RESOURCES_FOLDER, "desktopRuntime.json"), JSON.stringify({ pid: process.pid, port: address.port }));
     }
   } catch (error) {
+    localMedia?.stop();
     splash?.close();
     const detail = recordFailure("桌面启动失败", error);
     void Utils.showMessageBox({ type: "error", title: t`零幕启动失败`, message: `${translateMessage("应用启动过程中出现错误，已退出。")}\n${detail}\n\n${failureLogPath}` });

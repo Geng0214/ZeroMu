@@ -1,18 +1,20 @@
 html:root.indexInterface {
-  --indexBg: #e5e2dc;
-  --indexSurface: #eeebe5;
-  --indexRaised: #dcd8d0;
-  --indexText: #292827;
-  --indexMuted: #69645d;
-  --indexLine: #c7c1b7;
+  --indexBg: #e9e4dc;
+  --indexSurface: #f8f5ef;
+  --indexRaised: #eee8df;
+  --indexText: #38332f;
+  --indexMuted: #6b625a;
+  --indexLine: #d8d0c5;
+  --indexAccent: #6a5c8e;
 
   &.dark {
-    --indexBg: #20201e;
-    --indexSurface: #292824;
-    --indexRaised: #35332e;
-    --indexText: #e6e1d7;
-    --indexMuted: #b6afa3;
-    --indexLine: #49453e;
+    --indexBg: #111315;
+    --indexSurface: #191c1f;
+    --indexRaised: #272c30;
+    --indexText: #e9e7e1;
+    --indexMuted: #8c918f;
+    --indexLine: #303539;
+    --indexAccent: #e7b56a;
   }
 
   .libraryShell, .el-dialog, .el-message-box, .el-popper {
@@ -26,28 +28,29 @@ html:root.indexInterface {
     --el-text-color-placeholder: var(--indexMuted);
     --el-border-color: var(--indexLine);
     --el-border-color-light: var(--indexLine);
-    --el-color-primary: var(--indexText);
-    --el-color-primary-light-3: color-mix(in srgb, var(--indexText) 75%, var(--indexBg));
+    --el-color-primary: var(--indexAccent);
+    --el-color-primary-contrast: var(--indexBg);
+    --el-color-primary-light-3: color-mix(in srgb, var(--indexAccent) 75%, var(--indexBg));
     --el-color-primary-light-9: var(--indexRaised);
-    --el-color-primary-dark-2: var(--indexText);
+    --el-color-primary-dark-2: var(--indexAccent);
     @for $level from 1 through 9 {
-      --el-color-primary-light-#{$level}: color-mix(in srgb, var(--indexText) #{100 - $level * 10}%, var(--indexBg));
+      --el-color-primary-light-#{$level}: color-mix(in srgb, var(--indexAccent) #{100 - $level * 10}%, var(--indexBg));
     }
     --el-border-radius-base: 4px;
     --el-dialog-border-radius: 6px;
     --el-popper-border-radius: 6px;
   }
 
-  .el-button--primary {
+  .el-button--primary:not(.is-plain):not(.is-text):not(.is-link):not(.is-dashed) {
     --el-button-text-color: var(--indexBg);
     --el-button-hover-text-color: var(--indexBg);
     --el-button-active-text-color: var(--indexBg);
-    --el-button-bg-color: var(--indexText);
-    --el-button-hover-bg-color: color-mix(in srgb, var(--indexText) 85%, var(--indexBg));
-    --el-button-active-bg-color: var(--indexText);
-    --el-button-border-color: var(--indexText);
-    --el-button-hover-border-color: var(--indexText);
-    --el-button-active-border-color: var(--indexText);
+    --el-button-bg-color: var(--indexAccent);
+    --el-button-hover-bg-color: color-mix(in srgb, var(--indexAccent) 85%, var(--indexBg));
+    --el-button-active-bg-color: var(--indexAccent);
+    --el-button-border-color: var(--indexAccent);
+    --el-button-hover-border-color: var(--indexAccent);
+    --el-button-active-border-color: var(--indexAccent);
   }
 
   .el-input__wrapper, .el-select__wrapper, .el-textarea__inner {

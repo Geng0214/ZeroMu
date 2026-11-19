@@ -8,7 +8,7 @@ export default Router().post("/", validateFields({
   id: u.mediaProvider.providerIdSchema,
   apiUrl: z.url({ protocol: /^https?$/ }),
   apiKey: z.string().max(400).optional(),
-  protocol: z.enum(["openai", "apimart", "minimax"]).optional(),
+  protocol: u.mediaChannel.mediaChannelSchema.shape.protocol.unwrap().optional(),
 }), async (req, res) => {
   u.mcpControl.assertAppRequest(req);
   const controller = new AbortController();

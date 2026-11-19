@@ -148,20 +148,6 @@ async function flushSave(action?: () => Promise<void>) {
   await run(0);
 }
 
-function documentInstance(canvasPath: string) {
-  const instance = [...instances.values()].find(panel => panel.canvasId === canvasPath) ?? activeInstance.value;
-  if (!instance) throw new Error("画布尚未就绪");
-  return instance;
-}
-
-function readDocumentNode(...args: Parameters<CanvasInstance["readDocumentNode"]>) {
-  return documentInstance(args[1]).readDocumentNode(...args);
-}
-
-function saveDocumentNode(...args: Parameters<CanvasInstance["saveDocumentNode"]>) {
-  return documentInstance(args[1]).saveDocumentNode(...args);
-}
-
 function cancelSave() {
   for (const panel of instances.values()) panel.cancelSave();
 }
@@ -232,7 +218,8 @@ async function openDirectorSource(captureId: string) {
   await panel.openDirectorSource(data.data);
 }
 function hasProductionSelection(canvasId: string, nodeId: string, candidateId: string) { return [...instances.values()].find(panel => panel.canvasId === canvasId)?.hasProductionSelection(nodeId, candidateId) || false; }
-defineExpose({ canvasId, canvasReady, getCanvasContext, readDocumentNode, saveDocumentNode, flushSave, cancelSave, locateTask,
+defineExpose({ canvasId, canvasReady, getCanvasContext, flushSave, cancelSave, locateTask,
+  async openOverview(id?: string) { const panel = activeInstance.value; if (!panel) throw new Error("画布尚未就绪"); return panel.openOverview(id); },
   applyProductionSelection, hasProductionSelection, openDirectorSource,
   mentionSource,
   get saveBusy() { return [...instances.values()].some(panel => panel.saveBusy); },

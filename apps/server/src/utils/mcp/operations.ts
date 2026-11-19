@@ -3,6 +3,8 @@ import { z } from "zod";
 import { toolNameSchema } from "@toonflow/tools-scaffold/runtime";
 import { mediaModelsSchema, mediaProviderFileSchema } from "@/utils/media/provider";
 import { getMcpRuntime } from "@/utils/mcp/runtime";
+import { mediaChannelSchema } from "@/utils/media/channel";
+import { sourceSchema } from "@/utils/media/tasks";
 
 const maxBytes = 20 * 1024 * 1024;
 const directory = z.string().min(1).max(4096);
@@ -29,6 +31,12 @@ export const appOperations: {
   parameters: z.ZodType;
   refresh?: { type: "node" | "tool" | "skill" | "provider"; nameField?: string };
 }[] = [
+  { name: "createProjectProduction", description: "为已有工作目录初始化制作记录；已有记录时返回原记录，保留现有画布和素材。", method: "POST", path: "/api/production/create", parameters: z.strictObject({ directory, name: z.string().trim().min(1).max(200).optional() }) },
+  { name: "startMediaTask", description: "通过现有任务中心提交媒体任务，立即返回本机任务 ID；同一 ID 不重复提交。会调用所选渠道生成。", method: "POST", path: "/api/ai/media/tasks/start", parameters: z.strictObject({ id: z.uuid(), directory, mediaType: z.enum(["image", "video", "audio"]), request: z.record(z.string(), z.json()), source: sourceSchema.optional() }) },
+  { name: "getMediaTask", description: "读取任务状态、原始远端任务号和已保存产物。", method: "GET", path: "/api/ai/media/tasks/get", parameters: z.strictObject({ id: z.uuid(), directory }) },
+  { name: "resumeMediaTask", description: "继续查询已有任务或保存结果，复用持久化任务号；提交状态不明确时不会自动重提。", method: "POST", path: "/api/ai/media/tasks/resume", parameters: z.strictObject({ id: z.uuid(), directory }) },
+  { name: "saveMediaChannel", description: "保存媒体渠道和模型配置，复用渠道版本和凭据保护。", method: "POST", path: "/api/mediaChannel/save", parameters: mediaChannelSchema, refresh: { type: "provider", nameField: "id" } },
+  { name: "checkMediaChannel", description: "检查媒体渠道的模型目录接口是否可访问。", method: "POST", path: "/api/mediaChannel/check", parameters: mediaChannelSchema.pick({ id: true, apiUrl: true, apiKey: true, protocol: true }) },
   {
     name: "listNodes", description: "列出已安装节点的元数据、说明和启用状态。", method: "GET", path: "/api/nodes/get", parameters: z.strictObject({}),
   },
@@ -110,22 +118,22 @@ export const appOperations: {
     parameters: z.strictObject({ fileName: mediaProviderFileSchema, revision }), refresh: { type: "provider", nameField: "fileName" },
   },
   {
-    name: "listAssets", description: "列出全局素材库的文件和文件夹树；与工作区 assets 目录不同。", method: "GET", path: "/api/assets/list", parameters: z.strictObject({}),
+    name: "listAssets", description: "列出素材库文件树并返回所属工作空间 directory；后续素材读写须原样传入此 directory，与当前项目目录可能不同。", method: "GET", path: "/api/assets/list", parameters: z.strictObject({ directory: directory.optional() }),
   },
   {
-    name: "createAssetDirectory", description: "在全局素材库创建文件夹，path 为素材库内相对路径。", method: "POST", path: "/api/assets/mkdir", parameters: z.strictObject({ path }),
+    name: "createAssetDirectory", description: "在全局素材库创建文件夹，path 为素材库内相对路径。", method: "POST", path: "/api/assets/mkdir", parameters: z.strictObject({ directory, path }),
   },
   {
-    name: "renameAsset", description: "在全局素材库移动或重命名文件、文件夹，不覆盖已有目标。", method: "POST", path: "/api/assets/rename", parameters: z.strictObject({ path, target: path }),
+    name: "renameAsset", description: "在全局素材库移动或重命名文件、文件夹，不覆盖已有目标。", method: "POST", path: "/api/assets/rename", parameters: z.strictObject({ directory, path, target: path }),
   },
   {
-    name: "removeAsset", description: "从全局素材库删除文件或空文件夹，不递归删除内容。", method: "DELETE", path: "/api/assets/remove", parameters: z.strictObject({ path }),
+    name: "removeAsset", description: "从全局素材库删除文件或空文件夹，不递归删除内容。", method: "DELETE", path: "/api/assets/remove", parameters: z.strictObject({ directory, path }),
   },
   {
-    name: "readAsset", description: "读取不超过 20 MB 的全局素材文件，返回 base64 和 MIME 类型。", method: "GET", path: "/api/assets/read", parameters: z.strictObject({ path }),
+    name: "readAsset", description: "读取不超过 20 MB 的全局素材文件，返回 base64 和 MIME 类型。", method: "GET", path: "/api/assets/read", parameters: z.strictObject({ directory, path }),
   },
   {
-    name: "saveAsset", description: "以 base64 上传不超过 20 MB 的文件到全局素材库；不覆盖已有文件，父文件夹须存在。", method: "PUT", path: "/api/assets/save", parameters: z.strictObject({ path, base64 }),
+    name: "saveAsset", description: "以 base64 上传不超过 20 MB 的文件到全局素材库；不覆盖已有文件，父文件夹须存在。", method: "PUT", path: "/api/assets/save", parameters: z.strictObject({ directory, path, base64 }),
   },
   {
     name: "listAgentSessions", description: "列出目标工作区的内置 Agent 历史对话。directory 由 target.directory 注入。", method: "GET", path: "/api/agent/list", parameters: z.strictObject({ directory }),
@@ -152,6 +160,7 @@ export async function runAppOperation(name: string, parameters: Record<string, u
   let body: string | ArrayBuffer | undefined;
   if (operation.name === "saveAsset") {
     url.searchParams.set("path", args.path as string);
+    url.searchParams.set("directory", args.directory as string);
     body = new Uint8Array(Buffer.from(args.base64 as string, "base64")).buffer;
     if (body.byteLength > maxBytes) throw new Error("素材文件不能超过 20 MB");
     headers["Content-Type"] = "application/octet-stream";

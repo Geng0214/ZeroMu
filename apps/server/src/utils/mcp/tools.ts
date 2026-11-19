@@ -12,7 +12,7 @@ import { assertFileNotOpen, callControl, getConnection, listConnections } from "
 import { assertProductionWrite } from "@/utils/production/format";
 import { appOperations, runAppOperation } from "@/utils/mcp/operations";
 import { listTools } from "@/utils/plugins/tools";
-import { isWithin, lockWorkspaceFiles, protectWorkspaceRoot, renameWorkspaceFile, resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
+import { isWithin, lockWorkspaceFiles, protectWorkspaceRoot, resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
 
 const targetSchema = z.strictObject({ connectionId: z.uuid().optional(), directory: z.string().min(1).max(4096).optional(), canvasId: z.string().min(1).max(256).optional() });
 const requestSchema = z.strictObject({ target: targetSchema.optional(), args: z.record(z.string(), z.unknown()) });
@@ -57,20 +57,14 @@ function wrapTool(name: string, description: string, schema: object, execute: (a
 }
 
 const uiSchemas = {
+  openAppPanel: z.strictObject({ panel: z.enum(["home", "canvas", "assets", "skills", "settings", "canvasOverview"]), canvasId: z.string().max(256).optional() }),
   openProject: z.strictObject({ directory: z.string().min(1).max(4096) }),
-  switchPanel: z.strictObject({ panel: z.enum(["canvas", "document"]) }),
-  getDocument: z.strictObject({}),
-  openDocument: z.strictObject({ path: z.string().max(4096).optional(), canvasPath: z.string().max(4096).optional(), nodeId: z.string().max(256).optional(), handleId: z.string().max(256).optional() }),
-  writeDocument: z.strictObject({ text: z.string().max(10_000_000), expectedText: z.string().max(10_000_000) }),
   getSettings: z.strictObject({}),
   updateSettings: z.strictObject({ patch: z.record(z.string(), z.json()).refine(patch => !["mcp", "stores"].some(key => Object.hasOwn(patch, key)), "不能通过 MCP 修改连接凭证或工作空间列表") }),
 };
 const uiDescriptions: Record<keyof typeof uiSchemas, string> = {
+  openAppPanel: "打开零幕首页、画布库、素材库、Skill、设置或当前画布的预览面板。跳转前保存当前画布；canvasOverview 留在当前画布，可指定预览 canvasId。",
   openProject: "在目标零幕页面打开已有工作目录，并等待工作区就绪；操作前获取 getAppState 的 connectionId。",
-  switchPanel: "切换工作区的 canvas 画布或 document 文档面板，先保存当前编辑。",
-  getDocument: "读取当前文档内容和选择状态。writeDocument 必须携带本次读取的 text 作为 expectedText。",
-  openDocument: "打开工作区中的文档文件(path)，或画布中的文本节点(canvasPath、nodeId，可选handleId)。",
-  writeDocument: "通过文档编辑器保存当前文档；expectedText 必须匹配当前内容，防止覆盖用户新输入。",
   getSettings: "读取页面当前设置，访问凭证脱敏。",
   updateSettings: "合并保存指定顶层设置项，同时更新页面；不修改 mcp 凭证与 stores 项目列表，嵌套设置应先读取再合并。",
 };
@@ -97,7 +91,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
   for (const [name, schema] of Object.entries(uiSchemas)) {
     tools.push(wrapTool(name, uiDescriptions[name as keyof typeof uiSchemas], z.toJSONSchema(schema), async (input, target, signal) => {
       const args = schema.parse(input);
-      const { connection, directory } = await resolveTarget(target, !["openProject", "getSettings", "updateSettings"].includes(name));
+      const { connection, directory } = await resolveTarget(target, !["openProject", "openAppPanel", "getSettings", "updateSettings"].includes(name));
       if (!connection) throw new Error("请先打开零幕桌面或网页");
       if (name === "openProject") await resolveDirectory((args as { directory: string }).directory);
       const result = await callControl(connection.id, name, args, signal, directory);
@@ -106,7 +100,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
   }
   const canvasStub: CanvasContext = { id: "mcp", tools: [], async call() { throw new Error("尚未绑定画布"); } };
   // ACT: 插件损坏时仍保留应用管理工具，允许读取错误并修复插件。
-  const loaded = await createAgentTools(dirname(conf.path), canvasStub).catch(error => {
+  const loaded = await createAgentTools(dirname(conf.path), canvasStub, undefined, undefined, false).catch(error => {
     pluginError = error instanceof Error ? error.message : String(error);
     return undefined;
   });
@@ -121,7 +115,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
         id: connection.state.canvasId ?? "mcp", tools: connection.state.tools,
         call: (request, callSignal) => callControl(connection.id, request.name, request.args, callSignal ?? signal, directory),
       } : undefined;
-      const currentTools = await createAgentTools(directory!, canvas, undefined, signal);
+      const currentTools = await createAgentTools(directory!, canvas, undefined, signal, false);
       try {
         const current = currentTools.find(tool => tool.name === definition.name);
         if (!current) throw new Error("工具已禁用，或所需零幕页面未连接，请重新读取工具列表");
@@ -138,7 +132,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
     target: z.string().max(4096).optional(), recursive: z.boolean().default(false),
     base64: z.string().max(28_000_000).base64().optional(), exclusive: z.boolean().default(true),
   });
-  tools.push(wrapTool("workspaceFiles", "列出、创建目录、重命名或删除工作区文件；readBinary/writeBinary通过base64传输不超过20MB的媒体，写入默认不覆盖。文本读写复用已启用的文件工具；打开中的画布或文档必须通过专门工具修改。", z.toJSONSchema(fileSchema, { io: "input" }), async (input, target, signal) => {
+  tools.push(wrapTool("workspaceFiles", "列出、创建目录、重命名或删除工作区文件；readBinary/writeBinary通过base64传输不超过20MB的媒体，写入默认不覆盖。文本读写复用已启用的文件工具；打开中的画布必须通过画布工具修改。", z.toJSONSchema(fileSchema, { io: "input" }), async (input, target, signal) => {
     const args = fileSchema.parse(input);
     const workspaceTool = (await listTools()).find(tool => tool.name === "workspace");
     if (!workspaceTool?.enabled || workspaceTool.loadError) throw new Error("工作区文件工具未启用或加载失败");
@@ -164,7 +158,12 @@ export async function getMcpTools(): Promise<McpTool[]> {
       protectWorkspaceRoot(directory!, destination.path);
       destination.path = resolve(dirname(destination.path), basename(resolve(directory!, args.target!)));
     }
-    const release = lockWorkspaceFiles([source.path, ...(destination ? [destination.path] : [])]);
+    if (destination) {
+      await assertFileNotOpen(directory!, args.target!);
+      await (await import("@/utils/production")).renameWorkspaceEntry(directory!, source.path, destination.path);
+      return { success: true };
+    }
+    const release = lockWorkspaceFiles([source.path]);
     try {
       if (args.action === "writeBinary") {
         if (args.base64 === undefined) throw new Error("写入二进制文件需要 base64");
@@ -172,7 +171,6 @@ export async function getMcpTools(): Promise<McpTool[]> {
         if (bytes.length > 20 * 1024 * 1024) throw new Error("文件不能超过20MB");
         await writeWorkspaceFile(source.path, bytes, args.exclusive);
       } else if (args.action === "mkdir") await mkdir(source.path);
-      else if (destination) await renameWorkspaceFile(source.path, destination.path);
       else if ((await lstat(source.path)).isDirectory() && !args.recursive) await rmdir(source.path);
       else await rm(source.path, { recursive: args.recursive });
     } finally { release(); }

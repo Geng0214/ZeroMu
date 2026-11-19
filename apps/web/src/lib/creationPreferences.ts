@@ -18,6 +18,7 @@ export const creationPreferences = computed(() => {
 
 /** 仅用于创建节点，读取旧画布与复制节点保留原参数。 */
 export function newGenerationData(type: string) {
+  if (type === "smartEdit") return { handles: [{ id: "video", type: "target", dataType: "VIDEO", label: "视频输入" }], outputs: {} };
   const defaults = creationPreferences.value;
   if (type === "remote-imageNode" || type === "remote-imageGenerationNode") return { n: defaults.imageCount };
   if (type === "remote-audioNode" || type === "remote-audioGenerationNode") return { voice: defaults.voice, format: defaults.format, speed: defaults.speed };

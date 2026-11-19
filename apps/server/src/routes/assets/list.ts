@@ -1,9 +1,11 @@
-import { readdir, lstat, readFile } from "@toonflow/file";
+import { readdir } from "@toonflow/file";
 import { join, relative, sep } from "node:path";
 import { Router } from "express";
 import u from "@/utils";
 import { success } from "@/lib/responseFormat";
-import { metadataFile, readMetadata, metadataKey, type AssetMetadata } from '@/utils/assets/metadata';
+import { assetDetails, metadataFile, readMetadata, metadataKey, type AssetMetadata } from '@/utils/assets/metadata';
+import { z } from "zod";
+import { validateFields } from "@/lib/middleware";
 
 type AssetEntry = { name: string; path: string; type: "file" | "directory"; children?: AssetEntry[] };
 
@@ -15,18 +17,18 @@ async function listEntries(root: string, directory: string, metadata: Record<str
     .sort((a, b) => a.name.localeCompare(b.name, "zh-CN", { numeric: true }))
     .map(async entry => {
       const path = join(directory, entry.name);
-      const info = await lstat(path);
       const key = relative(root, path).split(sep).join('/');
       return {
         name: entry.name,
         path: relative(root, path).split(sep).join("/"),
         type: entry.isDirectory() ? "directory" : "file",
-        ...(entry.isDirectory() ? { children: await listEntries(root, path, metadata) } : { size: info.size, modifiedAt: info.mtime.toISOString(), metadata: metadata[metadataKey(key)], ...(/\.(txt|md|markdown|csv|json)$/i.test(entry.name) && info.size <= 262144 ? { content: await readFile(path, 'utf8') } : {}) }),
+        ...(entry.isDirectory() ? { children: await listEntries(root, path, metadata) } : { metadata: metadata[metadataKey(key)], ...await assetDetails(path, metadata[metadataKey(key)]) }),
       };
     }));
 }
 
-export default router.get("/", async (_req, res) => {
-  const directory = await u.assets.getAssetsDirectory();
-  res.set("Cache-Control", "no-store").json(success({ entries: await listEntries(directory, directory, await readMetadata(metadataFile(directory))) }));
+export default router.get("/", validateFields({ directory: z.string().min(1).max(4096).optional() }, "query"), async (req, res) => {
+  const directory = await u.workspace.resolveWorkspace(req, req.query.directory as string || u.workspaceProjects.selectedWorkspace());
+  const root = await u.assets.getAssetsDirectory(directory);
+  res.set("Cache-Control", "no-store").json(success({ directory, entries: await listEntries(root, root, await readMetadata(await metadataFile(directory))) }));
 });

@@ -20,6 +20,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import axios from "axios";
+import assetClient from "@/lib/assetClient";
 import { IconAt, IconFile } from "@tabler/icons-vue";
 import type { AgentMention } from "@toonflow/server/agent/types";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
@@ -67,7 +68,7 @@ watch([previewVisible, selected, () => props.directory], async ([visible, mentio
   loading.value = true;
   try {
     if (mention.source.kind === "asset" && mentionThumbnailProps(mention).globalAsset) {
-      const { data } = await axios.get<Blob>("/api/assets/read", { params: { path: mention.source.path }, responseType: "blob", signal: controller.signal });
+      const { data } = await assetClient.get<Blob>("/api/assets/read", { params: { path: mention.source.path, directory: mention.source.libraryDirectory }, responseType: "blob", signal: controller.signal });
       controller.signal.throwIfAborted();
       previewUrl.value = URL.createObjectURL(data);
       const url = previewUrl.value;

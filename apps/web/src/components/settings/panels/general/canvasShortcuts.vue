@@ -15,11 +15,11 @@
             </el-dropdown-menu>
           </template>
         </el-dropdown>
-        <el-button text size="small" :icon="IconRestore" @click="resetShortcuts">恢复默认</el-button>
+        <el-button type="danger" plain size="small" :icon="IconRestore" @click="resetShortcuts">恢复默认</el-button>
       </div>
     </div>
     <p class="description">
-      {{ bindMode === "listen" ? "点击键帽录制，Esc 退出；右侧 × 取消绑定。" : "使用按键代号，如 Ctrl+KeyG / Alt+KeyG；回车或移开焦点保存，留空取消绑定。" }}
+      {{ bindMode === "listen" ? "点击键帽录制，Esc 退出；右侧可取消绑定。" : "使用按键代号，如 Ctrl+KeyG / Alt+KeyG；回车或移开焦点保存，留空取消绑定。" }}
     </p>
     <el-form class="shortcutList">
       <el-form-item v-for="field in editableFields" :key="`${field.id}:${resetKey}`" class="shortcutItem" :error="issues[field.id]">
@@ -50,6 +50,7 @@ import { IconRestore, IconChevronDown, IconKeyboard, IconEdit, IconHandTwoFinger
 import { generalSettings, updateGeneralSettings } from "@/stores/settings";
 import { canvasShortcutFields, defaultCanvasShortcuts, getShortcutBindings, isShortcutAllowed, normalizeShortcut, type CanvasShortcutAction } from "@/lib/canvasShortcuts";
 import keyInput from "./keyInput.vue";
+import confirmDestructiveAction from "@/lib/confirmDestructiveAction";
 
 const bindMode = ref<"listen" | "input">("listen");
 const editableFields = canvasShortcutFields.filter(field => field.id !== 'zoom');
@@ -80,7 +81,8 @@ function setShortcut(action: CanvasShortcutAction, value: string) {
   updateGeneralSettings({ canvasShortcuts: { ...generalSettings.value.canvasShortcuts, [action]: binding } });
 }
 
-function resetShortcuts() {
+async function resetShortcuts() {
+  if (!await confirmDestructiveAction("恢复默认快捷键", "将覆盖所有自定义画布快捷键，恢复为默认绑定。当前自定义绑定无法自动找回。", "恢复默认")) return;
   issues.value = {};
   resetKey.value++;
   updateGeneralSettings({ canvasShortcuts: { ...defaultCanvasShortcuts } });

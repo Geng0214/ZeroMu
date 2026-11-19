@@ -5,18 +5,26 @@
       <strong>零幕</strong>
     </router-link>
     <nav v-if="!compact" class="headerNavigation" aria-label="主导航">
-      <router-link v-for="item in navigation" :key="item.path" :to="destination(item.path)" :class="{ active: route.path === item.path }" :aria-current="route.path === item.path ? 'page' : undefined">
+      <router-link v-for="item in navigation" :key="item.path" :to="item.path" :class="{ active: route.path === item.path }" :aria-current="route.path === item.path ? 'page' : undefined">
         <component :is="item.icon" :size="17" :strokeWidth="1.7" aria-hidden="true" />
         <span>{{ item.label }}</span>
       </router-link>
     </nav>
-    <router-link v-if="compact" class="projectLocation" to="/home" :title="workspace.workspaceRoot?.directory || '选择工作空间'"><icon-folders :size="15" /><span>{{ workspace.workspaceRoot?.name || '选择工作空间' }}</span></router-link>
+    <button v-if="compact" type="button" class="projectLocation" :disabled="openingWorkspace" :title="workspace.workspaceRoot ? '切换工作空间：' + workspace.workspaceRoot.directory : '选择工作空间'" :aria-label="workspace.workspaceRoot ? '工作空间：' + workspace.workspaceRoot.name + '，点击切换' : '选择工作空间'" @click="chooseWorkspace">
+      <icon-folders :size="17" aria-hidden="true" />
+      <span class="workspaceIdentity"><span class="workspaceLabel">工作空间</span><span class="workspaceName">{{ workspace.workspaceRoot?.name || '点击选择' }}</span></span>
+      <icon-chevron-down class="workspaceChevron" :size="14" aria-hidden="true" />
+    </button>
     <div class="headerActions">
-      <taskButton />
+      <button type="button" class="updateNotesButton" title="更新记录" aria-label="更新记录" @click="openUpdateNotes">
+        <icon-refresh :size="18" :strokeWidth="1.7" aria-hidden="true" />
+        <span>更新</span>
+      </button>
       <button v-if="!compact" type="button" aria-label="模型配置" title="模型配置" @click="emit('settings', 'mediaChannel')"><icon-adjustments-horizontal :size="18" :strokeWidth="1.7" /></button>
       <button type="button" aria-label="设置" title="设置" @click="emit('settings', 'ui')"><icon-settings :size="18" :strokeWidth="1.7" /></button>
       <button type="button" :disabled="themeChanging" :aria-label="light ? '切换幕黑夜间主题' : '切换暖纸日间主题'" :title="light ? '切换幕黑夜间主题' : '切换暖纸日间主题'" @click="toggleTheme"><icon-moon v-if="light" :size="18" :strokeWidth="1.7" /><icon-sun v-else :size="18" :strokeWidth="1.7" /></button>
     </div>
+    <workspacePicker v-if="compact" ref="workspaceDirectoryPicker" hideTrigger />
   </header>
 </template>
 
@@ -25,28 +33,37 @@ import { ref } from 'vue';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { ElMessage } from 'element-plus';
 import { useRoute } from 'vue-router';
-import { IconLayoutGrid, IconFolders, IconPhoto, IconVideo, IconMusic, IconBook, IconAdjustmentsHorizontal, IconSettings, IconMoon, IconSun } from '@tabler/icons-vue';
+import { IconLayoutGrid, IconFolders, IconChevronDown, IconPuzzle, IconAdjustmentsHorizontal, IconSettings, IconMoon, IconSun, IconRefresh } from '@tabler/icons-vue';
 import logoUrl from '@toonflow/assets/zeromuIcon.png';
 import { saveSettings } from '@/stores/settings';
 import transitionTheme from '@/lib/themeTransition';
-import taskButton from '@/components/taskButton.vue';
+import { openUpdateNotes } from '@/stores/updateNotes';
+import workspacePicker from '@/pages/home/workspacePicker.vue';
 
-const props = withDefaults(defineProps<{ light: boolean; creationPrompt?: string; compact?: boolean }>(), { creationPrompt: '', compact: false });
+const props = defineProps<{ light: boolean; compact?: boolean }>();
 const emit = defineEmits<{ settings: [panel: string] }>();
 const themeChanging = ref(false);
 const workspace = useWorkspaceStore();
 const route = useRoute();
+const openingWorkspace = ref(false);
+const workspaceDirectoryPicker = ref<InstanceType<typeof workspacePicker>>();
+async function chooseWorkspace() {
+  const picker = workspaceDirectoryPicker.value;
+  if (openingWorkspace.value || !picker) return;
+  openingWorkspace.value = true;
+  try {
+    const directory = await picker.chooseDirectory();
+    if (!directory || workspaceDirectoryPicker.value !== picker || directory === workspace.workspaceRoot?.directory) return;
+    await workspace.selectWorkspace(directory);
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '无法切换工作空间，请重试');
+  } finally { openingWorkspace.value = false; }
+}
 const navigation = [
   { path: '/canvas', label: '无限画布', icon: IconLayoutGrid },
-  { path: '/studio/image', label: '生图创作', icon: IconPhoto },
-  { path: '/studio/video', label: '视频创作', icon: IconVideo },
-  { path: '/studio/audio', label: '音频创作', icon: IconMusic },
-  { path: '/prompts', label: '提示词库', icon: IconBook },
+  { path: '/skills', label: '技能仓库', icon: IconPuzzle },
   { path: '/assets', label: '我的资产', icon: IconFolders },
 ];
-function destination(path: string) {
-  return path.startsWith('/studio/') && props.creationPrompt.trim() ? { path, query: { prompt: props.creationPrompt } } : path;
-}
 async function toggleTheme(event: MouseEvent) {
   if (themeChanging.value) return;
   themeChanging.value = true;
@@ -91,7 +108,17 @@ async function toggleTheme(event: MouseEvent) {
     }
     strong { font-size: 18px; font-weight: 600; line-height: 1; letter-spacing: .02em; white-space: nowrap; }
   }
-  .projectLocation { display: inline-flex; align-items: center; justify-self: start; gap: 8px; min-width: 0; max-width: 260px; color: var(--headerMuted); text-decoration: none; font-size: 12px; padding: 8px 10px; border-left: 1px solid var(--headerLine); span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } &:hover { color: var(--headerText); } }
+  .projectLocation {
+    display: inline-flex; align-items: center; justify-self: start; gap: 8px; min-width: 0; max-width: min(360px, 100%); min-height: 36px; padding: 0 12px; border: 0; border-left: 1px solid var(--headerLine); background: transparent; color: var(--headerText); font: inherit; cursor: pointer;
+    > svg { flex-shrink: 0; color: var(--indexAccent); }
+    .workspaceIdentity { display: flex; align-items: baseline; gap: 9px; min-width: 0;
+      .workspaceLabel { flex-shrink: 0; color: var(--headerMuted); font-size: 12px; line-height: 1.4; white-space: nowrap; }
+      .workspaceName { overflow: hidden; font-size: 13px; font-weight: 500; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+    }
+    .workspaceChevron { color: var(--headerMuted); }
+    &:hover:not(:disabled) { background: var(--headerHover); }
+    &:disabled { cursor: wait; opacity: .6; }
+  }
   .headerNavigation {
     display: flex; align-items: stretch; align-self: stretch; justify-self: center; width: max-content; max-width: 100%; min-width: 0; gap: 6px; margin: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
     &::-webkit-scrollbar { display: none; }
@@ -103,9 +130,13 @@ async function toggleTheme(event: MouseEvent) {
     }
   }
   .headerActions { display: flex; align-items: center; justify-self: end; gap: 4px;
-    button:not(.taskButton) { box-sizing: border-box; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: calc(var(--ui-radius, 8px) * 0.75); background: transparent; color: var(--headerMuted); cursor: pointer;
+    button:not(.updateNotesButton) { box-sizing: border-box; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: calc(var(--ui-radius, 8px) * 0.75); background: transparent; color: var(--headerMuted); cursor: pointer;
       &:hover { background: var(--headerHover); color: var(--headerText); }
       &:disabled { cursor: wait; }
+    }
+    .updateNotesButton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--headerLine); border-radius: calc(var(--ui-radius, 8px) * 0.75); background: transparent; color: var(--headerText); font: inherit; font-size: 12px; cursor: pointer;
+      &:hover { background: var(--headerHover); }
+      @media (pointer: coarse) { min-height: 44px; }
     }
   }
   @media (max-width: 1100px) {
@@ -118,9 +149,9 @@ async function toggleTheme(event: MouseEvent) {
   }
   @media (max-width: 600px) {
     .headerNavigation { justify-self: stretch; width: 100%; gap: 2px; a { padding-inline: 10px; &::after { left: 10px; right: 10px; } } }
-    .headerActions button:not(.taskButton) { width: 40px; height: 44px; }
+    .headerActions button:not(.updateNotesButton) { width: 40px; height: 44px; }
   }
-  @media (pointer: coarse) { .headerActions button:not(.taskButton) { width: 44px; height: 44px; } }
+  @media (pointer: coarse) { .headerActions button:not(.updateNotesButton) { width: 44px; height: 44px; } }
   &.compactHeader {
     --headerBg: var(--indexBg); --headerText: var(--indexText); --headerMuted: var(--indexMuted); --headerLine: var(--indexLine); --headerHover: var(--indexRaised);
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -131,8 +162,8 @@ async function toggleTheme(event: MouseEvent) {
     .headerBrand { gap: 8px; strong { font-size: 17px; } .brandMark { width: 28px; height: 28px; span { width: 23px; height: 23px; } } }
     .projectLocation { grid-column: 2; grid-row: 1; }
     .headerActions { grid-column: 3; grid-row: 1; }
-    :deep(.taskButton) { border-color: transparent; background: transparent; color: var(--headerText); }
-    @media (max-width: 600px) { padding-inline: 16px; }
+    @media (max-width: 600px) { padding-inline: 16px; gap: 10px; .projectLocation { gap: 6px; padding-inline: 7px; .workspaceChevron { display: none; } .workspaceIdentity { .workspaceLabel { color: var(--headerText); font-size: 11px; } .workspaceName { display: none; } } } }
+    @media (max-width: 360px) { padding-inline: 12px; gap: 8px; .projectLocation > svg { display: none; } }
   }
 }
 </style>

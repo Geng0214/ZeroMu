@@ -9,7 +9,7 @@ on:
         type: string
         required: true
       ref:
-        description: 留空使用当前选择的版本；ARM 签名要求与所选工作流版本为同一提交
+        description: 从 main 手动触发；留空使用工作流提交，签名不接受其他提交
         type: string
   # 零幕当前未配置 macOS 签名与公证 secrets，打 tag 即自动发布会白烧三平台 runner。
   # 需要发布时手动 workflow_dispatch；恢复自动触发前先补齐 MACOS_* secrets 与 G18 签名闭环。
@@ -89,7 +89,7 @@ jobs:
             if (names.length !== 1) throw new Error(`${label} 安装包数量应为 1，实际为 ${names.length}`);
             return names[0];
           };
-          const windows = findInstaller("Windows", name => name === `zeromu-${version}-Setup.exe`);
+          const windows = findInstaller("Windows x64", name => name === `zeromu-${version}-Setup.exe`);
           const macArm = findInstaller("macOS ARM64", name => name.endsWith(".dmg") && name.includes("arm64"));
           const macIntel = findInstaller("macOS x64", name => name.endsWith(".dmg") && name.includes("x64"));
           const baseUrl = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/releases/download/v${version}`;
@@ -101,7 +101,7 @@ jobs:
             "",
             "| 你的电脑 | 下载 |",
             "| --- | --- |",
-            `| 💻 Windows（64 位） | [⬇️ 下载 Windows 安装包](${download(windows)}) |`,
+            `| 💻 Windows x64 | [⬇️ 下载 Windows 安装程序](${download(windows)}) |`,
             `| 🍎 Mac（M 系列芯片） | [⬇️ 下载 M 系列 Mac 安装包](${download(macArm)}) |`,
             `| 🍎 Mac（Intel 芯片） | [⬇️ 下载 Intel Mac 安装包](${download(macIntel)}) |`,
             "",
@@ -109,7 +109,7 @@ jobs:
             "",
             "## 🚀 安装说明",
             "",
-            "- 💻 **Windows**：双击下载的安装包，按提示完成安装。",
+            "- 💻 **Windows**：运行下载的 Setup.exe。",
             "- 🍎 **Mac**：打开下载的安装包，将 `zeromu.app` 拖入“应用程序”，再从“应用程序”打开。",
             "",
             "M 系列 Mac 安装包已完成 Developer ID 签名与 Apple 公证。首次打开时，macOS 仍可能提示确认打开从互联网下载的应用。",

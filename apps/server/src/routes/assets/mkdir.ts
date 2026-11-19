@@ -7,8 +7,8 @@ import { success } from "@/lib/responseFormat";
 
 const router = Router();
 
-export default router.post("/", validateFields({ path: z.string().min(1).max(4096) }), async (req, res) => {
-  const root = await u.assets.getAssetsDirectory();
+export default router.post("/", validateFields({ directory: z.string().min(1).max(4096), path: z.string().min(1).max(4096) }), async (req, res) => {
+  const root = await u.assets.getAssetsDirectory(await u.workspace.resolveWorkspace(req, req.body.directory));
   const { directory, path } = await u.workspaceFile.resolveWorkspacePath(root, req.body.path);
   u.workspaceFile.protectWorkspaceRoot(directory, path);
   const release = u.workspaceFile.lockWorkspaceFiles([path]);

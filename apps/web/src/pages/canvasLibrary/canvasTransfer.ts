@@ -1,7 +1,7 @@
 import type { FlowExportObject } from '@vue-flow/core';
 import useWorkspaceFiles from '@/lib/workspaceFiles';
 import saveFile from '@/lib/saveFile';
-import { legacyProjectAssets } from '@/lib/projectPaths';
+import { legacyProjectAssets, projectLayoutVersion } from '@/lib/projectPaths';
 
 export type CanvasDocument = FlowExportObject & { toonflowCanvas: true; bundledAssets?: { path: string; base64: string }[] };
 
@@ -19,17 +19,15 @@ export function validCanvasName(value: string) {
     && !/[. ]$/.test(value.trim()) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(value.trim());
 }
 
-export const canvasTrashFolder = "zeromuTrash";
-
-// 画布 JSON 只有几 KB，删除时先移进工作空间的 zeromuTrash，避免一次误点就永久失去结构与文字。
-// ACT: 只留画布文件本身，不做还原界面，也不留素材；目录会随删除累积，需要腾空时由用户在文件管理器里清理。
-// 改名撞上同名目标时退回原来的直接删除，不让回收失败挡住用户本来要做的删除。
+// 回收文件随工作空间保存；移动失败时保留原画布。
 export async function trashCanvasFile(files: ReturnType<typeof useWorkspaceFiles>, path: string) {
-  const stamp = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
-  const target = `${canvasTrashFolder}/${stamp}-${path.replaceAll(/[\\/]/g, "-")}`;
-  await files.mkdir(canvasTrashFolder).catch(() => undefined);
-  try { await files.rename(path, target); return target; }
-  catch { await files.remove(path); return ""; }
+  const folder = await projectLayoutVersion(files.getDirectory()) === 3 ? "data/trash" : "zeromuTrash";
+  const target = `${folder}/canvas${Date.now()}${crypto.randomUUID().replaceAll("-", "")}.json`;
+  await files.mkdir(folder).catch((cause: { response?: { data?: { data?: { code?: string } } } }) => {
+    if (cause.response?.data?.data?.code !== "EEXIST") throw cause;
+  });
+  await files.rename(path, target);
+  return target;
 }
 
 function assetPath(value: string) {

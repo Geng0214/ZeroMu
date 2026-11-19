@@ -38,7 +38,7 @@ export function useCanvasTools(options: {
     nodeRevision: () => nodeRevision,
     edgeRevision: () => edgeRevision,
     canvases: () => options.menu().getCanvases(),
-    nodeTypes: () => options.nodeChoices.value,
+    nodeTypes: () => [...options.nodeChoices.value, { type: "smartEdit", label: "智能剪辑" }],
     nodeTools: getNodeTools,
   });
 
@@ -143,9 +143,9 @@ export function useCanvasTools(options: {
       }
       case "addNode": {
         const args = canvasSchemas.addNode.parse(request.args);
-        const type = options.availableNodes.value.find(node => node.type === args.type);
+        const type = args.type === "smartEdit" ? { type: "smartEdit", label: "智能剪辑" } : options.availableNodes.value.find(node => node.type === args.type);
         if (!type) throw new Error("节点类型未启用或加载失败，请先查询 getCanvas");
-        await options.loadNodes([type.type]);
+        if (type.type.startsWith("remote-")) await options.loadNodes([type.type]);
         signal.throwIfAborted();
         const id = crypto.randomUUID();
         flow.addNodes({ id, type: type.type, position: nodePosition(args.position), data: { ...newGenerationData(type.type), label: args.label ?? type.label } });

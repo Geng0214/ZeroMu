@@ -37,15 +37,17 @@
 import { computed, ref, watch } from "vue";
 import { useRouter, onBeforeRouteLeave } from "vue-router";
 import axios from "axios";
+import assetClient from "@/lib/assetClient";
 import type { LibraryImportOperation, LibraryImportPreview, ProjectRecord } from "@toonflow/server/production";
 import { mentionAssetType } from "@toonflow/server/agent/mentionSources";
 import workspacePicker from "@/pages/home/workspacePicker.vue";
 import { productionError, useProductionStore } from "@/stores/production";
 import { useWorkspaceStore } from "@/stores/workspace";
-const props = defineProps<{ modelValue: boolean; sourcePath?: string; initialDirectory?: string }>();
+const props = defineProps<{ modelValue: boolean; sourcePath?: string; sourceDirectory?: string; initialDirectory?: string }>();
 const emit = defineEmits<{ "update:modelValue": [value: boolean]; imported: [assetId: string, versionId: string] }>();
 const store = useProductionStore(); const workspace = useWorkspaceStore(); const router = useRouter();
 const headers = { "x-toonflow-workspace": "1" };
+const libraryDirectory = ref("");
 const directory = ref(""); const path = ref(""); const name = ref(""); const kind = ref<ProjectRecord["assets"][number]["kind"]>("image");
 const mode = ref<"new" | "version">("new"); const assetId = ref(""); const parentVersionId = ref("");
 const project = ref<ProjectRecord | null>(null); const pending = ref<LibraryImportOperation[]>([]);
@@ -63,9 +65,9 @@ watch(() => props.modelValue, async visible => {
   const request = ++epoch; loading.value = true;
   try {
     type Entry = { path: string; type: string; metadata?: { title?: string }; children?: Entry[] };
-    const { data } = await axios.get<{ data: { entries: Entry[] } }>("/api/assets/list");
+    const { data } = await assetClient.get<{ data: { directory: string; entries: Entry[] } }>("/api/assets/list", { params: { directory: props.sourceDirectory || undefined } });
     const flatten = (items: Entry[]): { path: string; title: string }[] => items.flatMap(item => item.type === "directory" ? flatten(item.children || []) : [{ path: item.path, title: item.metadata?.title || item.path.split("/").at(-1)! }]);
-    if (request === epoch) { assets.value = flatten(data.data.entries); setSourceDefaults(); }
+    if (request === epoch) { libraryDirectory.value = data.data.directory; assets.value = flatten(data.data.entries); setSourceDefaults(); }
   } catch (cause) { if (request === epoch) error.value = productionError(cause); }
   finally { if (request === epoch) { loading.value = false; await loadProject(); } }
 }, { immediate: true });
@@ -88,7 +90,7 @@ async function prepare() {
   if (!project.value || busy.value) return; const request = ++epoch; saving.value = true; error.value = ""; preview.value = undefined;
   try {
     const body = { directory: directory.value, expectedRevision: project.value.revision };
-    const input = { importId, createdAt, path: path.value, target: mode.value === "new" ? { mode: "new", kind: kind.value, name: name.value } : { mode: "version", assetId: assetId.value, parentVersionId: parentVersionId.value || undefined } };
+    const input = { importId, createdAt, libraryDirectory: libraryDirectory.value, path: path.value, target: mode.value === "new" ? { mode: "new", kind: kind.value, name: name.value } : { mode: "version", assetId: assetId.value, parentVersionId: parentVersionId.value || undefined } };
     const { data } = await axios.post<{ data: LibraryImportPreview }>(resuming.value ? "/api/production/library/preview" : "/api/production/library/prepare", { ...body, ...(resuming.value ? { operation: resumedInput.value } : { input }) }, { headers });
     if (request === epoch) preview.value = data.data;
   } catch (cause) { if (request === epoch) error.value = productionError(cause); }

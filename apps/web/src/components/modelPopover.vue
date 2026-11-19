@@ -18,9 +18,9 @@
           <icon-chevron-down :size="12" />
         </el-button>
       </template>
-      <el-form class="modelOptions" labelPosition="top">
+      <el-form v-if="modelChoices.length" class="modelOptions" labelPosition="top">
         <el-form-item label="模型">
-          <el-select v-model="selectedModel" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型" noDataText="请先在设置中添加模型">
+          <el-select v-model="selectedModel" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型">
             <template #prefix><modelIcon v-if="selectedModelChoice" :model="selectedModelChoice.modelId" :size="18" /></template>
             <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
               <el-option v-for="model in provider.models" :key="model.id" :label="model.label" :value="JSON.stringify([provider.id, model.id])">
@@ -37,6 +37,10 @@
           <el-segmented v-model="reasoningEffort" :options="reasoningOptions" :disabled="disabled" block aria-label="推理等级" />
         </fieldset>
       </el-form>
+      <div v-else class="modelEmpty">
+        <p>当前没有可用的文本模型。</p>
+        <el-button type="primary" @click="openSettings">打开模型配置</el-button>
+      </div>
     </el-popover>
   </div>
 </template>
@@ -50,7 +54,12 @@ import { customProviders, modelChoices } from "@/stores/settings";
 const selectedModel = defineModel<string>({ default: "" });
 const reasoningEffort = defineModel<string>("reasoningEffort", { default: "" });
 const props = withDefaults(defineProps<{ active?: boolean; disabled?: boolean }>(), { active: true, disabled: false });
+const emit = defineEmits<{ openSettings: [] }>();
 const visible = ref(false);
+function openSettings() {
+  visible.value = false;
+  emit("openSettings");
+}
 const reasoningOptions = [
   { label: "默认", value: "" },
   { label: "低", value: "low" },
@@ -105,6 +114,8 @@ watch(() => !props.active || props.disabled, close => { if (close) visible.value
 }
 
 .agentModelPopover {
+  .modelEmpty p { margin: 0 0 12px; }
+
   .modelOptions {
     .el-form-item {
       margin-bottom: 24px;

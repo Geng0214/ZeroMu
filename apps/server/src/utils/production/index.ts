@@ -1,20 +1,21 @@
-import { projectPath } from "@/utils/workspace/projectLayout";
+import { projectCanvasFolder, projectPath } from "@/utils/workspace/projectLayout";
 import { mkdir, readFile, readdir, lstat, copyFile, writeAtomic, open } from "@toonflow/file";
-import { basename, extname, join } from "node:path";
+import { basename, dirname, extname, join, relative } from "node:path";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { lockWorkspaceFiles, resolveWorkspacePath } from "@/utils/workspace/files";
+import { lockWorkspaceFiles, resolveWorkspacePath, renameWorkspaceFile } from "@/utils/workspace/files";
 import { operationSchema, projectSchema, versionSchema, type AssetVersion, type ProductionOperation, type ProjectRecord, type ProductionSelection } from "./schema";
 import { projectFileName, readProject } from "./format";
 import { getTask, listTasks } from "@/utils/media/tasks";
 import { applyDirectorOperation } from "./director";
-import { validateEdit } from "./edit";
+import { importEditSources, validateEdit } from "./edit";
 import { hasRunningBatch } from "./batches";
 import { applyImageEdit, existingImageEdit } from "./image";
 import { applyBackgroundRemoval, existingBackgroundRemoval } from "./backgroundRemoval";
 import { assetImpact, candidateReferenceState } from "./referenceState";
 import { existingFileRecovery, restoreVersionFile } from "./files";
 import { existingLibraryImport, importLibraryAsset } from "./library";
+import { isGeneratingMedia } from "@/utils/media/generation";
 
 export { readProject, assertProductionWrite } from "./format";
 export { operationSchema } from "./schema";
@@ -30,6 +31,41 @@ export { prepareLibraryImport, previewLibraryImport, pendingLibraryImports } fro
 const defaultOutput = { width: 1280, height: 720, frameRate: 24 };
 function invalid(message: string, status = 400): never { throw Object.assign(new Error(message), { status }); }
 const digest = (content: Uint8Array | string) => createHash("sha256").update(content).digest("hex");
+export async function renameWorkspaceEntry(directory: string, source: string, target: string) {
+  if (source === target) return;
+  const manifest = join(directory, projectPath(directory, projectFileName));
+  const release = lockWorkspaceFiles([source, target, manifest]);
+  try {
+    const original = await readProject(directory);
+    const from = relative(directory, source).replaceAll("\\", "/");
+    const to = relative(directory, target).replaceAll("\\", "/");
+    const matches = (path: string) => {
+      const key = process.platform === "win32" ? path.toLowerCase() : path;
+      const prefix = process.platform === "win32" ? from.toLowerCase() : from;
+      return key === prefix || key.startsWith(prefix + "/");
+    };
+    let changed = false;
+    const updated = original && JSON.parse(JSON.stringify(original, (key, value) => {
+      if (key !== "canvasId" || typeof value !== "string" || !matches(value)) return value;
+      changed = true;
+      return to + value.slice(from.length);
+    })) as ProjectRecord | null;
+    if (changed && (isGeneratingMedia(directory) || hasRunningBatch(directory)
+      || (await listTasks(directory)).runningCount > 0)) {
+      invalid("工作空间仍有媒体任务，请完成或取消任务后再移动画布", 409);
+    }
+    if (changed && updated && !/^(data\/trash|zeromuTrash)\//.test(to)) {
+      for (const canvas of updated.canvases) if (canvas.canvasId === to) canvas.name = basename(to).replace(/\.json$/i, "");
+    }
+    await renameWorkspaceFile(source, target);
+    try { if (changed && original && updated) await writeProjectRevision(directory, original, updated); }
+    catch (error) {
+      try { await renameWorkspaceFile(target, source); }
+      catch (rollback) { throw new AggregateError([error, rollback], "画布移动未完成且回滚失败，请保留文件并从制作记录备份恢复"); }
+      throw error;
+    }
+  } finally { release(); }
+}
 export function stableId(value: string) { const hash = digest(value).slice(0, 32); return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-5${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20)}`; }
 async function backupDirectory(directory: string, path = projectPath(directory, "projectBackups")) {
   const target = await resolveWorkspacePath(directory, path, true);
@@ -45,24 +81,27 @@ export async function readProjectFile(directory: string, path: string) {
 }
 
 export async function createProject(directory: string, name = basename(directory)) {
-  const release = lockWorkspaceFiles([join(directory, projectFileName)]);
+  const release = lockWorkspaceFiles([join(directory, projectPath(directory, projectFileName))]);
   try {
     const existing = await readProject(directory);
     if (existing) return existing;
     const project: ProjectRecord = { zeromuProject: true, schemaVersion: 1, projectId: crypto.randomUUID(), name, revision: 0, createdAt: Date.now(), updatedAt: Date.now(), canvases: [], sequences: [], shots: [], assets: [], assetVersions: [], candidates: [], adoptionHistory: [], directorBindings: [], directorShots: [], edits: [], exports: [], snapshots: [], storyboardDrafts: [] };
-    const entries = await readdir(directory, { withFileTypes: true });
+    const folder = projectCanvasFolder(directory);
+    const entries = await readdir(join(directory, folder), { withFileTypes: true });
     const backup = projectPath(directory, `projectBackups/baseline${crypto.randomUUID()}`);
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
-      const target = await resolveWorkspacePath(directory, entry.name);
+      const canvasId = `${folder ? `${folder}/` : ""}${entry.name}`;
+      const target = await resolveWorkspacePath(directory, canvasId);
       const handle = await open(target.path, "r");
       const header = Buffer.alloc(512);
       try { await handle.read(header, 0, 512, 0); } finally { await handle.close(); }
       if (!/"toonflowCanvas"\s*:\s*true/.test(header.toString("utf8"))) continue;
-      await copyFile(join(directory, entry.name), join(await backupDirectory(directory, backup), entry.name));
-      project.canvases.push({ canvasId: entry.name, name: entry.name.slice(0, -5) });
+      await copyFile(target.path, join(await backupDirectory(directory, backup), entry.name));
+      project.canvases.push({ canvasId, name: entry.name.slice(0, -5) });
     }
-    await writeAtomic(join(directory, projectFileName), JSON.stringify(projectSchema.parse(project), null, 2), { exclusive: true });
+    await mkdir(dirname(join(directory, projectPath(directory, projectFileName))), { recursive: true });
+    await writeAtomic(join(directory, projectPath(directory, projectFileName)), JSON.stringify(projectSchema.parse(project), null, 2), { exclusive: true });
     return project;
   } finally { release(); }
 }
@@ -84,7 +123,7 @@ export async function writeProjectRevision(directory: string, original: ProjectR
   if (Buffer.byteLength(content) > 20 * 1024 * 1024) invalid("制作记录超过 20 MB 上限，请把作品分到不同的工作空间；原记录保持完整", 413);
   await backupDirectory(directory);
   await writeAtomic(join(directory, projectPath(directory, "projectBackups"), `revision${original.revision}${crypto.randomUUID()}.json`), JSON.stringify(original, null, 2), { exclusive: true });
-  await writeAtomic(join(directory, projectFileName), content);
+  await writeAtomic(join(directory, projectPath(directory, projectFileName)), content);
   return checked.data;
 }
 
@@ -178,7 +217,7 @@ function mergeRestored(project: ProjectRecord, restored: ProjectRecord) {
 
 export async function updateProject(directory: string, expectedRevision: number, value: unknown) {
   const operation = operationSchema.parse(value);
-  const release = lockWorkspaceFiles([join(directory, projectFileName)]);
+  const release = lockWorkspaceFiles([join(directory, projectPath(directory, projectFileName))]);
   try {
     const existing = await readProject(directory);
     if (!existing) invalid("请先建立制作记录", 404);
@@ -201,6 +240,12 @@ export async function updateProject(directory: string, expectedRevision: number,
     const findVersion = (id: string) => { const version = project.assetVersions.find(item => item.versionId === id); if (!version) invalid("素材版本不存在", 404); return version; };
     let resultId: string | undefined;
     switch (operation.type) {
+      case "importEditSources": {
+        const result = await importEditSources(directory, project, operation);
+        if (result.unchanged) return { project, resultId: result.sequenceId };
+        resultId = result.sequenceId;
+        break;
+      }
       case "importLibraryAsset": resultId = await importLibraryAsset(directory, project, operation); break;
       case "restoreVersionFile": resultId = await restoreVersionFile(directory, project, operation); break;
       case "editImageCandidate": resultId = await applyImageEdit(directory, project, operation); break;

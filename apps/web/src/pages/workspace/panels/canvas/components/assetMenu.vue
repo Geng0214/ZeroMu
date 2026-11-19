@@ -27,16 +27,18 @@
 import { translate } from "@toonflow/i18n/vue";
 import { computed, nextTick, ref, shallowRef } from "vue";
 import axios from "axios";
+import assetClient from "@/lib/assetClient";
 import saveFile from "@/lib/saveFile";
 import { ElMessage, ElMessageBox, type DropdownInstance } from "element-plus";
 import { IconChevronRight, IconFolder, IconFolderPlus } from "@tabler/icons-vue";
 
 type AssetEntry = { name: string; path: string; type: "file" | "directory"; children?: AssetEntry[] };
-const props = defineProps<{ entries: AssetEntry[] }>();
+const props = defineProps<{ entries: AssetEntry[]; directory: string }>();
 const emit = defineEmits<{ changed: [path?: string, target?: string] }>();
 const menu = ref<DropdownInstance>();
 const menuAnchor = shallowRef({ getBoundingClientRect: () => new DOMRect() });
 const activeEntry = shallowRef<AssetEntry>();
+let menuDirectory = "";
 const moveVisible = ref(false);
 const visible = ref(false);
 const busy = ref(false);
@@ -60,6 +62,7 @@ async function openMenu(event: MouseEvent, entry: AssetEntry) {
   menu.value?.handleClose();
   moveVisible.value = false;
   activeEntry.value = entry;
+  menuDirectory = props.directory;
   const target = event.currentTarget as HTMLElement;
   const rect = event.type === "contextmenu" ? new DOMRect(event.clientX, event.clientY, 0, 0) : target.getBoundingClientRect();
   menuAnchor.value = { getBoundingClientRect: () => rect };
@@ -77,27 +80,29 @@ function showError(error: unknown) {
   ElMessage.error(axios.isAxiosError<{ message: string }>(error) ? error.response?.data.message || error.message : (error as Error).message);
 }
 
-async function relocate(entry: AssetEntry, target: string) {
+async function relocate(entry: AssetEntry, target: string, directory = menuDirectory) {
   busy.value = true;
   try {
-    await axios.post("/api/assets/rename", { path: entry.path, target });
+    await assetClient.post("/api/assets/rename", { directory, path: entry.path, target });
     emit("changed", entry.path, target);
   } finally {
     busy.value = false;
   }
 }
 
-async function moveTo(directory: string) {
+async function moveTo(folder: string) {
+  const directory = menuDirectory;
   const entry = activeEntry.value!;
   closeMenu();
   try {
-    await relocate(entry, directory === "." ? entry.name : directory + "/" + entry.name);
+    await relocate(entry, folder === "." ? entry.name : folder + "/" + entry.name, directory);
   } catch (error) {
     showError(error);
   }
 }
 
 async function createMoveFolder() {
+  const directory = menuDirectory;
   const entry = activeEntry.value!;
   closeMenu();
   try {
@@ -110,8 +115,8 @@ async function createMoveFolder() {
       cancelButtonText: "取消",
     });
     const name = value.trim();
-    await axios.post("/api/assets/mkdir", { path: name });
-    await relocate(entry, name + "/" + entry.name);
+    await assetClient.post("/api/assets/mkdir", { directory, path: name });
+    await relocate(entry, name + "/" + entry.name, directory);
   } catch (error) {
     showError(error);
     emit("changed");
@@ -123,12 +128,13 @@ async function handleCommand(command: string) {
     moveVisible.value = true;
     return;
   }
+  const directory = menuDirectory;
   const entry = activeEntry.value!;
   const parent = parentPath.value;
   closeMenu();
   try {
     if (command === "download") {
-      await saveFile(() => axios.get<Blob>("/api/assets/read", { params: { path: entry.path, download: true }, responseType: "blob" }).then(({ data }) => data), entry.name);
+      await saveFile(() => assetClient.get<Blob>("/api/assets/read", { params: { directory, path: entry.path, download: true }, responseType: "blob" }).then(({ data }) => data), entry.name);
     }
     if (command === "rename") {
       const { value } = await ElMessageBox.prompt("名称", "重命名", {
@@ -139,13 +145,13 @@ async function handleCommand(command: string) {
         confirmButtonText: "保存",
         cancelButtonText: "取消",
       });
-      await relocate(entry, parent === "." ? value.trim() : parent + "/" + value.trim());
+      await relocate(entry, parent === "." ? value.trim() : parent + "/" + value.trim(), directory);
     }
     if (command === "delete") {
       await ElMessageBox.confirm("确定删除“" + entry.name + "”？", "删除素材", { type: "warning", confirmButtonText: "删除", cancelButtonText: "取消" });
       busy.value = true;
       try {
-        await axios.delete("/api/assets/remove", { data: { path: entry.path } });
+        await assetClient.delete("/api/assets/remove", { data: { directory, path: entry.path } });
         emit("changed", entry.path);
       } finally {
         busy.value = false;

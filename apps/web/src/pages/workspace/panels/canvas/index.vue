@@ -67,6 +67,9 @@
           :error="nodeErrors[type]"
           :loading="nodeLoads.has(type) || (nodeListLoading && !nodeTypes[type] && !nodeErrors[type])" />
       </template>
+      <template v-for="type in unavailableNodeTypes" :key="type" #[`node-${type}`]="nodeProps">
+        <remoteNode v-bind="nodeProps" retired />
+      </template>
       <background v-if="canvasAppearance.grid !== 'blank'" :gap="32" :variant="canvasAppearance.grid === 'dots' ? BackgroundVariant.Dots : BackgroundVariant.Lines" :patternColor="canvasAppearance.grid === 'dots' ? 'var(--el-border-color-darker)' : 'var(--canvasGridColor)'" :lineWidth=".5" :size="1" />
       <canvasMenu ref="canvasMenuRef" v-model:canvasId="canvasId" :directory="project?.directory" :initialCanvasId="initialCanvasId" :activateCanvas="activateCanvas" :flushSave="flushCanvases ?? flushCanvasSave" :saveStatus="saveStatus" @loaded="rememberCanvasSnapshot" @retrySave="flushCanvasSave().catch(() => {})">
         <template #elements><canvasElements :flowId="runtimeKey" :directory="project?.directory" /></template>
@@ -75,7 +78,7 @@
         ref="canvasControlsRef"
         v-model:snapEnabled="snapEnabled"
         v-model:showEdges="showEdges"
-        v-model:libraryVisible="libraryVisible"
+        v-model:assetsVisible="assetsVisible"
         :canvasId="canvasId"
         :directory="project?.directory"
         :batchHistory="canvasHistory.batch"
@@ -91,7 +94,6 @@
         @splitImage="openImageSplit"
         @update:showEdges="edgeDisconnect = undefined">
         <template #assets><assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" /></template>
-        <template #prompts><canvasPrompts :disabled="!canvasReady" :contextKey="JSON.stringify([project?.directory, canvasId])" @usePrompt="addQuickNode('remote-textNode', $event)" /></template>
       </canvasControls>
       <nodeMenu
         :key="JSON.stringify(['nodeMenu', project?.directory, canvasId])"
@@ -179,7 +181,6 @@ import canvasMenu from "./components/canvasMenu.vue";
 import canvasControls from "./components/canvasControls.vue";
 import canvasEdge from "./components/canvasEdge.vue";
 import canvasElements from "./components/canvasElements.vue";
-import canvasPrompts from "./components/canvasPrompts.vue";
 import { newGenerationData } from "@/lib/creationPreferences";
 import assetLibrary from "./components/assetLibrary.vue";
 import groupNode from "./components/groupNode.vue";
@@ -188,7 +189,7 @@ import selectionToolbar from "./components/selectionToolbar.vue";
 import nodeSearch from "./components/nodeSearch.vue";
 import { finishGroupDrag, getSelectionTree } from "./selectionNodes";
 import { isNodeOutput, type NodeOutput } from "@toonflow/nodes-scaffold/values";
-import type { NodeConnectionFeedback, NodeHandle } from "@toonflow/nodes-scaffold/connection";
+import type { NodeConnectionFeedback } from "@toonflow/nodes-scaffold/connection";
 import { useNodeEvent } from "@toonflow/nodes-scaffold/nodeEvent";
 import { useNodeToolsContext } from "@toonflow/nodes-scaffold/nodeTools";
 import { useWorkspaceStore } from "@/stores/workspace";
@@ -258,6 +259,9 @@ const nodeListLoading = ref(true);
 const remoteNodeTypes = computed(() => [
   ...new Set(flow.nodes.value.map((item) => item.type).filter((type): type is string => !!type?.startsWith("remote-"))),
 ]);
+// 旧画布中未注册的节点使用通用状态卡，保留节点数据、已有输出与连线。
+const unavailableNodeTypes = computed(() => Object.entries(flow.getNodeTypes.value)
+  .filter(([type, component]) => typeof component === "string" && !type.startsWith("remote-")).map(([type]) => type));
 let loadRequest = 0;
 const snapEnabled = ref(false);
 const zoomKeyPressed = ref(false);
@@ -272,11 +276,7 @@ let pendingZoom: { factor: number; point?: XYPosition; event: Event } | undefine
 const isDesktop = new URLSearchParams(window.location.search).get("desktop") === "1";
 let copyingNodes = false;
 const showEdges = ref(true);
-const libraryVisible = ref<"assets" | "prompts" | "">("");
-const assetsVisible = computed({
-  get: () => libraryVisible.value === "assets",
-  set: visible => { libraryVisible.value = visible ? "assets" : libraryVisible.value === "assets" ? "" : libraryVisible.value; },
-});
+const assetsVisible = ref(false);
 const assetLibraryRef = ref<InstanceType<typeof assetLibrary>>();
 const edgeDisconnect = ref<{ id: string; x: number; y: number }>();
 const selectedEdgeId = ref("");
@@ -310,6 +310,10 @@ provide("copyNodeToClipboard", (node: Parameters<typeof copyNodeToClipboard>[0])
 provide("retainNodeFiles", true);
 provide("nodeGenerationDisabled", nodeFramePilot);
 provide("nodeCanvasActive", computed(() => props.active));
+provide("loadNodeTypes", async (types: string[]) => {
+  if (types.some(type => !availableNodes.value.some(item => item.type === type))) throw new Error("所需媒体节点未启用");
+  await loadNodeTypes(types);
+});
 provide("selectionConnection", shallowRef<NodeConnectionFeedback>());
 provide("saveNodeToAssets", (label: string, outputs: { label: string; output: NodeOutput }[]) => assetLibraryRef.value?.openSave(label, outputs));
 let canvasController = new AbortController();
@@ -330,7 +334,7 @@ const canvasCalls = ref(0);
 function getCanvasContext() {
   if (!canvasId.value) return;
   const context = createCanvasContext(canvasId.value, canvasController.signal, workspaceController.signal);
-  return { ...context, get tools() { return context.tools; }, async call(...args: Parameters<CanvasContext["call"]>) {
+  return { ...context, signal: canvasController.signal, get tools() { return context.tools; }, async call(...args: Parameters<CanvasContext["call"]>) {
     canvasCalls.value++;
     try { return await context.call(...args); }
     finally { canvasCalls.value--; }
@@ -444,7 +448,8 @@ async function applyProductionSelection(selection: ProductionSelection, director
   await flushCanvasSave();
 }
 function hasProductionSelection(nodeId: string, candidateId: string) { return flow.findNode(nodeId)?.data.productionSelection?.candidateId === candidateId; }
-defineExpose({ canvasId, canvasReady, getCanvasContext, readDocumentNode, saveDocumentNode, flushSave: flushCanvasSave, cancelSave: cancelCanvasSave,
+defineExpose({ canvasId, canvasReady, getCanvasContext, flushSave: flushCanvasSave, cancelSave: cancelCanvasSave,
+  async openOverview(id?: string) { if (!canvasMenuRef.value) throw new Error("画布菜单尚未就绪"); return canvasMenuRef.value.openOverview(id); },
   applyProductionSelection, hasProductionSelection, openDirectorSource,
   getMentionNodes: () => flow.nodes.value, findMentionNode: flow.findNode,
   getRetainedNodes: canvasHistory.getRetainedNodes,
@@ -453,100 +458,6 @@ defineExpose({ canvasId, canvasReady, getCanvasContext, readDocumentNode, saveDo
     && flow.getNodes.value.every(node => node.type === "canvasGroup" || useNodeEvent(node.id, flow).emit("canUnload")); },
   get saveBusy() { return savePaused; }, get loadError() { return canvasMenuRef.value?.loadError ?? ""; },
 });
-
-type DocumentNodeData = { label?: string; handles?: NodeHandle[]; outputs?: Record<string, NodeOutput | undefined>; textPath?: string };
-
-function checkDocumentDirectory(directory: string) {
-  if (!directory || directory !== project.value?.directory) throw new Error("工作目录已切换，请重新打开节点");
-}
-
-function documentHandles(node: Node<DocumentNodeData>) {
-  const handles = node.data?.handles;
-  if (Array.isArray(handles) && handles.length) {
-    return handles.filter(
-      (handle) =>
-        handle &&
-        typeof handle.id === "string" &&
-        handle.type === "source" &&
-        (Array.isArray(handle.dataType) ? handle.dataType.includes("STRING") : handle.dataType === "STRING")
-    );
-  }
-  return Object.entries(node.data?.outputs ?? {}).flatMap(([id, output]) => (output?.dataType === "STRING" ? [{ id, label: id }] : []));
-}
-
-async function readDocumentCanvas(directory: string, canvasPath: string, nodeId: string) {
-  checkDocumentDirectory(directory);
-  const files = useWorkspaceFiles(directory);
-  const canvas = await files.readJson<{ toonflowCanvas?: boolean; nodes?: Node<DocumentNodeData>[] }>(canvasPath);
-  checkDocumentDirectory(directory);
-  if (canvas?.toonflowCanvas !== true || !Array.isArray(canvas.nodes)) throw new Error("文件不是有效画布");
-  const node = canvas.nodes.find((item) => item && item.id === nodeId);
-  if (!node) throw new Error("节点已删除，请刷新文件树");
-  if (node.data !== undefined && (!node.data || typeof node.data !== "object" || Array.isArray(node.data))) throw new Error("节点数据无效");
-  const liveNode = canvasId.value === canvasPath ? findNode(nodeId) : undefined;
-  if (canvasId.value === canvasPath && !liveNode) throw new Error("节点已删除，请刷新文件树");
-  const textPath = node.data?.textPath;
-  if (
-    textPath !== undefined &&
-    (typeof textPath !== "string" ||
-      !textPath.trim() ||
-      /^(?:[a-z][a-z\d+.-]*:|[\\/])/i.test(textPath) ||
-      textPath.includes("\0") ||
-      textPath.split(/[\\/]/).includes(".."))
-  )
-    throw new Error("文本文件路径必须位于工作区内");
-  return { files, canvas, node, liveNode, textPath };
-}
-
-async function readDocumentNode(directory: string, canvasPath: string, nodeId: string) {
-  checkDocumentDirectory(directory);
-  await flushCanvasSave();
-  const { files, node, liveNode, textPath } = await readDocumentCanvas(directory, canvasPath, nodeId);
-  const source = liveNode ?? node;
-  const handles = documentHandles(source);
-  if (!handles.length) throw new Error("节点没有文本输出，请刷新文件树");
-  const storedText = textPath === undefined ? undefined : await files.readText(textPath);
-  checkDocumentDirectory(directory);
-  return {
-    label: typeof source.data?.label === "string" ? source.data.label : nodeId,
-    outputs: handles.map((handle) => {
-      const output = source.data?.outputs?.[handle.id];
-      return {
-        id: handle.id,
-        label: handle.label || handle.id,
-        text: output?.dataType === "STRING" && typeof output.value === "string" ? output.value : storedText ?? "",
-      };
-    }),
-  };
-}
-
-async function saveDocumentNode(directory: string, canvasPath: string, nodeId: string, handleId: string, text: string) {
-  checkDocumentDirectory(directory);
-  await flushCanvasSave(async () => {
-    const { files, canvas, node, liveNode, textPath } = await readDocumentCanvas(directory, canvasPath, nodeId);
-    if (!documentHandles(liveNode ?? node).some((handle) => handle.id === handleId)) throw new Error("文本输出已删除，请重新打开节点");
-    if (liveNode?.type === "remote-textNode") {
-      await getNodeTools().call({ nodeId, name: "node:setText", args: { text } }, canvasController.signal);
-      checkDocumentDirectory(directory);
-    }
-    if (textPath !== undefined) {
-      if (liveNode?.type !== "remote-textNode") await files.write(textPath, text);
-    } else {
-      const data = (node.data ??= {});
-      const output = data.outputs?.[handleId];
-      if (output?.dataType === "STRING") output.value = text;
-      else (data.outputs ??= {})[handleId] = { dataType: "STRING", value: text };
-      await files.writeJson(canvasPath, canvas);
-    }
-    checkDocumentDirectory(directory);
-    if (liveNode && canvasId.value === canvasPath && findNode(nodeId) === liveNode) {
-      const output = liveNode.data.outputs?.[handleId];
-      if (output?.dataType === "STRING") output.value = text;
-      else if (textPath === undefined) (liveNode.data.outputs ??= {})[handleId] = { dataType: "STRING", value: text };
-    }
-    canvasMenuRef.value?.syncDocumentNode(canvasPath, nodeId, handleId, text, textPath === undefined);
-  });
-}
 
 function showEdgeDisconnect({ event, edge }: EdgeMouseEvent) {
   if (!(event instanceof MouseEvent)) return;
@@ -609,14 +520,14 @@ function centerPosition() {
   const rect = flow.vueFlowRef.value?.getBoundingClientRect();
   return rect ? screenToFlowCoordinate({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }) : { x: 0, y: 0 };
 }
-async function addQuickNode(type: string, text?: string) {
+async function addQuickNode(type: string) {
   const option = availableNodes.value.find(item => item.type === type);
   if (!option || !canvasReady.value) return;
   await canvasHistory.batch(async () => {
     const id = crypto.randomUUID();
     flow.removeSelectedElements();
     const position = centerPosition();
-    addNodes({ id, type, position: { x: position.x - 160, y: position.y - 100 }, data: { ...newGenerationData(type), label: option.label, ...(text ? { outputs: { text: { dataType: 'STRING', value: text } } } : {}) } });
+    addNodes({ id, type, position: { x: position.x - 160, y: position.y - 100 }, data: { ...newGenerationData(type), label: option.label } });
     await nextTick();
     const created = flow.findNode(id);
     if (created) flow.addSelectedNodes([created]);
@@ -657,6 +568,7 @@ let saveCancelled = false;
 let changedWhilePaused = false;
 let saveRevision = 0;
 let savedSnapshotKey = "";
+let savedDiskText = "";
 const saveStatus = ref("已保存");
 const canvasDirty = ref(false);
 const pendingCanvasSaves = new Map<string, {
@@ -678,8 +590,9 @@ function getCanvasSnapshot() {
   }
   return snapshot;
 }
-function rememberCanvasSnapshot() {
+function rememberCanvasSnapshot(text: string) {
   savedSnapshotKey = JSON.stringify(getCanvasSnapshot());
+  savedDiskText = text;
 }
 function backupCanvas(snapshot?: ReturnType<typeof toObject>) {
   if (!canvasDirty.value || !project.value?.directory || !canvasId.value) return;
@@ -708,7 +621,10 @@ const saveCanvas = debounce((directory: string, fileName: string) => {
       const snapshotKey = JSON.stringify(snapshot);
       // ACT: 在串行写队列中比较，保留慢写期间再次编辑或撤回到原内容的保存。
       if (snapshotKey !== savedSnapshotKey) {
-        await useWorkspaceFiles(directory).writeJson(fileName, { toonflowCanvas: true, nodes: snapshot.nodes, edges: snapshot.edges, viewport: snapshot.viewport });
+        const content = `${JSON.stringify({ toonflowCanvas: true, nodes: snapshot.nodes, edges: snapshot.edges, viewport: snapshot.viewport }, null, 2)}\n`;
+        await useWorkspaceFiles(directory).write(fileName, content, false, undefined, savedDiskText);
+        savedDiskText = content;
+        canvasMenuRef.value?.rememberSavedText(fileName, content);
         savedSnapshotKey = snapshotKey;
       }
       saveError = undefined;
@@ -848,7 +764,7 @@ watch(
 
 // ACT: 切换显示面板不会卸载画布；仅清理交互，不中断本轮工具调用。
 watch(() => props.active, (active) => {
-  if (!active) { libraryVisible.value = ""; splitRequest.value = undefined; }
+  if (!active) { assetsVisible.value = false; splitRequest.value = undefined; }
   edgeDisconnect.value = undefined;
   dragCopy = undefined;
   pointerPosition = undefined;
@@ -981,7 +897,7 @@ async function pasteClipboardNode(position: { x: number; y: number }, command?: 
     const snapshot = await readClipboardNodes(command ?? (await readClipboardText()), directory);
     if (canvasSignal.aborted) return false;
     if (!snapshot) throw new Error("剪贴板中没有可粘贴的节点命令");
-    if (snapshot.nodes.some(node => node.type !== "canvasGroup" && node.type !== "smartEdit" && !availableNodes.value.some(item => item.type === node.type))) {
+    if (snapshot.nodes.some(node => !["canvasGroup", "smartEdit"].includes(node.type ?? "") && !availableNodes.value.some(item => item.type === node.type))) {
       throw new Error("请先安装并启用对应的节点插件");
     }
     const ids = new Map(snapshot.nodes.map(node => [node.id, crypto.randomUUID()]));

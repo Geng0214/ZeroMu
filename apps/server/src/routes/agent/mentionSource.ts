@@ -9,6 +9,7 @@ const shape = {
   operation: z.enum(["canvases", "nodes", "outputs", "selectCanvas", "assets", "selectAsset"]),
   directory: z.string().min(1).max(4096), canvasId: z.string().min(1).max(4096).optional(),
   nodeId: z.string().min(1).max(256).optional(), outputId: z.string().min(1).max(256).optional(),
+  libraryDirectory: z.string().min(1).max(4096).optional(),
   path: z.string().max(4096).optional(), query: z.string().max(200).optional(), cursor: z.string().max(4096).optional(),
   limit: z.coerce.number().int().min(1).max(50).optional(),
 };
@@ -26,7 +27,8 @@ export default router.get("/", validateFields(shape, "query"), async (req, res) 
     else if (args.operation === "assets") result = await u.mentionFiles.queryMentionAssets({ ...options, path: args.path });
     else if (args.operation === "selectAsset") {
       if (!args.path) throw Object.assign(new Error("请选择素材"), { status: 400 });
-      result = await u.mentionFiles.selectMentionAsset(args.path);
+      if (!args.libraryDirectory) throw Object.assign(new Error("请重新选择素材来源"), { status: 400 });
+      result = await u.mentionFiles.selectMentionAsset(args.path, await u.workspace.resolveWorkspace(req, args.libraryDirectory));
     } else {
       if (!args.canvasId) throw Object.assign(new Error("请选择画布"), { status: 400 });
       if (args.operation === "nodes") result = await u.mentionFiles.queryStoredMentionNodes(directory, args.canvasId, options);

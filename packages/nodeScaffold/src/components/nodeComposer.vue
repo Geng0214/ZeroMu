@@ -1,7 +1,7 @@
 <template>
   <div class="nodeComposer">
     <teleport :to="expandedTarget || 'body'" :disabled="!expanded || !expandedTarget">
-      <section class="composerBody nodrag nopan nowheel" :class="{ expandedComposer: expanded }" :aria-label="title"
+      <section class="composerBody nodrag nopan nowheel" :class="{ expandedComposer: expanded, noReference: !referenceCount }" :aria-label="title"
         @pointerdown.stop @mousedown.stop @dblclick.stop @keydown.stop @wheel.stop>
         <div class="composerHeader">
           <span v-if="referenceCount" class="referenceLabel">参考 <span>{{ referenceCount }}</span></span>
@@ -34,6 +34,7 @@ const expandedTarget = ref<HTMLElement>();
 <style scoped lang="scss">
 .composerBody {
   --reference-size: 60px;
+  position: relative;
   box-sizing: border-box;
   container-type: inline-size;
   min-width: 0;
@@ -75,6 +76,22 @@ const expandedTarget = ref<HTMLElement>();
     }
     :deep(.promptInput) { --chat-text-placeholder: var(--el-text-color-secondary); --chat-box: transparent; }
   }
+  // 没有参考图时头部只剩一个展开按钮，不占整行：浮到编辑区右上角，编辑区右侧留 34px 避让文字。
+  &.noReference {
+    .composerHeader {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 1;
+      min-height: 0;
+      margin: 0;
+    }
+    .composerEditor {
+      :deep(.el-textarea__inner),
+      :deep(.chat-rich-text > [contenteditable]),
+      :deep(.chat-placeholder-wrap) { padding-right: 34px; }
+    }
+  }
   .composerHint {
     color: var(--el-text-color-secondary);
     font-size: 12px;
@@ -87,23 +104,43 @@ const expandedTarget = ref<HTMLElement>();
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 12px;
+    gap: 6px 8px;
     margin-top: 20px;
     :deep(.modelSelect) {
-      width: 210px;
+      width: 190px;
       max-width: calc(100% - 56px);
       min-width: 0;
-      .el-select__wrapper { gap: 6px; padding: 6px; box-shadow: none; background: transparent; }
+      .el-select__wrapper { gap: 6px; padding: 4px 6px; box-shadow: none; background: transparent; }
       .is-focused { box-shadow: 0 0 0 1px var(--el-color-primary) inset; }
     }
-    :deep(.settingsButton) {
-      height: 34px;
+    // 底部每个参数入口都是同一种「文字 + 图标 + 下拉箭头」的轻量按钮，悬停才浮出底色。
+    :deep(.settingsButton),
+    :deep(.modeButton) {
+      height: 30px;
       max-width: 100%;
       margin: 0;
-      padding: 6px 8px;
+      padding: 0 6px;
+      border-radius: var(--el-border-radius-base);
+      color: var(--el-text-color-regular);
       font-size: 13px;
+      font-weight: 400;
       > span { min-width: 0; gap: 6px; }
-      > span > span:not(.ratioShape) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      > span > span:not(.ratioShape) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      &:hover:not(.is-disabled) { background: var(--el-fill-color-light); color: var(--el-text-color-primary); }
+    }
+    // 分隔线与右侧动作组由各节点写在 footer 插槽里，必须用 :deep 才能命中插槽内容。
+    :deep(.footerDivider) {
+      flex: none;
+      width: 1px;
+      height: 14px;
+      margin: 0 2px;
+      background: var(--el-border-color);
+    }
+    :deep(.footerActions) {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
     }
     :deep(.sendButton) {
       flex: 0 0 40px;
@@ -111,7 +148,7 @@ const expandedTarget = ref<HTMLElement>();
       height: 40px;
       margin: 0 0 0 auto;
       padding: 0;
-      border-radius: calc(var(--ui-radius, 8px) * 1.5);
+      border-radius: 50%;
       --el-button-bg-color: var(--el-text-color-primary);
       --el-button-border-color: transparent;
       --el-button-text-color: var(--el-bg-color);
@@ -123,8 +160,9 @@ const expandedTarget = ref<HTMLElement>();
     :deep(.el-button:focus-visible) { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
     @container (max-width: 420px) {
       :deep(.modelSelect) { width: calc(100% - 56px); order: 0; }
-      :deep(.sendButton) { order: 1; }
-      :deep(.settingsButton) { order: 2; }
+      :deep(.footerActions) { order: 1; margin-left: 0; }
+      :deep(.sendButton) { order: 2; }
+      :deep(.settingsButton), :deep(.modeButton) { order: 3; }
     }
   }
   &.expandedComposer {

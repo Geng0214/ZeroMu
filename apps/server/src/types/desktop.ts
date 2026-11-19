@@ -1,6 +1,10 @@
 export type PluginInstallType = "node" | "tool" | "skill" | "provider" | "agent";
 export type PluginInstallRequest = { type: PluginInstallType; url: string; fileName: string };
 
+export type LocalModelSelectionKind = "image" | "video" | "textEncoder" | "vae";
+export type LocalModelSelection = { id: string; name: string };
+export type LocalModelAddInput = { type: "image" | "video"; modelId: string; textEncoderId?: string; vaeId?: string };
+
 export type desktopUpdateAttempt = {
   attemptId: string;
   runtimeId: string;
@@ -38,6 +42,12 @@ export interface DesktopRuntime {
   readClipboardText(): string | null;
   writeClipboardText(text: string): void;
   selectProviderFile(): Promise<string | null>;
+  selectLocalModelFile(kind: LocalModelSelectionKind): Promise<LocalModelSelection | null>;
+  addLocalModel(input: LocalModelAddInput): Promise<{
+    model: { id: string; label: string; type: "image" | "video" };
+    apiUrl: string;
+    apiKey: string;
+  }>;
   selectDirectory(): Promise<string | null>;
   selectSaveFile(fileName: string): Promise<string | null>;
   saveFile(token: string, content: Uint8Array): Promise<boolean>;

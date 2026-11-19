@@ -1,4 +1,4 @@
-import { locale } from "@toonflow/i18n/vue";
+import { locale, supportedLocales } from "@toonflow/i18n/vue";
 import { onScopeDispose, shallowRef, watch, type WatchSource } from "vue";
 import { useRouter } from "vue-router";
 import type { NodeToolInfo } from "@toonflow/tools-scaffold/runtime";
@@ -8,11 +8,14 @@ import { useWorkspaceStore } from "@/stores/workspace";
 
 type ControlCall = { type: "call"; callId: string; name: string; args: Record<string, unknown>; directory?: string };
 type WorkspaceControl = {
-  getState(): { directory: string | null; canvasId: string | null; panel: string; tools: NodeToolInfo[]; document?: unknown };
+  getState(): { directory: string | null; canvasId: string | null; panel: string; tools: NodeToolInfo[] };
   call(request: ControlCall, signal: AbortSignal): Promise<unknown>;
   flushSave(): Promise<void>;
+  openOverview?(canvasId?: string): Promise<unknown>;
 };
 const workspaceControl = shallowRef<WorkspaceControl>();
+export const settingsOpenRequest = shallowRef(0);
+export const settingsDialogState = shallowRef({ visible: false, panel: "ui" });
 
 export function registerWorkspaceControl(control: WorkspaceControl) {
   workspaceControl.value = control;
@@ -50,6 +53,7 @@ export function useMcpControl() {
     directory: null, canvasId: null, panel: router.currentRoute.value.path.slice(1), tools: [] as NodeToolInfo[],
     ...workspaceControl.value?.getState(),
     projectList: workspaceStore.projectList,
+    ui: { route: router.currentRoute.value.path, language: locale.value, languages: supportedLocales.map(item => item.code), settings: settingsDialogState.value },
   });
   watch(() => workspaceStore.project?.directory, () => {
     for (const controller of calls.values()) controller.abort(new Error("工作区已切换，本次调用已停止"));
@@ -121,6 +125,19 @@ export function useMcpControl() {
             }
             window.dispatchEvent(new CustomEvent("toonflow:plugin-installed", { detail: { type, name: typeof name === "string" ? name : "" } }));
             result = { refreshed: true };
+          } else if (request.name === "openAppPanel") {
+            const panel = request.args.panel;
+            if (panel === "settings") { settingsOpenRequest.value++; await new Promise(resolve => setTimeout(resolve, 0)); result = getState(); }
+            else if (panel === "canvasOverview") {
+              if (!workspaceControl.value?.openOverview) throw new Error("请先打开画布");
+              result = await workspaceControl.value.openOverview(typeof request.args.canvasId === "string" ? request.args.canvasId : undefined);
+            } else {
+              if (typeof panel !== "string" || !["home", "canvas", "assets", "skills"].includes(panel)) throw new Error("未知应用面板");
+              await workspaceControl.value?.flushSave(); callSignal.throwIfAborted();
+              await router.push(`/${panel}`);
+              if (router.currentRoute.value.path !== `/${panel}`) throw new Error("页面切换已取消");
+              result = getState();
+            }
           } else if (request.name === "openProject") {
             const directory = request.args.directory;
             if (typeof directory !== "string" || !directory.trim()) throw new Error("缺少工作目录");

@@ -1,8 +1,11 @@
-import { basename } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { withFileAccess } from "@toonflow/file";
 import { file } from "@toonflow/file/bun";
 import type { Request } from "express";
-import conf from "@/utils/conf";
-import type { DesktopRuntime, desktopUpdateAttempt, updateSnapshot } from "@/types/desktop";
+import conf, { getCredentialRevision } from "@/utils/conf";
+import { saveMediaChannel } from "@/utils/media/channel";
+import { getMediaProvider, mediaChannelMarker } from "@/utils/media/provider";
+import type { DesktopRuntime, LocalModelAddInput, desktopUpdateAttempt, updateSnapshot } from "@/types/desktop";
 
 const updateRuntimeId = crypto.randomUUID();
 let cancelledUpdateAttempt: string | undefined;
@@ -111,6 +114,37 @@ function getDesktopState(req: Request): DesktopState {
 
 export function getDesktopRuntime(req: Request): DesktopRuntime {
   return req.app.locals.desktop;
+}
+
+export async function addLocalModel(req: Request, input: LocalModelAddInput) {
+  const id = "localMedia";
+  return withFileAccess([join(dirname(conf.path), "localModelRegistration")], "write", async () => {
+    const existing = await getMediaProvider(id).catch((cause: unknown) => {
+      if ((cause as { status?: number }).status === 404) return null;
+      throw cause;
+    });
+    const configs = conf.get("settings", {}).mediaProviderConfigs as Record<string, Record<string, unknown>> | undefined;
+    const config = configs?.[id];
+    const savedUrl = typeof config?.apiUrl === "string" ? URL.parse(config.apiUrl) : null;
+    const loopback = savedUrl && ["127.0.0.1", "localhost", "[::1]"].includes(savedUrl.hostname);
+    if ((existing && !existing.readme?.startsWith(`${mediaChannelMarker}|`))
+      || ((existing || config?.apiUrl !== undefined) && !loopback)
+      || (config?.protocol !== undefined && config.protocol !== "openai")) {
+      throw Object.assign(new Error("本地媒体渠道 ID 已被其他供应商占用"), { status: 409 });
+    }
+    const apiKeyRevision = getCredentialRevision(config?.apiKey);
+    // ACT: 本机登记使用稳定模型 ID。渠道保存失败时可用原选择重试，只合并这一个模型。
+    const { model, apiUrl, apiKey } = await getDesktopRuntime(req).addLocalModel(input);
+    const models = [...(existing?.models ?? [])];
+    const index = models.findIndex(item => item.id === model.id);
+    if (index < 0) models.push(model);
+    else models[index] = model;
+    return saveMediaChannel({
+      id, label: existing?.label ?? "本地模型", protocol: "openai", apiUrl, apiKey, apiKeyRevision, models,
+      returnBase64: config ? config.returnBase64 === true : true,
+      maxConcurrentTasks: 1, contentPath: "/v1/videos/{id}/content", revision: existing?.revision ?? "",
+    });
+  });
 }
 
 export async function selectProviderFile(req: Request) {

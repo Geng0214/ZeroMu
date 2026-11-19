@@ -1,11 +1,11 @@
 import { $ } from "bun";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeAtomicSync } from "@toonflow/file";
 import { file } from "@toonflow/file/bun";
-import { createPrivateKey, sign } from "node:crypto";
+import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import desktopConfig from "../../../electrobun.config";
-import { signatureSuffix } from "../src/update/updateSignature";
+import { signatureSuffix, updatePublicKey } from "../src/update/updateSignature";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -33,8 +33,15 @@ const manifestUrl = `${desktopConfig.release.baseUrl.replace(/\/+$/, "")}/${mani
 if (existsSync(releaseDir)) throw new Error(`版本已保留，请使用新版本号：${releaseDir}`);
 // ACT: 私钥在跑昂贵的打包之前就检查到位——否则要等 `package:desktop` 全跑完才报缺钥匙，白耗六七分钟。
 const signingKeyPath = process.env.ZEROMU_UPDATE_SIGN_KEY;
-if (!signingKeyPath) throw new Error("缺少环境变量 ZEROMU_UPDATE_SIGN_KEY，指向 bun run apps/updateServer/scripts/makeSigningKey.ts 生成的私钥；应用端只安装带 .sig 的更新文件。");
-const signingKey = createPrivateKey(readFileSync(resolve(signingKeyPath)));
+const signingKeyPem = process.env.ZEROMU_UPDATE_SIGN_KEY_PEM;
+delete process.env.ZEROMU_UPDATE_SIGN_KEY;
+delete process.env.ZEROMU_UPDATE_SIGN_KEY_PEM;
+if (!signingKeyPem && !signingKeyPath) throw new Error("缺少更新签名私钥：本机通过 ZEROMU_UPDATE_SIGN_KEY 指定私钥文件，CI 通过 ZEROMU_UPDATE_SIGN_KEY_PEM 提供 PEM。");
+const signingKey = createPrivateKey(signingKeyPem || readFileSync(resolve(signingKeyPath!)));
+const publicKey = createPublicKey(signingKey).export({ type: "spki", format: "der" });
+if (!publicKey.equals(createPublicKey(updatePublicKey).export({ type: "spki", format: "der" }))) {
+  throw new Error("更新签名私钥与客户端内置公钥不匹配，已停止构建。");
+}
 
 let previousResponse: Response | undefined;
 if (!values.initial) {
@@ -122,4 +129,4 @@ try {
 }
 console.log(`版本快照：${releaseDir}`);
 console.log(`将此目录交给独立更新服务器发布：bun run publish:update ${releaseDir}`);
-console.log(`上传到 GitHub Release 时，每个文件都要连同同名 .sig 一起作为资源上传，少一个客户端就拒绝安装。`);
+console.log("上传到 GitHub Release 时，构建产物与更新清单需连同各自的 .sig 一起上传。");

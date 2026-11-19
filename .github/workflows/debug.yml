@@ -9,7 +9,7 @@ on:
         default: windowsX64
         options: [windowsX64, macArm64, macX64, all]
       ref:
-        description: 代码分支、标签或提交；ARM 签名要求与所选工作流版本为同一提交
+        description: 留空使用工作流提交；签名构建不接受其他提交
         type: string
       version:
         description: 包版本号（如 2.0.1），留空使用标签或项目配置
@@ -107,8 +107,9 @@ jobs:
   build:
     name: 构建 ${{ matrix.target }}
     needs: prepare
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
+    environment: desktop-release
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -118,20 +119,18 @@ jobs:
       releaseMode: ${{ inputs.generatePatch && '--auto' || '--initial' }}
       macCodesign: ${{ matrix.target == 'macArm64' && '1' || '0' }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          # ACT: 签名只使用触发工作流的代码，避免额外 ref 引入未审查的 PR 代码。
-          ref: ${{ matrix.target == 'macArm64' && github.sha || needs.prepare.outputs.commit }}
-          persist-credentials: false
-      - name: 校验 ARM 签名来源
-        if: matrix.target == 'macArm64'
+      - name: 校验桌面签名来源
         env:
           buildCommit: ${{ needs.prepare.outputs.commit }}
         run: |
-          if [[ "$(git rev-parse HEAD)" != "$buildCommit" ]]; then
-            echo '::error::ARM 签名不能构建其他提交。请选择对应的工作流分支或标签，并将 ref 留空。'
+          if [[ "$GITHUB_REF" != 'refs/heads/main' || "$GITHUB_SHA" != "$buildCommit" ]]; then
+            echo '::error::请从 main 手动运行桌面签名构建，并将 ref 留空或指向同一提交。'
             exit 1
           fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
@@ -166,6 +165,8 @@ jobs:
       - name: 构建 Windows 安装包及更新文件
         if: runner.os == 'Windows'
         # ACT: 使用原生环境，避免 Git Bash 的 GNU tar 将 Windows 盘符识别为远程主机。
+        env:
+          ZEROMU_UPDATE_SIGN_KEY_PEM: ${{ secrets.ZEROMU_UPDATE_SIGN_KEY_PEM }}
         shell: pwsh
         run: bun run release:desktop "$env:appVersion" "$env:releaseMode"
       - name: 准备 ARM 签名与公证凭据
@@ -223,6 +224,7 @@ jobs:
       - name: 构建 macOS 安装包及更新文件（ARM 自动公证）
         if: runner.os == 'macOS'
         env:
+          ZEROMU_UPDATE_SIGN_KEY_PEM: ${{ secrets.ZEROMU_UPDATE_SIGN_KEY_PEM }}
           ELECTROBUN_DEVELOPER_ID: ${{ steps.signing.outputs.identity }}
           ELECTROBUN_APPLEAPIKEY: ${{ matrix.target == 'macArm64' && secrets.MACOS_NOTARIZATION_KEY_ID || '' }}
           ELECTROBUN_APPLEAPIISSUER: ${{ matrix.target == 'macArm64' && secrets.MACOS_NOTARIZATION_ISSUER_ID || '' }}

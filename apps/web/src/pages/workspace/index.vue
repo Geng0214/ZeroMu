@@ -4,28 +4,28 @@
       :key="workspaceStore.project?.directory"
       ref="canvasPanelRef"
       class="canvasPanel"
-      :active="true"
       :settingsVisible="settingsVisible" />
-    <el-button v-if="!agentVisible" class="agentButton canvasTopButton" text :loading="agentLoading" aria-label="打开 AI 对话" title="展开右侧 AI 对话栏" :aria-expanded="false" @click="openAgent"><agentIcon :size="18" :strokeWidth="1.75" /><span>{{ agentLoading ? '正在打开…' : '创作 Agent' }}</span></el-button>
+    <div v-if="!agentVisible" class="workspaceActions">
+      <el-button class="workspaceSettingsButton canvasTopButton" text aria-label="设置" title="设置" aria-haspopup="dialog" @click="openSettings()"><icon-settings :size="18" :strokeWidth="1.7" aria-hidden="true" /></el-button>
+      <el-button class="agentButton canvasTopButton" text :loading="agentLoading" aria-label="打开 AI 对话" title="展开右侧 AI 对话栏" :aria-expanded="false" @click="openAgent"><agentIcon :size="18" :strokeWidth="1.75" /><span>{{ agentLoading ? '正在打开…' : '创作 Agent' }}</span></el-button>
+    </div>
     <component :is="floatingAgent" v-if="floatingAgent" v-model="agentVisible" @resize="agentWidth = $event" />
-    <settings v-model="settingsVisible" />
-    <taskButton class="workspaceTasks" />
-    <nav class="productionButtons" aria-label="制作记录"><el-button type="primary" @click="production.open('edit')">剪辑</el-button></nav>
+    <settings v-model="settingsVisible" :initialPanel="settingsPanel" />
     <productionPanel />
   </main>
 </template>
 
 <script setup lang="ts">
 import agentIcon from "@/components/agent/agentIcon.vue";
+import { IconSettings } from "@tabler/icons-vue";
 import { markRaw, onMounted, onScopeDispose, provide, ref, shallowRef, watch } from "vue";
 import { onBeforeRouteLeave, useRouter } from "vue-router";
 import axios from "axios";
 import { ElMessage, ElMessageBox } from "element-plus";
 import settings from "@/components/settings/index.vue";
 import { useWorkspaceStore } from "@/stores/workspace";
-import { registerWorkspaceControl, waitForControlValue } from "@/lib/mcpControl";
+import { registerWorkspaceControl, waitForControlValue, settingsOpenRequest } from "@/lib/mcpControl";
 import canvasPanel from "./panels/canvas/canvasHost.vue";
-import taskButton from "@/components/taskButton.vue";
 import { useTaskCenterStore } from "@/stores/taskCenter";
 import { useProductionStore, productionError } from "@/stores/production";
 import productionPanel from "./components/productionPanel.vue";
@@ -41,10 +41,17 @@ const agentLoading = ref(false);
 const floatingAgent = shallowRef<typeof import("./components/floatingAgent.vue")["default"]>();
 const agentWidth = ref(0);
 const settingsVisible = ref(false);
+const settingsPanel = ref<string>();
+function openSettings(panel?: string) {
+  settingsPanel.value = panel;
+  settingsVisible.value = true;
+}
+provide("openWorkspaceSettings", () => openSettings());
+provide("openModelSettings", () => openSettings("mediaChannel"));
+watch(settingsOpenRequest, () => openSettings());
 const canvasPanelRef = ref<InstanceType<typeof canvasPanel>>();
 provide("canvas", () => canvasPanelRef.value?.getCanvasContext());
 provide("mentionCanvas", () => canvasPanelRef.value?.mentionSource);
-provide("activateCanvasPanel", () => Promise.resolve(true));
 const controlLifetime = new AbortController();
 const projectionJobs = new Map<string, Promise<void>>();
 const projectionAttempts = new Set<string>();
@@ -107,18 +114,15 @@ async function openAgent() {
     agentLoading.value = false;
   }
 }
-watch(() => workspaceStore.pendingAgentMessage, message => {
-  if (message && message.directory === workspaceStore.project?.directory) void openAgent();
-}, { immediate: true });
 registerWorkspaceControl({
   getState: () => ({
     directory: workspaceStore.project?.directory ?? null,
     canvasId: canvasPanelRef.value?.canvasId || null,
     panel: "canvas",
     tools: canvasPanelRef.value?.canvasReady ? canvasPanelRef.value.getCanvasContext()?.tools ?? [] : [],
-
   }),
   flushSave,
+  openOverview: canvasId => canvasPanelRef.value!.openOverview(canvasId),
   async call(request, signal) {
     const directory = workspaceStore.project?.directory;
     if (!directory) throw new Error("请先打开工作区");
@@ -128,13 +132,6 @@ registerWorkspaceControl({
       if (directory !== workspaceStore.project?.directory) throw new Error("工作区已切换，本次调用已停止");
     };
     checkDirectory();
-    if (request.name === "switchPanel") {
-      if (request.args.panel !== "canvas") throw new Error("当前工作区仅支持画布");
-      return { panel: "canvas" };
-    }
-    if (["getDocument", "openDocument", "writeDocument"].includes(request.name)) {
-      throw new Error("文档栏目已移除，请使用工作区文件接口访问文档");
-    }
     const context = await waitForControlValue(
       () => (canvasPanelRef.value?.canvasReady ? canvasPanelRef.value.getCanvasContext() : undefined),
       callSignal
@@ -145,14 +142,13 @@ registerWorkspaceControl({
 });
 
 async function flushSave() {
-
   await canvasPanelRef.value?.flushSave();
 }
 
 onBeforeRouteLeave(async () => {
   if (production.projectionCounts.get(production.directory)) { ElMessage.warning("采用结果正在同步到画布，请稍后退出"); return false; }
   if (canvasPanelRef.value?.saveBusy) {
-    ElMessage.warning("画布操作尚未完成，请稍后退出");
+    ElMessage.warning("工作区操作尚未完成，请稍后退出");
     return false;
   }
   try {
@@ -163,8 +159,8 @@ onBeforeRouteLeave(async () => {
       ? error.response?.data?.message || error.message
       : error instanceof Error
       ? error.message
-      : "制作记录保存失败";
-    const leave = await ElMessageBox.confirm(`无法保存制作记录：${message}。文件或目录可能已被移动或删除。仍然退出将丢弃尚未保存的修改。`, "制作记录未保存", {
+      : "工作区保存失败";
+    const leave = await ElMessageBox.confirm(`无法保存工作区：${message}。仍然退出将丢弃尚未保存的修改。`, "工作区未保存", {
       type: "warning",
       confirmButtonText: "仍然退出",
       cancelButtonText: "继续编辑",
@@ -174,7 +170,6 @@ onBeforeRouteLeave(async () => {
       () => false
     );
     if (leave) {
-
       canvasPanelRef.value?.cancelSave();
     }
     return leave;
@@ -198,22 +193,27 @@ onBeforeRouteLeave(async () => {
     inset: 0;
     width: calc(100% - var(--agentWidth, 0px));
   }
-  .workspaceTasks { position: absolute; bottom: 18px; right: calc(var(--agentWidth, 0px) + 18px); z-index: 5; }
-  .productionButtons { position: absolute; right: calc(var(--agentWidth, 0px) + 15px); top: 64px; display: flex; gap: 8px; z-index: 5; .el-button { margin-left: 0; background: var(--el-bg-color-overlay); } }
-
-  .agentButton.canvasTopButton {
+  .workspaceActions {
     position: absolute;
     top: 15px;
     right: 15px;
     z-index: 5;
-    width: auto;
-    padding: 0 12px;
-    gap: 7px;
-    background: var(--el-bg-color-overlay);
-    border-color: var(--el-border-color-light);
-    font-size: 12px;
-    font-weight: 600;
-    :deep(> span) { gap: 7px; }
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    .workspaceSettingsButton.canvasTopButton, .agentButton.canvasTopButton {
+      background: var(--el-bg-color-overlay);
+      border-color: var(--el-border-color-light);
+      &:hover { background: var(--el-fill-color); }
+    }
+    .agentButton.canvasTopButton {
+      width: auto;
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 600;
+      :deep(> span) { display: flex; gap: 7px; }
+    }
   }
 
   :deep(.canvasTopButton) {
@@ -245,7 +245,10 @@ onBeforeRouteLeave(async () => {
 
   @media (max-width: 640px) {
     .canvasPanel { width: 100%; }
-    .agentButton.canvasTopButton { right: 12px; width: var(--canvasTopButtonSize); padding: 0; :deep(> span > span) { display: none; } }
+    .workspaceActions {
+      right: 12px;
+      .agentButton.canvasTopButton { width: var(--canvasTopButtonSize); padding: 0; :deep(> span > span) { display: none; } }
+    }
   }
 }
 </style>

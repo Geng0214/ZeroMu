@@ -17,5 +17,9 @@ export default router.post("/", validateFields({
 }), async (req, res) => {
   u.mcpControl.assertAppRequest(req);
   res.set("Cache-Control", "no-store");
-  res.json(success(await u.ai.fetchProviderModels(u.ai.providerModelCredentials(req.body))));
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  res.once("close", abort);
+  try { res.json(success(await u.ai.fetchProviderModels(u.ai.providerModelCredentials(req.body), controller.signal))); }
+  finally { res.off("close", abort); }
 });

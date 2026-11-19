@@ -255,6 +255,7 @@ export async function createIsolatedTool(source: string, workerDirectory = getTo
       }) as unknown as ToolContext["ffmpeg"],
       canvas: context.canvas && { id: context.canvas.id, tools: context.canvas.tools, getNodeLabel, call: (request, original) => context.canvas!.call(request, signal(original)) },
       question: context.question && { ask: (id, request, original) => context.question!.ask(id, request, signal(original)) },
+      assets: context.assets && { execute: (id, request, original, onUpdate, executionContext) => context.assets!.execute(id, request, signal(original), onUpdate, executionContext) },
       skills: context.skills && {
         list: listSkills!,
         read: (request, original) => context.skills!.read(request, signal(original)),

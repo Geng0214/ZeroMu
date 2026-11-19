@@ -13,12 +13,12 @@
       <strong>{{ node.data.label || node.type }}</strong>
       <span class="stateLabel">error</span>
       <div class="stateActions nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button :icon="IconRefresh" text :loading="reloading" title="重新加载节点" aria-label="重新加载节点" @click.stop="retry" />
+        <el-button v-if="!retired" :icon="IconRefresh" text :loading="reloading" title="重新加载节点" aria-label="重新加载节点" @click.stop="retry" />
         <el-button :icon="IconX" text title="移除节点" aria-label="移除节点" @click.stop="removeNodes(node.id)" />
       </div>
     </div>
-    <p>{{ error || runtimeError || "远程节点未加载，请确认插件已安装并启用" }}</p>
-    <savedNodeOutput :outputs="node.data.outputs" :textPath="savedTextPath" :label="node.data.label" />
+    <p>{{ retired ? "此节点类型已不可用" : error || runtimeError || "远程节点未加载，请确认插件已安装并启用" }}</p>
+    <savedNodeOutput :outputs="node.data.outputs" :textPath="savedTextPath" :label="node.data.label" :retired="retired" />
   </el-card>
 </template>
 
@@ -38,7 +38,7 @@ import { useNodeInputs } from "@toonflow/nodes-scaffold/nodeInputs";
 import { useNodeEvent } from "@toonflow/nodes-scaffold/nodeEvent";
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ component?: Component | string; code?: string; framePilot?: boolean; error?: string; loading?: boolean }>();
+const props = defineProps<{ component?: Component | string; code?: string; framePilot?: boolean; error?: string; loading?: boolean; retired?: boolean }>();
 const { node } = useNode<NodeData>();
 const frameAppearance = useNodeFrameAppearance();
 const isolatedNodeView = defineAsyncComponent(() => import("./isolatedNodeView.vue"));

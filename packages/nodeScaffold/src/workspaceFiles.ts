@@ -13,7 +13,7 @@ export interface WorkspaceFiles {
   mediaPreview?(path: string, mimeType?: string): Promise<NodeMediaPreview>;
   readText(path: string): Promise<string>;
   readJson<T = unknown>(path: string): Promise<T>;
-  write(path: string, content: string | Blob | ArrayBuffer, exclusive?: boolean): Promise<void>;
+  write(path: string, content: string | Blob | ArrayBuffer, exclusive?: boolean, signal?: AbortSignal, expectedText?: string): Promise<void>;
   writeJson(path: string, data: unknown, exclusive?: boolean): Promise<void>;
   rename(path: string, target: string): Promise<void>;
   remove(path: string, recursive?: boolean): Promise<void>;

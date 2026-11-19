@@ -2,6 +2,7 @@ import { constants, copyFile, lstat, rename, unlink, realpath, writeAtomic } fro
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import type { Request } from "express";
 import { resolveWorkspace } from "@/utils/workspace";
+import { projectPath } from "./projectLayout";
 
 export async function writeWorkspaceFile(path: string, content: string | Uint8Array, exclusive = false) {
   await writeAtomic(path, content, { exclusive });
@@ -47,7 +48,7 @@ export async function resolveWorkspacePath(root: string, path: string, allowMiss
   if (path.split(/[\\/]/).some(part => part.length > 255)) {
     throw Object.assign(new Error("文件名过长，单个名称最多 255 个字符"), { status: 400 });
   }
-  const target = resolve(root, path);
+  const target = resolve(root, projectPath(root, path));
   const info = await lstat(target).catch((err: NodeJS.ErrnoException) => { if (err.code === "ENOENT") return null; throw err; });
   if (info?.isSymbolicLink()) throw Object.assign(new Error("不能通过符号链接操作文件"), { status: 403 });
   let parent = dirname(target);

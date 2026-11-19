@@ -1,4 +1,5 @@
 import axios from "axios";
+import assetClient from "@/lib/assetClient";
 import { ElMessage } from "element-plus";
 import type { useVueFlow } from "@vue-flow/core";
 import { uploadNodeFile } from "@toonflow/nodes-scaffold/workspaceFiles";
@@ -15,10 +16,10 @@ const fileMimeTypes: Record<string, string> = {
   json: "application/json", xml: "application/xml", html: "text/html", css: "text/css", js: "text/javascript", ndjson: "application/x-ndjson",
 };
 
-export function startAssetDrag(event: DragEvent, entry: { type: string; path: string }) {
+export function startAssetDrag(event: DragEvent, entry: { type: string; path: string }, directory: string) {
   if (entry.type !== "file" || !event.dataTransfer) return;
   event.dataTransfer.effectAllowed = "copy";
-  event.dataTransfer.setData(assetDragType, entry.path);
+  event.dataTransfer.setData(assetDragType, JSON.stringify({ path: entry.path, directory }));
 }
 
 export function isCanvasFileDrag(event: DragEvent) {
@@ -35,14 +36,16 @@ type CanvasFileContext = {
 export async function dropCanvasFiles(event: DragEvent, context: CanvasFileContext) {
   const transfer = event.dataTransfer;
   if (!transfer) return;
-  const path = transfer.getData(assetDragType);
+  const payload = transfer.getData(assetDragType);
   let droppedFiles = Array.from(transfer.files);
   const { signal, flow } = context;
   const position = flow.screenToFlowCoordinate({ x: event.clientX, y: event.clientY });
   try {
     signal.throwIfAborted();
-    if (path) {
-      const { data } = await axios.get<Blob>("/api/assets/read", { params: { path }, responseType: "blob", signal });
+    if (payload) {
+      const { path, directory } = JSON.parse(payload);
+      if (typeof path !== "string" || typeof directory !== "string" || !directory) throw new Error("素材拖拽信息已失效，请重新选择");
+      const { data } = await assetClient.get<Blob>("/api/assets/read", { params: { directory, path }, responseType: "blob", signal });
       droppedFiles = [new File([data], path.split("/").pop()!, { type: data.type })];
     }
     await importCanvasFiles(droppedFiles, position, context);

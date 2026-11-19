@@ -25,7 +25,7 @@ export const shotInputSchema = z.strictObject({
 const shotSchema = shotInputSchema.extend({ shotId: id, sequenceId: id, candidateIds: z.array(id).max(10000), adoptedCandidateId: id.optional(), directorShotId: id.optional(), archived: z.boolean().optional() });
 export const assetKindSchema = z.enum(["character", "scene", "prop", "image", "video", "audio", "text"]);
 export const libraryTargetSchema = z.discriminatedUnion("mode", [z.strictObject({ mode: z.literal("new"), kind: assetKindSchema, name }), z.strictObject({ mode: z.literal("version"), assetId: id, parentVersionId: id.optional() })]);
-export const librarySourceSchema = z.strictObject({ path: relativePathSchema, hash: z.string().regex(/^[a-f0-9]{64}$/), bytes: z.number().int().nonnegative().max(100 * 1024 * 1024), mimeType: z.string().min(1).max(200), metadata: z.strictObject({ title: z.string().max(200), description: z.string().max(4000), category: z.string().max(100), tags: z.array(z.string().min(1).max(50)).max(30), source: z.string().max(1000) }) });
+export const librarySourceSchema = z.strictObject({ libraryDirectory: z.string().min(1).max(4096).optional(), path: relativePathSchema, hash: z.string().regex(/^[a-f0-9]{64}$/), bytes: z.number().int().nonnegative().max(100 * 1024 * 1024), mimeType: z.string().min(1).max(200), metadata: z.strictObject({ title: z.string().max(200), description: z.string().max(4000), category: z.string().max(100), tags: z.array(z.string().min(1).max(50)).max(30), source: z.string().max(1000) }) });
 export const importLibraryAssetSchema = z.strictObject({ type: z.literal("importLibraryAsset"), importId: id, createdAt: timestamp, source: librarySourceSchema, target: libraryTargetSchema });
 export type LibraryImportOperation = z.infer<typeof importLibraryAssetSchema>;
 export type LibraryImportPreview = { projectId: string; revision: number; operation: LibraryImportOperation; frozen: boolean; warning: string };
@@ -175,6 +175,7 @@ export const operationSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("registerCanvas"), canvasId: relativePathSchema, name }),
   z.strictObject({ type: z.literal("importCandidate"), importId: id, createdAt: timestamp, shotId: id, source: transferSourceSchema }),
   z.strictObject({ type: z.literal("addSequence"), name, output: outputSchema.optional() }),
+  z.strictObject({ type: z.literal("importEditSources"), sourceKey: z.string().min(1).max(4096), name, sources: z.array(z.strictObject({ path: relativePathSchema, mimeType: z.string().regex(/^video\/[a-zA-Z0-9.+-]+$/), title: name, prompt: z.string().max(100000).optional() })).min(1).max(64) }),
   z.strictObject({ type: z.literal("saveShot"), sequenceId: id, shotId: id.optional(), shot: shotInputSchema }),
   z.strictObject({ type: z.literal("reorderShots"), sequenceId: id, shotIds: z.array(id).max(10000) }),
   z.strictObject({ type: z.literal("deleteShot"), shotId: id, confirmReferences: z.boolean() }),

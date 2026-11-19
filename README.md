@@ -26,6 +26,8 @@ bun run start:local
 
 当前优先完善 Windows x64 本地创作工具，商业 API 服务在后续阶段建设。具体安排见 [总计划](./docs/plan.md)、[验收清单](./docs/acceptance.md) 和 [技术与安全边界](./docs/architecture.md)。
 
+Windows x64 下载并运行独立安装程序：`zeromu-<版本>-Setup.exe`。
+
 ```powershell
 bun install
 bun run prepare:desktop

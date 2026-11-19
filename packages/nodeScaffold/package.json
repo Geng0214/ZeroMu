@@ -21,6 +21,7 @@
     "./nodeTools": "./src/nodeTools.ts",
     "./promptInput": "./src/components/promptInput.vue",
     "./videoPlayer": "./src/components/videoPlayer.vue",
+    "./mediaActions": "./src/components/mediaActions.vue",
     "./referenceItem": "./src/components/referenceItem.vue"
   },
   "scripts": {
@@ -38,9 +39,9 @@
     "@earendil-works/pi-ai": "0.85.1",
     "@tabler/icons-vue": "^3.46.0",
     "@vitejs/plugin-vue": "^6.0.8",
-    "vite": "^8.2.2",
+    "vite": "^8.3.8",
     "eventsource-parser": "3.1.1",
-    "zod": "^4.6.2",
+    "zod": "^4.6.7",
     "vue-draggable-plus": "^0.6.1",
     "x-sender": "1.4.6"
   },

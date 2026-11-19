@@ -3,11 +3,11 @@
     <config-provider :globalConfig="tdesignLocale">
       <router-view />
       <taskCenter />
+      <ffmpegRequired />
       <updateBox
         v-if="updateBoxBuild && !installFailure"
-        v-model="updateBoxVisible"
+        v-model="updateNotesVisible"
         :version="updateBoxBuild.version"
-        :buildCode="updateBoxBuild.hash"
         @opened="rememberUpdateBox"
         @close="rememberUpdateBox" />
       <el-dialog v-if="installFailure" v-model="installFailureVisible" title="更新未成功" width="min(520px, 92vw)" alignCenter appendToBody :closeOnClickModal="false">
@@ -42,10 +42,6 @@ import { ConfigProvider, type GlobalConfigProvider } from "tdesign-vue-next";
 import tdesignZhCn from "tdesign-vue-next/es/locale/zh_CN";
 import tdesignZhTw from "tdesign-vue-next/es/locale/zh_TW";
 import tdesignEn from "tdesign-vue-next/es/locale/en_US";
-import tdesignJa from "tdesign-vue-next/es/locale/ja_JP";
-import tdesignRu from "tdesign-vue-next/es/locale/ru_RU";
-import tdesignKo from "tdesign-vue-next/es/locale/ko_KR";
-import tdesignAr from "tdesign-vue-next/es/locale/ar_KW";
 import { locale } from "@toonflow/i18n/vue";
 import type { updateSnapshot } from "@toonflow/server/desktop";
 import { chatLocale } from "@/lib/i18n";
@@ -54,21 +50,18 @@ import { desktopUpdateSnapshot, stopDesktopUpdateObservation } from "@/stores/de
 import { useMcpControl } from "@/lib/mcpControl";
 import updateBox from "@/components/updateBox.vue";
 import taskCenter from "@/components/taskCenter.vue";
+import { updateNotesVisible, updateNotesBuild } from "@/stores/updateNotes";
+import ffmpegRequired from "@/components/settings/ffmpegRequired.vue";
 import "element-plus/theme-chalk/dark/css-vars.css";
 
 useMcpControl();
 
-// ACT: TDesign 缺少的语言使用英语基底，聊天控件由应用字典补齐。
-const tdesignLocales = {
-  "zh-CN": tdesignZhCn, "zh-TW": tdesignZhTw, en: tdesignEn, ja: tdesignJa, ru: tdesignRu, vi: tdesignEn, th: tdesignEn, ko: tdesignKo, hi: tdesignEn,
-  id: tdesignEn, ms: tdesignEn, fil: tdesignEn, bn: tdesignEn, ur: tdesignEn, ta: tdesignEn, te: tdesignEn, mr: tdesignEn, pa: tdesignEn, ar: tdesignAr, fa: tdesignEn, tr: tdesignEn,
-};
+const tdesignLocales = { "zh-CN": tdesignZhCn, "zh-TW": tdesignZhTw, en: tdesignEn };
 const elementLocale = computed(() => elementLocales[locale.value]);
 // ACT: TDesign 自带语言包声明为 readonly，而 ConfigProvider 的只读使用接口声明为可写。
 const tdesignLocale = computed(() => ({ ...tdesignLocales[locale.value], chat: chatLocale.value }) as unknown as GlobalConfigProvider);
 
-const updateBoxVisible = ref(false);
-const updateBoxBuild = shallowRef<{ version: string; hash: string }>();
+const updateBoxBuild = updateNotesBuild;
 const shownUpdateBuilds = new Set<string>();
 const isDesktop = new URLSearchParams(window.location.search).get("desktop") === "1";
 const installFailureVisible = ref(false);
@@ -79,7 +72,7 @@ watch(desktopUpdateSnapshot, snapshot => {
   if (!isDesktop || !snapshot) return;
   if (snapshot.installFailure) {
     installFailure.value = snapshot.installFailure;
-    updateBoxVisible.value = false;
+    updateNotesVisible.value = false;
     const attemptId = snapshot.installFailure.attemptId;
     if (shownInstallAttempts.has(attemptId)) return;
     shownInstallAttempts.add(attemptId);
@@ -102,8 +95,8 @@ watch(desktopUpdateSnapshot, snapshot => {
   const seenBuilds = settings.value.updateBoxSeenBuilds;
   if (shownUpdateBuilds.has(buildKey) || Array.isArray(seenBuilds) && seenBuilds.includes(buildKey)) return;
   shownUpdateBuilds.add(buildKey);
-  updateBoxBuild.value = { version: snapshot.version, hash: snapshot.hash };
-  updateBoxVisible.value = true;
+  updateNotesBuild.value = { version: snapshot.version, hash: snapshot.hash };
+  updateNotesVisible.value = true;
 }, { immediate: true });
 
 function rememberUpdateBox() {
@@ -136,13 +129,15 @@ watchEffect(() => {
   const accentChannels = [1, 3, 5].map(offset => parseInt(primaryColor.slice(offset, offset + 2), 16) / 255)
     .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
   const accentLuminance = accentChannels[0] * 0.2126 + accentChannels[1] * 0.7152 + accentChannels[2] * 0.0722;
+  const accentContrast = accentLuminance > 0.2 ? "#181818" : "#ffffff";
   root.style.setProperty("--uiAccentColor", primaryColor);
-  root.style.setProperty("--uiAccentContrast", accentLuminance > 0.2 ? "#181818" : "#ffffff");
+  root.style.setProperty("--uiAccentContrast", accentContrast);
+  root.style.setProperty("--el-color-primary-contrast", accentContrast);
   root.style.setProperty("--el-color-primary", primaryColor);
   for (let level = 1; level <= 9; level++) {
     root.style.setProperty(
       `--el-color-primary-light-${level}`,
-      `color-mix(in srgb, ${primaryColor} ${100 - level * 10}%, ${dark ? "#141414" : "#fff"})`
+      `color-mix(in srgb, ${primaryColor} ${100 - level * 10}%, ${dark ? "#191c1f" : "#fffdf8"})`
     );
   }
   root.style.setProperty("--el-color-primary-dark-2", `color-mix(in srgb, ${primaryColor} 80%, ${dark ? "#fff" : "#000"})`);

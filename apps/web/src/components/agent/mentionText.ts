@@ -9,6 +9,7 @@ export function mentionThumbnailProps(mention: AgentMention) {
   return {
     thumbnail: ["IMAGE", "MASK", "VIDEO"].includes(mention.dataType) && typeof value?.url === "string" && typeof value.mimeType === "string"
       ? { url: value.url, mimeType: value.mimeType } : undefined,
+    libraryDirectory: mention.source.kind === "asset" ? mention.source.libraryDirectory : undefined,
     globalAsset: mention.source.kind === "asset" && value?.url === mention.source.path,
   };
 }

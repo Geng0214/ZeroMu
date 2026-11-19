@@ -4,8 +4,8 @@
       <div class="settingRow">
         <h3 id="appearanceTitle">外观模式</h3>
         <el-radio-group :modelValue="uiSettings.theme" :disabled="themeSaving" aria-label="外观模式" @change="changeTheme">
-          <el-radio-button value="light">浅色</el-radio-button>
-          <el-radio-button value="dark">深色</el-radio-button>
+          <el-radio-button value="light">暖纸 · 日间</el-radio-button>
+          <el-radio-button value="dark">幕黑 · 夜间</el-radio-button>
         </el-radio-group>
       </div>
     </section>
@@ -93,7 +93,7 @@
     </el-card>
 
     <div class="settingsFooter">
-      <el-button :icon="IconRestore" @click="updateUiSettings({ primaryColor: defaultUiSettings.primaryColor, fontScale: defaultUiSettings.fontScale, radius: defaultUiSettings.radius })">重置颜色、字号与圆角</el-button>
+      <el-button type="danger" plain :icon="IconRestore" @click="resetAppearance">重置颜色、字号与圆角</el-button>
     </div>
     <section class="settingSection startupSection" aria-labelledby="startupTitle">
       <div class="settingRow">
@@ -116,13 +116,18 @@ import {
   IconCheck,
   IconRestore,
 } from "@tabler/icons-vue";
-import { defaultUiSettings, saveSettings, uiSettings, updateUiSettings } from "@/stores/settings";
+import { defaultUiSettings, saveSettings, themeAccentColors, uiSettings, updateUiSettings } from "@/stores/settings";
 import languageSelect from "@/components/languageSelect.vue";
+import confirmDestructiveAction from "@/lib/confirmDestructiveAction";
 
 const fontScale = ref(uiSettings.value.fontScale);
 const radius = ref(uiSettings.value.radius);
 const primaryColor = ref(uiSettings.value.primaryColor);
 const themeSaving = ref(false);
+async function resetAppearance() {
+  if (!await confirmDestructiveAction("重置界面外观", "将把颜色、字号与圆角恢复为当前主题的默认值，覆盖这三项自定义设置。", "重置外观")) return;
+  updateUiSettings({ primaryColor: themeAccentColors[uiSettings.value.theme], fontScale: defaultUiSettings.fontScale, radius: defaultUiSettings.radius });
+}
 async function changeTheme(value: string | number | boolean | undefined) {
   if (value !== "light" && value !== "dark") return;
   themeSaving.value = true;
@@ -136,7 +141,7 @@ watch(() => uiSettings.value.primaryColor, value => { primaryColor.value = value
 
 // 拖动期间仅更新预览，松手后沿用 change 保存；像素值避免全局字号提交后重复缩放。
 const previewStyle = computed(() => {
-  const background = uiSettings.value.theme === "dark" ? "#141414" : "#fff";
+  const background = uiSettings.value.theme === "dark" ? "#191c1f" : "#fffdf8";
   return {
     "--previewColor": primaryColor.value,
     "--previewTint": `color-mix(in srgb, ${primaryColor.value} 10%, ${background})`,

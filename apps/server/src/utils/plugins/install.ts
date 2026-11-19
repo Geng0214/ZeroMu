@@ -321,8 +321,8 @@ export async function installSkill(fileName: string, bytes: Uint8Array, force = 
   skillPath(fileName);
   if (!bytes.byteLength) invalid("技能文件不能为空");
   if (bytes.byteLength > maxBytes) invalid("技能文件不能超过 20 MB", 413);
-  const files = /\.md$/i.test(fileName) ? new Map([["SKILL.md", bytes]]) : /\.zip$/i.test(fileName) ? skillZip(bytes) : await skillArchive(bytes);
-  const manifests = [...files.keys()].filter(path => path === "SKILL.md" || path.endsWith("/SKILL.md"));
+  const files = /\.md$/i.test(fileName) ? new Map([["skill.md", bytes]]) : /\.zip$/i.test(fileName) ? skillZip(bytes) : await skillArchive(bytes);
+  const manifests = [...files.keys()].filter(path => path.toLowerCase() === "skill.md" || path.toLowerCase().endsWith("/skill.md"));
   if (manifests.length !== 1) invalid("技能包必须包含且仅包含一个 SKILL.md");
   const manifest = manifests[0]!;
   const prefix = manifest.slice(0, -8);
@@ -349,14 +349,16 @@ export async function installSkill(fileName: string, bytes: Uint8Array, force = 
     if (existing && existing !== name) invalid(t`技能目录“${existing}”与“${name}”大小写冲突，请先统一名称`, 409);
     if (existing) {
       if (!(await lstat(target)).isDirectory()) invalid("现有技能必须是独立的普通目录", 403);
-      const current = await lstat(join(target, "SKILL.md"));
-      if (!current.isFile()) invalid("现有技能主文件必须是普通文件", 403);
       const entries = await readdir(target, { recursive: true, withFileTypes: true });
-      if (entries.some(entry => entry.name.toLowerCase() === "skill.md" && join(entry.parentPath, entry.name) !== join(target, "SKILL.md"))) invalid("目录中包含其他技能，不能整体替换", 409);
+      const existingManifests = entries.filter(entry => entry.name.toLowerCase() === "skill.md");
+      if (existingManifests.length !== 1 || existingManifests[0]!.parentPath !== target) invalid("目录必须仅包含一个顶层技能主文件，不能整体替换", 409);
+      const currentPath = join(target, existingManifests[0]!.name);
+      const current = await lstat(currentPath);
+      if (!current.isFile()) invalid("现有技能主文件必须是普通文件", 403);
       if (!force) {
         let version: unknown;
         if (current.size <= maxBytes) {
-          const previous = await readFile(join(target, "SKILL.md"), "utf8");
+          const previous = await readFile(currentPath, "utf8");
           try { version = (parseFrontmatter(previous).frontmatter.metadata as Record<string, unknown> | undefined)?.version; } catch { /* 损坏元数据没有可比较的版本。 */ }
         }
         requireNewerVersion(version, (frontmatter.metadata as Record<string, unknown> | undefined)?.version, `技能“${name}”`);

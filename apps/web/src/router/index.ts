@@ -15,13 +15,14 @@ const router = createRouter({
     {
       path: "/home",
       component: () => import("@/pages/home/index.vue"),
-      beforeEnter: to => to.query.section === "projects" ? "/canvas" : to.query.section === "assets" ? { path: "/assets", query: { tab: "materials" } } : to.query.section === "prompts" ? "/prompts" : true,
+      beforeEnter: to => to.query.section === "projects" ? "/canvas" : to.query.section === "assets" ? { path: "/assets", query: { tab: "materials" } } : true,
     },
     {
       path: "/studio/:kind(image|video|audio)",
-      component: () => import("@/pages/studio/index.vue"),
+      redirect: "/canvas",
     },
-    { path: "/prompts", component: () => import("@/pages/prompts/index.vue") },
+    { path: "/prompts", redirect: "/home" },
+    { path: "/skills", component: () => import("@/pages/skills/index.vue") },
     { path: "/assets", component: () => import("@/pages/assets/index.vue") },
     {
       path: "/canvas",

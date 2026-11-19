@@ -243,6 +243,7 @@ export interface ToolContext {
   canvas?: CanvasContext;
   question?: QuestionContext;
   skills?: SkillContext;
+  assets?: { execute: ToolDefinition["execute"] };
   cwd: string;
   config: Record<string, unknown>;
   files: ToolFiles;

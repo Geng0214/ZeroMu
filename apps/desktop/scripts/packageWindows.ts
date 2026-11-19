@@ -2,18 +2,25 @@ import { $ } from "bun";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync } from "@toonflow/file";
 import { file, write } from "@toonflow/file/bun";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 import desktopConfig from "../../../electrobun.config";
 
 if (process.platform !== "win32" || process.arch !== "x64") {
   throw new Error("NSIS 打包需要 Windows x64 环境。");
 }
 
+const { values } = parseArgs({ options: { outputDirectory: { type: "string" } } });
+if (values.outputDirectory !== undefined && !isAbsolute(values.outputDirectory)) {
+  throw new Error("--outputDirectory 必须是绝对路径。");
+}
+
 const projectDir = realpathSync(resolve(import.meta.dirname, "../../.."));
 process.chdir(projectDir);
 const nsisDir = resolve("build/desktop/nsis");
 const artifactDir = resolve(desktopConfig.build.artifactFolder);
-const outputFile = join(artifactDir, `zeromu-${desktopConfig.app.version}-Setup.exe`);
+const outputDir = values.outputDirectory === undefined ? artifactDir : resolve(values.outputDirectory);
+const setupName = `zeromu-${desktopConfig.app.version}-Setup.exe`;
 const installerDir = resolve("apps/desktop/installer");
 const appIcon = resolve("packages/assets/logo.ico");
 const makensis = process.env.NSIS_PATH ?? "C:/Program Files (x86)/NSIS/makensis.exe";
@@ -68,8 +75,11 @@ foreach ($file in @(${quotePowerShell(loader)}, ${quotePowerShell(temporary ?? b
   if (temporary) rmSync(temporary, { force: true });
 }
 
-const stagingDir = mkdtempSync(join(nsisDir, "payload"));
+const stagingRoot = values.outputDirectory === undefined ? nsisDir : outputDir;
+mkdirSync(stagingRoot, { recursive: true });
+const stagingDir = mkdtempSync(join(realpathSync(stagingRoot), "payload"));
 const tarFile = join(stagingDir, "app.tar");
+const setupFile = join(stagingDir, setupName);
 try {
   const manifest = await file(join(artifactDir, "stable-win-x64-update.json")).json();
   // ACT: 平台、通道和 Hash 由本机 SDK 生成，只检查独立打包时容易遗留的旧版本。
@@ -79,9 +89,11 @@ try {
   await write(tarFile, Bun.zstdDecompressSync(archive));
   await $`${makensis} /INPUTCHARSET UTF8 /DwebView2Dir=${webViewDir} /DrunningChecker=${runningChecker} /DappIcon=${appIcon} /DappVersion=${
     desktopConfig.app.version
-  } /DappIdentifier=${desktopConfig.app.identifier} /DappTar=${tarFile} /DappHash=${manifest.hash} /DoutputFile=${outputFile} /DinitializeInstallScript=${initializeInstallScript} ${join(installerDir, "installer.nsi")}`;
+  } /DappIdentifier=${desktopConfig.app.identifier} /DappTar=${tarFile} /DappHash=${manifest.hash} /DoutputFile=${setupFile} /DinitializeInstallScript=${initializeInstallScript} ${join(installerDir, "installer.nsi")}`;
+  const outputFile = join(outputDir, setupName);
+  renameSync(setupFile, outputFile);
   console.log(`NSIS 安装包：${outputFile}`);
 } finally {
-  if (dirname(realpathSync(stagingDir)) !== realpathSync(nsisDir)) throw new Error("拒绝清理暂存目录以外的路径。");
+  if (dirname(realpathSync(stagingDir)) !== realpathSync(stagingRoot)) throw new Error("拒绝清理暂存目录以外的路径。");
   rmSync(stagingDir, { recursive: true });
 }

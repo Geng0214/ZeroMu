@@ -42,9 +42,17 @@ export async function createApp({
     await initializePlugins(resolve(dataDirectory, "tools"), toolsRoot, /^[a-z][a-zA-Z0-9]*\.tool\.js$/, pluginRevision);
   if (dataDirectory && nodesRoot) await initializePlugins(resolve(dataDirectory, "nodes"), nodesRoot, /^[a-z][a-zA-Z0-9]*\.umd\.js$/, pluginRevision);
   // ACT: 模型供应商仅由用户配置，启动时不预装模型目录。
-  if (dataDirectory && skillsRoot) await initializePlugins(resolve(dataDirectory, "skills"), skillsRoot);
-  if (dataDirectory && agentsRoot) await initializePlugins(resolve(dataDirectory, "agents"), agentsRoot);
   const app = express();
+  if (skillsRoot) {
+    const { loadSkillDirectories, migrateBundledSkills } = await import("@/utils/skills/files");
+    const { readSkillMetadata } = await import("@/utils/skills/load");
+    const { skills } = loadSkillDirectories([skillsRoot]);
+    const entries = await Promise.all(skills.map(async skill => ({ name: skill.name, userSelectable: (await readSkillMetadata(skill)).userSelectable })));
+    app.locals.bundledSkillNames = new Set(entries.map(entry => entry.name));
+    app.locals.uninstallableBundledSkillNames = new Set(entries.filter(entry => entry.userSelectable).map(entry => entry.name));
+    if (dataDirectory) await migrateBundledSkills(skillsRoot, process.env.toonflowDesktop !== "1");
+  }
+  if (dataDirectory && agentsRoot) await initializePlugins(resolve(dataDirectory, "agents"), agentsRoot);
   app.disable("x-powered-by");
   app.use(localRequest);
 
@@ -55,8 +63,10 @@ export async function createApp({
   }
   app.use(languageRequest);
   app.use("/a2a", express.json({ limit: "2mb" }));
-  app.use(["/api/workspaces/files/write", "/api/assets/save", "/api/studioDrafts/writeFile"], express.raw({ type: "application/octet-stream", limit: "100mb" }));
+  app.use(["/api/workspaces/files/write", "/api/assets/save"], express.raw({ type: "application/octet-stream", limit: "100mb" }));
   app.use(["/api/ai", "/api/agent", "/api/providers", "/api/workspaces/files/write"], express.json({ limit: "100mb" }));
+  // 安装包上限仍由安装器按源文件字节数限制为 20 MB；传输层为 Base64 和 JSON 留出空间。
+  app.use(["/api/nodes/install", "/api/tools/install", "/api/skills/install", "/api/agents/install"], express.json({ limit: "32mb" }));
   app.use(express.json({ limit: "8mb" }));
   app.use("/api/desktop", desktopRequest);
 

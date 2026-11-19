@@ -3,7 +3,7 @@
     <template #header><div class="pickerHeading"><h2>管理模型</h2><span>已选择 {{ selectedModels.length }} / {{ availableModels.length }} 可接入</span></div></template>
     <div class="pickerToolbar">
       <form class="pickerSearch" role="search" @submit.prevent><el-input v-model="query" aria-label="搜索模型" placeholder="搜索模型" clearable><template #append><el-button :icon="IconSearch" nativeType="submit" aria-label="搜索" /></template></el-input></form>
-      <form class="pickerAdd" @submit.prevent="addModel"><el-input v-model="newModelId" aria-label="输入模型名称" placeholder="输入模型名称" spellcheck="false" /><el-button nativeType="submit" :disabled="!newModelId.trim() || pulling || saving">增加模型</el-button><el-button :icon="IconRefresh" :loading="pulling" :disabled="saving || channel.protocol === 'minimax'" :title="channel.protocol === 'minimax' ? '此格式请手动添加模型 ID' : undefined" @click="pullModels">拉取模型列表</el-button></form>
+      <form class="pickerAdd" :class="{ catalogOnly }" @submit.prevent="addModel"><template v-if="!catalogOnly"><el-input v-model="newModelId" aria-label="输入模型名称" placeholder="输入模型名称" spellcheck="false" /><el-button nativeType="submit" :disabled="!newModelId.trim() || pulling || saving">增加模型</el-button></template><el-button :icon="IconRefresh" :loading="pulling" :disabled="saving || channel.protocol === 'minimax'" :title="channel.protocol === 'minimax' ? '此格式请手动添加模型 ID' : undefined" @click="pullModels">拉取模型列表</el-button></form>
     </div>
     <div class="pickerTabs" role="tablist" aria-label="模型来源">
       <button id="newModelTab" role="tab" :aria-selected="activeTab === 'new'" aria-controls="channelModelList" :tabindex="activeTab === 'new' ? 0 : -1" @click="activeTab = 'new'" @keydown.right.prevent="switchTab('existing', $event)" @keydown.left.prevent="switchTab('existing', $event)">新获取的模型 ({{ newModels.length }})</button>
@@ -18,9 +18,9 @@
       </div>
     </div>
     <el-alert v-if="error" class="pickerError" :title="error" type="error" :closable="false" showIcon />
-    <template #footer><el-button class="capabilityAction" :disabled="pulling || saving || !selectedModels.length" @click="capabilityVisible = true">高级能力</el-button><el-button :disabled="saving" @click="visible = false">取消</el-button><el-button class="pickerConfirm" :disabled="pulling" :loading="saving" @click="confirm">保存模型</el-button></template>
+    <template #footer><el-button v-if="!catalogOnly" class="capabilityAction" :disabled="pulling || saving || !selectedModels.length" @click="capabilityVisible = true">高级能力</el-button><el-button :disabled="saving" @click="visible = false">取消</el-button><el-button class="pickerConfirm" :disabled="pulling" :loading="saving" @click="confirm">保存模型</el-button></template>
   </el-dialog>
-  <modelCapabilitiesDialog v-model="capabilityVisible" :channel="capabilityChannel" :saving="saving" @save="applyCapabilities" />
+  <modelCapabilitiesDialog v-if="!catalogOnly" v-model="capabilityVisible" :channel="capabilityChannel" :saving="saving" @save="applyCapabilities" />
 </template>
 
 <script setup lang="ts">
@@ -34,7 +34,7 @@ import { classifyChannelModel } from "@toonflow/providers/channelModels";
 import { mediaCapabilityFields } from "@toonflow/providers/mediaCapabilities";
 import modelCapabilitiesDialog from "./modelCapabilitiesDialog.vue";
 
-const props = defineProps<{ channel: MediaChannelRow; initialCandidates?: ChannelCandidate[]; saving?: boolean }>();
+const props = defineProps<{ channel: MediaChannelRow; initialCandidates?: ChannelCandidate[]; saving?: boolean; catalogOnly?: boolean }>();
 const emit = defineEmits<{ picked: [MediaChannelModel[]]; fetched: [ChannelCandidate[]] }>();
 const visible = defineModel<boolean>({ default: false });
 const existingModels = ref<ChannelCandidate[]>([]);
@@ -96,7 +96,7 @@ function switchTab(tab: 'new' | 'existing', event: KeyboardEvent) {
   (target as HTMLElement | null)?.focus();
 }
 function addModel() {
-  if (pulling.value || props.saving) return;
+  if (props.catalogOnly || pulling.value || props.saving) return;
   const id = newModelId.value.trim();
   if (!id) return;
   if (id.length > 200 || allModels.value.length >= 2000 && !allModels.value.some(model => model.id === id)) { error.value = '模型 ID 最长 200 字符，每个渠道最多 2000 个模型'; return; }
@@ -128,7 +128,7 @@ async function pullModels() {
     candidates.value = [...combined.values()];
     selectedIds.value = selectedIds.value.filter(id => availableModels.value.some(model => model.id === id));
     emit('fetched', models);
-    activeTab.value = 'new'; query.value = '';
+    activeTab.value = props.catalogOnly && !newModels.value.length ? 'existing' : 'new'; query.value = '';
     ElMessage.success(`已获取 ${models.length} 个模型`);
   } catch (err) {
     if (controller.signal.aborted || axios.isCancel(err)) return;
@@ -156,7 +156,9 @@ function confirm() {
   .pickerHeading { display: flex; align-items: baseline; gap: 12px; h2 { font-size: 16px; line-height: 1.4; font-weight: 600; margin: 0; } span { font-size: 12px; color: var(--el-text-color-secondary); } }
   .el-dialog__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .pickerToolbar { display: grid; grid-template-columns: 1fr 1.14fr; gap: 12px; flex-shrink: 0; form { min-width: 0; } .el-input { min-width: 0; } }
-  .pickerAdd { display: flex; .el-input { flex: 1; .el-input__wrapper { border-radius: calc(var(--ui-radius, 8px) * 0.625) 0 0 calc(var(--ui-radius, 8px) * 0.625); } } .el-button { margin: 0 0 0 -1px; padding-inline: 12px; border-radius: 0; &:last-child { border-radius: 0 calc(var(--ui-radius, 8px) * 0.625) calc(var(--ui-radius, 8px) * 0.625) 0; } } }
+  .pickerAdd { display: flex; .el-input { flex: 1; .el-input__wrapper { border-radius: calc(var(--ui-radius, 8px) * 0.625) 0 0 calc(var(--ui-radius, 8px) * 0.625); } } .el-button { margin: 0 0 0 -1px; padding-inline: 12px; border-radius: 0; &:last-child { border-radius: 0 calc(var(--ui-radius, 8px) * 0.625) calc(var(--ui-radius, 8px) * 0.625) 0; } }
+    &.catalogOnly { justify-content: flex-end; .el-button:last-child { margin: 0; border-radius: calc(var(--ui-radius, 8px) * 0.625); } }
+  }
   .pickerTabs { display: flex; gap: 32px; height: 60px; border-bottom: 1px solid var(--el-border-color-light); flex-shrink: 0;
     button { position: relative; padding: 0; border: 0; background: none; color: var(--el-text-color-secondary); font: inherit; font-size: 13px; cursor: pointer; &[aria-selected="true"] { color: var(--el-text-color-primary); &::after { content: ''; height: 2px; position: absolute; bottom: -1px; left: 0; right: 0; background: var(--el-color-primary); } } }
   }

@@ -38,7 +38,7 @@
         <div class="costActions"><el-button nativeType="submit" size="small" :loading="saving">{{ price.id ? '保存单价修改' : '新增单价' }}</el-button><el-button v-if="price.id" size="small" :disabled="saving" @click="clearPrice">取消编辑</el-button></div>
         </fieldset>
       </form>
-      <ul class="priceList"><li v-for="rule in visiblePrices" :key="rule.id"><p>{{ rule.currency }} {{ rule.unitPrice }} / {{ unitLabels[rule.unit] }}<span> · {{ new Date(rule.updatedAt).toLocaleString() }}</span></p><p class="costHint">{{ rule.source }} · {{ JSON.stringify(rule.conditions || {}) }}</p><el-button size="small" text :disabled="saving" @click="editPrice(rule)">编辑</el-button><el-button size="small" text :disabled="saving" @click="removePrice(rule.id)">移除单价</el-button></li></ul>
+      <ul class="priceList"><li v-for="rule in visiblePrices" :key="rule.id"><p>{{ rule.currency }} {{ rule.unitPrice }} / {{ unitLabels[rule.unit] }}<span> · {{ new Date(rule.updatedAt).toLocaleString() }}</span></p><p class="costHint">{{ rule.source }} · {{ JSON.stringify(rule.conditions || {}) }}</p><el-button size="small" text :disabled="saving" @click="editPrice(rule)">编辑</el-button><el-button size="small" type="danger" plain :disabled="saving" @click="removePrice(rule.id)">移除单价</el-button></li></ul>
     </details>
     <p v-if="saved" class="costHint" role="status">{{ saved }}</p>
   </section>
@@ -47,6 +47,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, reactive, ref, watch } from "vue";
 import axios from "axios";
+import confirmDestructiveAction from "@/lib/confirmDestructiveAction";
 import type { MediaBudget, MediaCostPolicy, MediaCostSummary, MediaPriceRule } from "@toonflow/providers/mediaCosts";
 import type { MediaModel } from "@toonflow/tools-scaffold/runtime";
 
@@ -121,7 +122,19 @@ async function savePrice() {
 }
 function editPrice(rule: MediaPriceRule) { Object.assign(price, { ...rule, modelKey: keyFor({ ...rule, type: rule.mediaType }), conditions: JSON.stringify(rule.conditions ?? {}, null, 2) }); conditionError.value = ""; }
 function clearPrice() { Object.assign(price, { id: "", currency: "CNY", unit: "request", unitPrice: "", source: "", conditions: "{}" }); conditionError.value = ""; error.value = ""; }
-async function removePrice(id: string) { if (saving.value) return; saving.value = true; error.value = ""; try { await persist({ ...policy.value, prices: policy.value.prices.filter(item => item.id !== id) }, "单价已移除，历史任务依据保留"); if (price.id === id) clearPrice(); } catch (cause) { await showError(cause); } finally { saving.value = false; } }
+async function removePrice(id: string) {
+  if (saving.value) return;
+  const rule = policy.value.prices.find(item => item.id === id);
+  if (!rule) return;
+  saving.value = true;
+  try {
+    if (!await confirmDestructiveAction("移除模型单价", `将移除“${rule.modelId}”的 ${rule.currency} ${rule.unitPrice} 单价配置。之后的新任务将不再使用该配置估算费用，历史任务的计费依据会保留。`, "移除单价")) return;
+    error.value = "";
+    await persist({ ...policy.value, prices: policy.value.prices.filter(item => item.id !== id) }, "单价已移除，历史任务依据保留");
+    if (price.id === id) clearPrice();
+  } catch (cause) { await showError(cause); }
+  finally { saving.value = false; }
+}
 watch(() => props.directory, (_directory, previous) => { if (previous) budgetDrafts.set(previous, { ...budget, dirty: budgetDirty.value }); const draft = budgetDrafts.get(props.directory); Object.assign(budget, draft ?? { enabled: false, currency: "CNY", limit: "", startsAt: Date.now() }); budgetDirty.value = draft?.dirty ?? false; saved.value = ""; summary.value = undefined; });
 watch([() => props.active, () => props.directory], () => void load(), { immediate: true });
 watch(() => chosenModel.value?.type, type => { if (price.unit !== "request" && price.unit !== ({ image: "image", video: "second", audio: "thousandCharacters" }[type ?? "image"])) price.unit = "request"; });

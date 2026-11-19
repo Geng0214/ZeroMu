@@ -1,27 +1,24 @@
 import { t } from "@/lib/i18n";
-import { existsSync, mkdir, readFile, realpath, stat } from "@toonflow/file";
+import { mkdir, readFile, realpath, stat } from "@toonflow/file";
 import { basename, dirname, join, relative, sep } from "node:path";
-import { loadSkills, parseFrontmatter } from "@earendil-works/pi-coding-agent";
+import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
+import { loadSkillDirectories } from "@/utils/skills/load";
 import type { SkillContext, SkillLocation, SkillScope } from "@toonflow/tools-scaffold/runtime";
 import conf from "@/utils/conf";
 import { isWithin, lockWorkspaceFiles, resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
+import { projectPath } from "@/utils/workspace/projectLayout";
 
 export function loadAgentSkills(cwd: string, scope?: SkillScope) {
   if (scope !== undefined && scope !== "workspace" && scope !== "global") throw new Error("技能范围无效");
-  return loadSkills({
-    cwd,
-    agentDir: join(cwd, ".agent"),
-    includeDefaults: false,
+  return loadSkillDirectories([
     // 同名技能由工作区优先，列表与运行时共用 SDK 的扫描规则。
-    skillPaths: [
-      ...(scope !== "global" ? [join(cwd, "skill")] : []),
-      ...(scope !== "workspace" ? [join(dirname(conf.path), "skills")] : []),
-    ].filter(existsSync),
-  });
+    ...(scope !== "global" ? [join(cwd, projectPath(cwd, "skill"))] : []),
+    ...(scope !== "workspace" ? [join(dirname(conf.path), "skills")] : []),
+  ], cwd);
 }
 
 export function createSkillContext(cwd: string): SkillContext {
-  const skillScope = (filePath: string): SkillScope => isWithin(join(cwd, "skill"), filePath) ? "workspace" : "global";
+  const skillScope = (filePath: string): SkillScope => isWithin(join(cwd, projectPath(cwd, "skill")), filePath) ? "workspace" : "global";
 
   async function locate(request: SkillLocation, create = false) {
     const scope = create ? request.scope ?? "workspace" : request.scope;

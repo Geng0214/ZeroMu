@@ -5,10 +5,11 @@ import { DefaultResourceLoader, SettingsManager, type ToolDefinition } from "@ea
 import { buildSystemPrompt } from "@/agent/runtime/prompt";
 import { loadAgentSkills } from "@/agent/skills";
 import { resolveWorkspacePath } from "@/utils/workspace/files";
+import { projectPath } from "@/utils/workspace/projectLayout";
 import { isMemoryEnabled, readDocument } from "@/utils/personalization";
 
 export async function createAgentResources(cwd: string, tools: ToolDefinition[], settings = SettingsManager.inMemory(), instructions = "") {
-  const agentDir = join(cwd, ".agent");
+  const agentDir = join(cwd, projectPath(cwd, ".agent"));
   const { path: agentsPath } = await resolveWorkspacePath(cwd, "AGENTS.md");
   const agentsContent = await readFile(agentsPath, "utf8").catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return "";

@@ -14,11 +14,11 @@
 </template>
 
 <script setup lang="ts">
-import { inject, onScopeDispose, ref } from "vue";
+import { defineAsyncComponent, inject, onScopeDispose, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useProductionStore, productionError } from "@/stores/production";
 import { useWorkspaceStore } from "@/stores/workspace";
-import filmPanel from "./filmPanel.vue";
+const filmPanel = defineAsyncComponent(() => import("./filmPanel.vue"));
 import shotBatchPanel from "./shotBatchPanel.vue";
 import workspacePicker from "@/pages/home/workspacePicker.vue";
 const store = useProductionStore(); const workspace = useWorkspaceStore();

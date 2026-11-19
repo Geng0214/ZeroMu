@@ -93,7 +93,7 @@ export async function prepareBatch(directory: string, value: unknown) {
   return withFileAccess([batchPath(directory, input.batchId) + ".admission"], "write", async () => {
     const prior = await readBatch(directory, input.batchId);
     if (prior) { owned(prior, directory); if (prior.inputHash !== digest(input)) fail("批次编号已用于其他输入"); return batchView(directory, prior); }
-    const release = lockWorkspaceFiles([join(directory, projectFileName)]);
+    const release = lockWorkspaceFiles([join(directory, projectPath(directory, projectFileName))]);
     try {
       const project = await readProject(directory);
       if (!project || project.revision !== input.expectedRevision) fail("制作记录已改变，请刷新后准备批次");

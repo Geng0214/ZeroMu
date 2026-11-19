@@ -1,7 +1,7 @@
 <template>
   <section class="materials" aria-label="素材管理">
     <header class="materialHeading">
-      <div class="headingCopy"><h1>仓库</h1><span v-if="!loading">{{ files.length }} 项素材</span></div>
+      <div class="headingCopy"><h1>素材仓库</h1><span v-if="!loading">{{ files.length }} 项素材</span></div>
       <div class="materialActions">
         <button :disabled="saving || !filtered.length" title="导出当前筛选结果，包含素材文件" @click="exportAssets">导出素材</button>
         <button type="button" :class="{ active: managing }" :aria-pressed="managing" :disabled="saving" @click="toggleManagement"><icon-adjustments-horizontal :size="16" />{{ managing ? '完成管理' : '资产管理' }}</button>
@@ -66,7 +66,7 @@
     <div v-if="filtered.length" class="materialPagination"><el-pagination v-model:currentPage="page" v-model:pageSize="pageSize" :total="filtered.length" :pageSizes="[12, 24, 48]" layout="prev, pager, next, sizes" :pagerCount="5" /></div>
     <p v-if="saving" class="operationStatus" role="status">{{ progress || '正在保存…' }}</p>
     <input ref="importInput" class="hiddenInput" type="file" aria-label="上传素材文件" multiple @change="importAssets" />
-    <el-dialog v-model="editorVisible" title="编辑素材" width="min(620px, 94vw)" appendToBody :closeOnClickModal="false" :closeOnPressEscape="!saving" :showClose="!saving">
+    <el-dialog v-model="editorVisible" title="编辑素材" width="min(620px, 94vw)" appendToBody :closeOnClickModal="false" :closeOnPressEscape="!saving" :showClose="!saving" :beforeClose="closeEditor">
       <el-form labelPosition="top" class="assetEditor" :disabled="saving" @submit.prevent="saveEditor">
         <el-form-item label="标题" required><el-input v-model="draft.title" aria-label="素材标题" :maxlength="200" placeholder="为素材起个容易找到的名字" /></el-form-item>
         <el-form-item v-if="editingText" label="文本内容" required><el-input v-model="draft.content" type="textarea" :rows="5" :maxlength="262144" aria-label="素材文本内容" /></el-form-item>
@@ -74,27 +74,33 @@
         <el-form-item label="来源"><el-input v-model="draft.source" aria-label="素材来源" :maxlength="1000" placeholder="例如：画布、拍摄、网址" /></el-form-item>
         <el-form-item label="描述"><el-input v-model="draft.description" type="textarea" :rows="2" aria-label="素材描述" :maxlength="4000" placeholder="补充用途或内容，方便搜索" /></el-form-item>
       </el-form>
-      <template #footer><el-button :disabled="saving" @click="editorVisible = false">取消</el-button><el-button type="primary" :loading="saving" @click="saveEditor">保存素材</el-button></template>
+      <template #footer><el-button :disabled="saving" @click="closeEditor(() => editorVisible = false)">取消</el-button><el-button type="primary" :loading="saving" @click="saveEditor">保存素材</el-button></template>
     </el-dialog>
     <el-dialog :modelValue="!!preview" :title="preview ? titleOf(preview) : ''" width="min(900px, 94vw)" appendToBody destroyOnClose @update:modelValue="preview = undefined">
       <div v-if="preview" class="mediaDetail"><img v-if="mediaKind(preview) === 'image'" :src="assetUrl(preview.path)" :alt="titleOf(preview)" /><video v-else-if="mediaKind(preview) === 'video'" :src="assetUrl(preview.path)" controls playsinline /><audio v-else-if="mediaKind(preview) === 'audio'" :src="assetUrl(preview.path)" controls /><pre v-else-if="mediaKind(preview) === 'text'">{{ preview.content ?? '此文本较大，请下载查看。' }}</pre><p v-else>此文件可以下载后打开。</p><p v-if="preview.metadata?.description">{{ preview.metadata.description }}</p><el-button @click="download(preview)">下载素材</el-button></div>
     </el-dialog>
-    <libraryImportDialog v-model="libraryVisible" :sourcePath="libraryPath" />
+    <libraryImportDialog v-model="libraryVisible" :sourcePath="libraryPath" :sourceDirectory="libraryDirectory" />
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import axios from 'axios';
+import axios from "axios";
+import assetClient from "@/lib/assetClient";
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { IconSearch, IconPhoto, IconMusic, IconFileText, IconPencil, IconDownload, IconDots, IconPlus, IconAdjustmentsHorizontal, IconFolder, IconTag, IconUpload, IconLayoutGrid, IconList } from '@tabler/icons-vue';
 import saveFile from '@/lib/saveFile';
+import { onBeforeRouteLeave } from "vue-router";
+import confirmDestructiveAction from "@/lib/confirmDestructiveAction";
 import libraryImportDialog from '@/components/libraryImportDialog.vue';
 const libraryVisible = ref(false); const libraryPath = ref('');
 
 type Metadata = { title: string; category: string; tags: string[]; source: string; description: string };
-type AssetEntry = { name: string; path: string; type: 'file' | 'directory'; children?: AssetEntry[]; size?: number; metadata?: Metadata; content?: string; modifiedAt?: string };
+type AssetEntry = { name: string; path: string; type: 'file' | 'directory'; children?: AssetEntry[]; size?: number; metadata?: Metadata; content?: string; modifiedAt?: string; revision?: string };
 const entries = ref<AssetEntry[]>([]);
+const libraryDirectory = ref("");
+let editingDirectory = "";
+let editorSnapshot = "";
 const query = ref(''); const kind = ref('all'); const category = ref(''); const tag = ref('');
 const page = ref(1); const pageSize = ref(12);
 const view = ref('grid'); const dragging = ref(false);
@@ -123,7 +129,7 @@ watch([query, kind, category, tag], () => { selectedPaths.value = []; organizing
 watch(filtered, items => { const visible = new Set(items.map(item => item.path)); selectedPaths.value = selectedPaths.value.filter(path => visible.has(path)); });
 watch([query, kind, category, tag, pageSize], () => { page.value = 1; });
 watch(() => filtered.value.length, count => { page.value = Math.max(1, Math.min(page.value, Math.ceil(count / pageSize.value))); });
-function assetUrl(path: string) { return `/api/assets/read?path=${encodeURIComponent(path)}`; }
+function assetUrl(path: string, directory = libraryDirectory.value) { return "/api/assets/read?" + new URLSearchParams({ path, directory }); }
 function extension(entry: AssetEntry) { return entry.name.split('.').at(-1)?.toUpperCase() || '文件'; }
 function mediaKind(entry: AssetEntry) {
   if (/\.(avif|apng|bmp|gif|ico|jpe?g|png|svg|webp)$/i.test(entry.name)) return 'image';
@@ -139,14 +145,16 @@ function readVideoSize(event: Event, path: string) { const video = event.target 
 function errorText(error: unknown) { return axios.isAxiosError(error) ? error.response?.data?.message || error.message : error instanceof Error ? error.message : '操作失败，请重试'; }
 async function loadAssets() {
   controller?.abort(); const current = controller = new AbortController(); loading.value = true; loadError.value = '';
-  try { const { data } = await axios.get<{ data: { entries: AssetEntry[] } }>('/api/assets/list', { signal: current.signal }); entries.value = data.data.entries; }
+  try { const { data } = await assetClient.get<{ data: { directory: string; entries: AssetEntry[] } }>('/api/assets/list', { signal: current.signal }); if (!current.signal.aborted) { libraryDirectory.value = data.data.directory; entries.value = data.data.entries; } }
   catch (error) { if (!current.signal.aborted) loadError.value = errorText(error); }
   finally { if (!current.signal.aborted) loading.value = false; }
 }
 function openPreview(entry: AssetEntry) { preview.value = entry; }
 function openEditor(entry: AssetEntry) {
   editing.value = entry;
+  editingDirectory = libraryDirectory.value;
   Object.assign(draft, { title: titleOf(entry), category: categoryOf(entry), tags: entry.metadata?.tags?.join(', ') ?? '', source: entry.metadata?.source ?? '', description: entry.metadata?.description ?? '', content: entry.content ?? '' });
+  editorSnapshot = JSON.stringify(draft);
   editorVisible.value = true;
 }
 function toggleManagement() {
@@ -175,6 +183,7 @@ async function saveOrganization() {
   if (saving.value || !selectedPaths.value.length || !organizing.value) return;
   organizeError.value = '';
   const paths = [...selectedPaths.value];
+  const directory = libraryDirectory.value;
   const mode = organizing.value;
   try {
     const categoryValue = organizeCategory.value.trim();
@@ -182,18 +191,18 @@ async function saveOrganization() {
     if (mode === 'category' && categoryValue.length > 100) throw new Error('分类名称不能超过 100 字');
     if (mode === 'tags' && (!tagValues.length || tagValues.length > 30 || tagValues.some(value => value.length > 50))) throw new Error('请选择 1–30 个标签，每个标签不超过 50 字');
     saving.value = true;
-    await axios.post('/api/assets/organize', { paths, ...(mode === 'category' ? { category: categoryValue } : { tags: tagValues, tagMode: tagMode.value }) });
+    await assetClient.post('/api/assets/organize', { directory, paths, ...(mode === 'category' ? { category: categoryValue } : { tags: tagValues, tagMode: tagMode.value }) });
     organizing.value = ''; ElMessage.success(`已更新 ${paths.length} 项素材的${mode === 'category' ? '分类' : '标签'}`);
     await loadAssets();
   } catch (error) { organizeError.value = errorText(error); }
   finally { saving.value = false; }
 }
 function normalizedTags(value: string) { const result = [...new Set(value.split(/[,，]/).map(value => value.trim()).filter(Boolean))]; if (result.length > 30 || result.some(value => value.length > 50)) throw new Error('最多添加 30 个标签，每个标签不超过 50 字'); return result; }
-async function upload(blob: Blob, name: string, metadata: Metadata) {
+async function upload(directory: string, blob: Blob, name: string, metadata: Metadata) {
   const ext = name.match(/\.[a-z0-9]{1,12}$/i)?.[0] ?? '';
   const path = `material${crypto.randomUUID().replaceAll('-', '')}${ext}`;
-  await axios.put('/api/assets/save', blob, { params: { path }, headers: { 'Content-Type': 'application/octet-stream' } });
-  try { await axios.post('/api/assets/metadata', { path, ...metadata }); }
+  await assetClient.put('/api/assets/save', blob, { params: { directory, path }, headers: { 'Content-Type': 'application/octet-stream' } });
+  try { await assetClient.post('/api/assets/metadata', { directory, path, ...metadata }); }
   catch (error) { throw new Error(`文件已保存，但标题和标签保存失败：${errorText(error)}。请在列表中编辑补全。`); }
 }
 async function saveEditor() {
@@ -203,25 +212,27 @@ async function saveEditor() {
   saving.value = true;
   try {
     const metadata = { title: draft.title.trim(), category: draft.category.trim(), tags: normalizedTags(draft.tags), source: draft.source.trim(), description: draft.description };
-    await axios.post('/api/assets/metadata', { path: editing.value.path, ...metadata, ...(editingText.value ? { content: draft.content } : {}) });
+    await assetClient.post('/api/assets/metadata', { directory: editingDirectory, path: editing.value.path, revision: editing.value.revision, ...metadata, ...(editingText.value ? { content: draft.content } : {}) });
     editorVisible.value = false; ElMessage.success('素材已保存');
   } catch (error) { ElMessage.error(errorText(error)); }
   finally { saving.value = false; await loadAssets(); }
 }
 async function download(entry: AssetEntry) {
+  const directory = libraryDirectory.value;
   try {
     const suffix = entry.name.match(/\.[a-z0-9]{1,12}$/i)?.[0] ?? '';
     let name = titleOf(entry).replace(/[<>:"/\\|?*]/g, '_');
     if (suffix && !name.toLowerCase().endsWith(suffix.toLowerCase())) name += suffix;
-    await saveFile(() => axios.get<Blob>(assetUrl(entry.path), { responseType: 'blob' }).then(result => result.data), name);
+    await saveFile(() => assetClient.get<Blob>(assetUrl(entry.path, directory), { responseType: 'blob' }).then(result => result.data), name);
   } catch (error) { ElMessage.error(errorText(error)); }
 }
 async function removeAsset(entry: AssetEntry) {
   if (saving.value) return;
+  const directory = libraryDirectory.value;
   const confirmed = await ElMessageBox.confirm(`确定删除“${titleOf(entry)}”？素材文件将被删除，此操作不可撤销。`, '删除素材', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }).then(() => true, () => false);
   if (!confirmed) return;
   saving.value = true;
-  try { await axios.delete('/api/assets/remove', { data: { path: entry.path } }); await loadAssets(); }
+  try { await assetClient.delete('/api/assets/remove', { data: { directory, path: entry.path } }); await loadAssets(); }
   catch (error) { ElMessage.error(errorText(error)); }
   finally { saving.value = false; }
 }
@@ -229,11 +240,12 @@ async function exportAssets() {
   if (saving.value) return;
   saving.value = true;
   const selected = [...filtered.value];
+  const directory = libraryDirectory.value;
   try {
     const items = [];
     for (const [index, entry] of selected.entries()) {
       progress.value = `正在导出 ${index + 1} / ${selected.length}`;
-      const { data } = await axios.get<ArrayBuffer>(assetUrl(entry.path), { responseType: 'arraybuffer' });
+      const { data } = await assetClient.get<ArrayBuffer>(assetUrl(entry.path, directory), { responseType: 'arraybuffer' });
       const bytes = new Uint8Array(data); let binary = '';
       for (let offset = 0; offset < bytes.length; offset += 32768) binary += String.fromCharCode(...bytes.subarray(offset, offset + 32768));
       items.push({ name: entry.name, metadata: { title: titleOf(entry), category: categoryOf(entry), tags: [], source: '', description: '', ...entry.metadata }, base64: btoa(binary) });
@@ -262,6 +274,7 @@ async function dropAssets(event: DragEvent) {
 }
 async function importSelected(selected: File[]) {
   if (!selected.length || saving.value) return;
+  const directory = libraryDirectory.value;
   saving.value = true; let imported = 0; const failures: string[] = [];
   for (const file of selected) {
     try {
@@ -273,16 +286,25 @@ async function importSelected(selected: File[]) {
         if (data.zeromuAssets !== 1 || !Array.isArray(data.items) || data.items.some(item => !item || typeof item.name !== 'string' || typeof item.base64 !== 'string' || !validMetadata(item.metadata) || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(item.base64))) throw new Error('素材包格式无效');
         for (const item of data.items) {
           const binary = atob(item.base64); const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-          await upload(new Blob([bytes]), item.name, item.metadata); imported++;
+          await upload(directory, new Blob([bytes]), item.name, item.metadata); imported++;
         }
-      } else { await upload(file, file.name, { title: file.name, category: '', tags: [], source: '本地导入', description: '' }); imported++; }
+      } else { await upload(directory, file, file.name, { title: file.name, category: '', tags: [], source: '本地导入', description: '' }); imported++; }
     } catch (error) { failures.push(`${file.name}：${errorText(error)}`); }
   }
   saving.value = false; progress.value = ''; await loadAssets();
   if (imported) ElMessage.success(`已导入 ${imported} 个素材`);
   if (failures.length) ElMessage.error({ message: failures.join('；'), duration: 8000 });
 }
-onMounted(loadAssets); onBeforeUnmount(() => controller?.abort());
+const editorDirty = computed(() => editorVisible.value && JSON.stringify(draft) !== editorSnapshot);
+async function canLeave() {
+  if (saving.value) { ElMessage.warning("请等待素材操作完成"); return false; }
+  return !editorDirty.value || confirmDestructiveAction("放弃修改", "素材还有未保存的修改，确定放弃？", "放弃修改");
+}
+async function closeEditor(done: () => void) { if (await canLeave()) done(); }
+function protectEditor(event: BeforeUnloadEvent) { if (editorDirty.value || saving.value) { event.preventDefault(); event.returnValue = ""; } }
+onBeforeRouteLeave(canLeave);
+onMounted(() => { void loadAssets(); window.addEventListener("beforeunload", protectEditor); });
+onBeforeUnmount(() => { controller?.abort(); window.removeEventListener("beforeunload", protectEditor); });
 </script>
 
 <style scoped lang="scss">

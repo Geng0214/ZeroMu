@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeAtomic, lstat, unlink, withFileAccess } from "@toonflow/file";
+import { mkdir, readdir, readFile, writeAtomic, lstat, unlink, watch, withFileAccess, type Stats } from "@toonflow/file";
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { setTimeout } from "node:timers/promises";
@@ -60,12 +60,20 @@ const taskSchema = z.object({
   results: z.array(z.object({ path: z.string(), mimeType: z.string(), mediaType: z.enum(["image", "video", "audio"]) }).passthrough()),
 }).passthrough();
 const taskIndex = new Map<string, { directory: string; providerRevision?: string; task: ReturnType<typeof view> }>();
+const workspaceTaskIds = new Map<string, Set<string>>();
 let indexing: Promise<void> | undefined;
 const invalidTasks = new Set<string>();
 const collections = new Map<string, Promise<void>>();
 const taskDirectory = () => join(dirname(conf.path), "mediaTasks");
 const taskPath = (id: string) => join(taskDirectory(), `${id}.json`);
-function indexTask(task: MediaTask) { taskIndex.set(task.id, { directory: task.directory, providerRevision: task.providerRevision, task: { ...view(task), status: task.status, error: task.error } }); }
+function indexTask(task: MediaTask) {
+  const previous = taskIndex.get(task.id);
+  if (previous && previous.directory !== task.directory) workspaceTaskIds.get(previous.directory)?.delete(task.id);
+  let ids = workspaceTaskIds.get(task.directory);
+  if (!ids) workspaceTaskIds.set(task.directory, ids = new Set());
+  ids.add(task.id);
+  taskIndex.set(task.id, { directory: task.directory, providerRevision: task.providerRevision, task: { ...view(task), status: task.status, error: task.error } });
+}
 async function writeTask(task: MediaTask) {
   task.updatedAt = Date.now();
   await writeAtomic(taskPath(task.id), JSON.stringify(task), { mode: 0o600 });
@@ -74,7 +82,7 @@ async function writeTask(task: MediaTask) {
 }
 async function saveProjectTask(task: MediaTask) {
   if (hasProjectLayout(task.directory) && task.source.projectId) {
-    const path = await resolveWorkspacePath(task.directory, `projectData/tasks/${task.id}.json`, true);
+    const path = await resolveWorkspacePath(task.directory, projectPath(task.directory, `productionTasks/${task.id}.json`), true);
     await mkdir(dirname(path.path), { recursive: true });
     const { directory: _directory, ...record } = view(task);
     const snapshot = { ...record, archived: true, archiveProjectId: task.source.projectId };
@@ -261,26 +269,32 @@ export async function startTask(id: string, directory: string, mediaType: MediaT
 }
 async function initializeTaskIndex() {
   const files = await readdir(taskDirectory()).catch((cause: NodeJS.ErrnoException) => { if (cause.code === "ENOENT") return []; throw cause; });
-  for (const file of files.filter(file => /^[a-f0-9-]{36}\.json$/i.test(file))) {
-    const id = file.slice(0, -5);
-    if (taskIndex.has(id)) continue;
-    try {
-      const task = await readTask(id);
-      if (!taskIndex.has(id)) indexTask(task);
-    } catch (cause) {
-      if (cause instanceof SyntaxError || (cause as { status?: number }).status === 422 || (cause as NodeJS.ErrnoException).code === "ENOENT") {
-        if ((cause as NodeJS.ErrnoException).code !== "ENOENT") invalidTasks.add(file);
-        console.warn("已跳过损坏或消失的任务记录", { file });
-        continue;
+  const names = files.filter(file => /^[a-f0-9-]{36}\.json$/i.test(file));
+  let next = 0;
+  // 限制在八个读取任务，避免启动时串行等待，也避免一次打开整个历史库。
+  await Promise.all(Array.from({ length: Math.min(8, names.length) }, async () => {
+    while (next < names.length) {
+      const file = names[next++]!;
+      const id = file.slice(0, -5);
+      if (taskIndex.has(id)) continue;
+      try {
+        const task = await readTask(id);
+        if (!taskIndex.has(id)) indexTask(task);
+      } catch (cause) {
+        if (cause instanceof SyntaxError || (cause as { status?: number }).status === 422 || (cause as NodeJS.ErrnoException).code === "ENOENT") {
+          if ((cause as NodeJS.ErrnoException).code !== "ENOENT") invalidTasks.add(file);
+          console.warn("已跳过损坏或消失的任务记录", { file });
+          continue;
+        }
+        throw cause;
       }
-      throw cause;
     }
-  }
+  }));
 }
 async function ensureTaskIndex() { indexing ??= initializeTaskIndex().catch(cause => { indexing = undefined; throw cause; }); await indexing; }
 async function indexedCostTasks(directory: string) {
   const project = await readProject(directory);
-  return [...taskIndex.values()].filter(item => item.directory === directory && (!item.task.source.projectId || item.task.source.projectId === project?.projectId)).map(item => item.task);
+  return [...workspaceTaskIds.get(directory) ?? []].map(id => taskIndex.get(id)!.task).filter(task => !task.source.projectId || task.source.projectId === project?.projectId);
 }
 export async function projectMediaCosts(directory: string) {
   await ensureTaskIndex();
@@ -324,17 +338,156 @@ export async function getTask(id: string, directory: string) {
   return view(task);
 }
 const archivedTaskSchema = z.object({ id: z.uuid(), archiveProjectId: z.uuid(), archived: z.literal(true), mediaType: z.enum(["image", "video", "audio"]), source: sourceSchema, request: taskSchema.shape.request, createdAt: z.number().finite(), updatedAt: z.number().finite(), status: z.enum(["queued", "submitting", "running", "downloading", "unknown", "interrupted", "completed", "partial", "failed", "cancelled"]), phase: z.enum(["validation", "submission", "generation", "download"]), error: z.string().optional(), results: z.array(z.object({ path: z.string(), mimeType: z.string(), mediaType: z.enum(["image", "video", "audio"]) }).passthrough()).max(10000) }).passthrough();
-async function archivedTask(id: string, directory: string): Promise<MediaTaskRecord | null> {
-  const path = await resolveWorkspacePath(directory, projectPath(directory, `productionTasks/${id}.json`), true);
-  const info = await lstat(path.path).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return null; throw error; }); if (!info) return null;
-  if (!info.isFile() || info.size > 8 * 1024 * 1024) throw Object.assign(new Error("迁移任务记录无效"), { status: 422 });
-  const saved = archivedTaskSchema.parse(JSON.parse(await readFile(path.path, "utf8"))); const project = await readProject(directory);
-  if (saved.cost !== undefined) taskCostSchema.parse(saved.cost);
-  if (!project || saved.archiveProjectId !== project.projectId || saved.id !== id) throw Object.assign(new Error("迁移任务记录与工作空间不一致"), { status: 422 });
-  const incomplete = !["completed", "failed", "cancelled"].includes(saved.status);
-  return { ...saved, directory, archived: true, status: incomplete ? "unknown" : saved.status, canResume: false, canCancel: false, collectionPending: false, collectionError: undefined, error: incomplete ? "这是迁移的历史任务，请在原机器核对未完成提交；本机不会继续原付费请求" : saved.error } as MediaTaskRecord;
+const archiveCache = new Map<string, { revision: string; bytes: number; task: MediaTaskRecord }>();
+let archiveCacheBytes = 0;
+type TaskSummary = Pick<MediaTaskRecord, "id" | "mediaType" | "createdAt" | "updatedAt" | "status" | "canResume" | "error" | "collectionPending" | "collectionError"> & { shotId?: string; resultCount: number };
+function taskSummary(task: MediaTaskRecord): TaskSummary {
+  const { id, mediaType, createdAt, updatedAt, status, canResume, error, collectionPending, collectionError } = task;
+  return { id, mediaType, createdAt, updatedAt, status, canResume, error, collectionPending, collectionError, shotId: task.source.shotId, resultCount: task.results.length };
 }
-export async function archivedTasks(directory: string) { const folder = await resolveWorkspacePath(directory, projectPath(directory, "productionTasks"), true); const names = await readdir(folder.path).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return []; throw error; }); const result: MediaTaskRecord[] = []; for (const name of names) if (/^[a-f0-9-]{36}\.json$/i.test(name)) { const task = await archivedTask(name.slice(0, -5), directory); if (task) result.push(task); } return result; }
+const taskOrder = (a: TaskSummary, b: TaskSummary) => b.createdAt - a.createdAt || a.id.localeCompare(b.id);
+const archiveWarning = (name: string) => `历史任务记录 ${name} 无法读取，已跳过；请保留并修复原文件`;
+const archiveRevision = (projectId: string | undefined, info: Stats) => `${projectId}:${info.size}:${info.mtimeMs}:${info.ctimeMs}`;
+async function readArchive(path: string, id: string, directory: string, projectId: string | undefined, info: Stats): Promise<MediaTaskRecord> {
+  if (!info.isFile() || info.isSymbolicLink() || info.size > 8 * 1024 * 1024) throw Object.assign(new Error("迁移任务记录无效"), { status: 422 });
+  const revision = archiveRevision(projectId, info);
+  const cached = archiveCache.get(path);
+  if (cached?.revision === revision) {
+    archiveCache.delete(path);
+    archiveCache.set(path, cached);
+    return cached.task;
+  }
+  const saved = archivedTaskSchema.parse(JSON.parse(await readFile(path, "utf8")));
+  if (saved.cost !== undefined) taskCostSchema.parse(saved.cost);
+  if (!projectId || saved.archiveProjectId !== projectId || saved.id !== id) throw Object.assign(new Error("迁移任务记录与工作空间不一致"), { status: 422 });
+  const incomplete = !["completed", "failed", "cancelled"].includes(saved.status);
+  const task = { ...saved, directory, archived: true, status: incomplete ? "unknown" : saved.status, canResume: false, canCancel: false, collectionPending: false, collectionError: undefined, error: incomplete ? "这是迁移的历史任务，请在原机器核对未完成提交；本机不会继续原付费请求" : saved.error } as MediaTaskRecord;
+  // ACT: 大字段只留在有上限的详情缓存；列表索引不保存提示词、请求、结果数组和供应商回执。
+  archiveCacheBytes += info.size - (archiveCache.get(path)?.bytes ?? 0);
+  archiveCache.delete(path);
+  archiveCache.set(path, { revision, bytes: info.size, task });
+  while (archiveCache.size > 2000 || archiveCacheBytes > 32 * 1024 * 1024) {
+    const first = archiveCache.keys().next().value!;
+    archiveCacheBytes -= archiveCache.get(first)!.bytes;
+    archiveCache.delete(first);
+  }
+  return task;
+}
+async function archivedTask(id: string, directory: string, projectId?: string): Promise<MediaTaskRecord | null> {
+  const path = await resolveWorkspacePath(directory, projectPath(directory, `productionTasks/${id}.json`), true);
+  const info = await lstat(path.path).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return null; throw error; });
+  if (!info) return null;
+  projectId ??= (await readProject(directory))?.projectId;
+  return readArchive(path.path, id, directory, projectId, info);
+}
+type ArchiveIndex = {
+  path: string; projectId?: string; identity: string; refreshedAt: number; full: boolean;
+  entries: Map<string, { revision: string; task?: TaskSummary; warning?: string }>;
+  tasks: TaskSummary[]; warnings: string[]; dirty: Set<string>;
+  watcher?: ReturnType<typeof watch>; pending?: Promise<void>;
+};
+const archiveIndexes = new Map<string, ArchiveIndex>();
+async function archivedTasks(directory: string, projectId: string | undefined, currentIds: Set<string>, force: boolean) {
+  // 每次请求重新授权目录并检查目录身份，移动、替换目录或切换项目不能复用旧索引。
+  const folder = await resolveWorkspacePath(directory, projectPath(directory, "productionTasks"), true);
+  const info = await lstat(folder.path).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return null; throw error; });
+  if (info && !info.isDirectory()) throw Object.assign(new Error("历史任务目录无效"), { status: 422 });
+  const identity = info ? `${info.dev}:${info.ino}:${info.birthtimeMs}` : "missing";
+  let index = archiveIndexes.get(directory);
+  if (!index || index.path !== folder.path || index.projectId !== projectId || index.identity !== identity) {
+    index?.watcher?.close();
+    index = { path: folder.path, projectId, identity, refreshedAt: 0, full: true, entries: new Map(), tasks: [], warnings: [], dirty: new Set() };
+    archiveIndexes.set(directory, index);
+    if (info) {
+      const watched = index;
+      try {
+        watched.watcher = watch(folder.path, { persistent: false }, (_event, filename) => {
+          if (!filename) watched.full = true;
+          else if (/^[a-f0-9-]{36}\.json$/i.test(filename.toString())) watched.dirty.add(filename.toString());
+        });
+        watched.watcher.on("error", () => { watched.watcher?.close(); watched.watcher = undefined; watched.full = true; });
+      } catch { /* 不支持监听时使用五秒校准，不把监听失败当作目录为空。 */ }
+    }
+  }
+  archiveIndexes.delete(directory);
+  archiveIndexes.set(directory, index);
+  // ACT: 最多保留四个工作空间的摘要，Windows 目录事件驱动增量刷新；每分钟校准，清理操作强制校准。
+  // 单库摘要仍为 O(n)，超过数十万条后应改用磁盘分页索引。
+  for (const [key, value] of archiveIndexes) {
+    if (archiveIndexes.size <= 4) break;
+    if (key === directory || value.pending) continue;
+    value.watcher?.close();
+    archiveIndexes.delete(key);
+  }
+  while (index.pending) await index.pending;
+  if (force || Date.now() - index.refreshedAt >= (index.watcher ? 60_000 : 5_000)) index.full = true;
+  if (index.full || index.dirty.size) {
+    const current = index;
+    current.pending = refreshArchives(current, directory, currentIds).finally(() => { current.pending = undefined; });
+    await current.pending;
+  }
+  return index;
+}
+async function refreshArchives(index: ArchiveIndex, directory: string, currentIds: Set<string>) {
+  const full = index.full;
+  index.full = false;
+  const dirty = new Set(index.dirty);
+  index.dirty.clear();
+  try {
+    if (full) {
+      const names = new Set((await readdir(index.path).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return []; throw error; })).filter(name => /^[a-f0-9-]{36}\.json$/i.test(name)));
+      for (const name of index.entries.keys()) if (!names.has(name)) index.entries.delete(name);
+      for (const name of names) dirty.add(name);
+    }
+    const names = [...dirty];
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(8, names.length) }, async () => {
+      while (next < names.length) {
+        const name = names[next++]!;
+        const id = name.slice(0, -5);
+        if (currentIds.has(id)) { index.entries.delete(name); continue; }
+        try {
+          const path = join(index.path, name);
+          const info = await lstat(path).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return null; throw error; });
+          if (!info) { index.entries.delete(name); continue; }
+          const revision = archiveRevision(index.projectId, info);
+          if (index.entries.get(name)?.revision === revision && !info.isSymbolicLink()) continue;
+          const task = await readArchive(path, id, directory, index.projectId, info);
+          index.entries.set(name, { revision, task: taskSummary(task) });
+        } catch { index.entries.set(name, { revision: "", warning: archiveWarning(name) }); }
+      }
+    }));
+    index.tasks = [];
+    index.warnings = [];
+    for (const entry of index.entries.values()) {
+      if (entry.task) index.tasks.push(entry.task);
+      if (entry.warning) index.warnings.push(entry.warning);
+    }
+    index.tasks.sort(taskOrder);
+    if (full) index.refreshedAt = Date.now();
+  } catch (error) { index.full = true; throw error; }
+}
+async function taskListing(directory: string, force = false) {
+  await ensureTaskIndex();
+  const project = await readProject(directory);
+  const current = new Map<string, MediaTaskRecord>();
+  for (const id of workspaceTaskIds.get(directory) ?? []) {
+    const task = taskIndex.get(id)!.task;
+    if (!task.source.projectId || task.source.projectId === project?.projectId) current.set(id, { ...task, ...interruption(task) });
+  }
+  const archived = await archivedTasks(directory, project?.projectId, new Set(current.keys()), force);
+  const active = [...current.values()].map(taskSummary).sort(taskOrder);
+  const tasks: TaskSummary[] = [];
+  let cursor = 0;
+  for (const task of archived.tasks) {
+    if (current.has(task.id)) continue;
+    while (cursor < active.length && taskOrder(active[cursor]!, task) < 0) tasks.push(active[cursor++]!);
+    tasks.push(task);
+  }
+  while (cursor < active.length) tasks.push(active[cursor++]!);
+  const warnings = [...invalidTasks].map(file => `任务记录 ${file} 损坏，已跳过；请备份并修复后重启服务`).concat(archived.warnings);
+  return { tasks, current, projectId: project?.projectId, warnings };
+}
 export async function waitForTask(id: string, directory: string, signal?: AbortSignal) {
   while (true) {
     signal?.throwIfAborted();
@@ -381,15 +534,18 @@ export async function collectTaskResults(id: string, directory: string) {
   return getTask(id, directory);
 }
 export async function listTasks(directory: string, mediaType?: MediaTask["mediaType"], offset = 0, limit = 100) {
-  // ACT: 单进程写入同步维护轻量索引，启动时只读一遍记录；外部手工修复后重启服务重建。
-  indexing ??= initializeTaskIndex().catch(cause => { indexing = undefined; throw cause; });
-  await indexing;
-  const project = await readProject(directory);
-  const current = [...taskIndex.values()].filter(item => item.directory === directory && (!item.task.source.projectId || item.task.source.projectId === project?.projectId)).map(({ task }) => ({ ...task, ...interruption(task) }));
-  const tasks = [...current, ...await archivedTasks(directory).then(tasks => tasks.filter(task => !current.some(item => item.id === task.id)))].filter(task => !mediaType || task.mediaType === mediaType).sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
-  return { tasks: tasks.slice(offset, offset + limit), total: tasks.length, runningCount: tasks.filter(task => activeStatuses.has(task.status)).length,
-    attentionCount: tasks.filter(task => !!task.collectionError || ["unknown", "interrupted", "partial", "failed"].includes(task.status)).length,
-    warnings: [...invalidTasks].map(file => `任务记录 ${file} 损坏，已跳过；请备份并修复后重启服务`) };
+  const listing = await taskListing(directory);
+  const filtered = listing.tasks.filter(task => !mediaType || task.mediaType === mediaType);
+  const tasks: MediaTaskRecord[] = [];
+  for (const summary of filtered.slice(offset, offset + limit)) {
+    try {
+      const task = listing.current.get(summary.id) ?? await archivedTask(summary.id, directory, listing.projectId);
+      if (task) tasks.push(task);
+      else listing.warnings.push(archiveWarning(summary.id + ".json"));
+    } catch { listing.warnings.push(archiveWarning(summary.id + ".json")); }
+  }
+  return { tasks, total: filtered.length, runningCount: filtered.filter(task => activeStatuses.has(task.status)).length,
+    attentionCount: filtered.filter(task => !!task.collectionError || ["unknown", "interrupted", "partial", "failed"].includes(task.status)).length, warnings: listing.warnings };
 }
 
 export async function providerGenerationChecks(providerId: string, revision: string) {
@@ -408,18 +564,15 @@ export async function providerGenerationChecks(providerId: string, revision: str
 }
 
 export async function latestShotTasks(directory: string) {
-  const { warnings, tasks } = await listTasks(directory, undefined, 0, 100000);
-  const latest = new Map<string, MediaTaskRecord>();
-  for (const task of tasks) {
-    if (!task.source.shotId) continue;
-    const previous = latest.get(task.source.shotId);
-    if (!previous || previous.createdAt < task.createdAt || previous.createdAt === task.createdAt && previous.id.localeCompare(task.id) > 0) latest.set(task.source.shotId, task);
-  }
-  return { tasks: [...latest.values()].map(task => ({ id: task.id, shotId: task.source.shotId!, createdAt: task.createdAt, updatedAt: task.updatedAt, collectionPending: task.collectionPending, collectionError: task.collectionError, ...interruption(task), resultCount: task.results.length })), warnings };
+  const { warnings, tasks } = await taskListing(directory);
+  const latest = new Map<string, TaskSummary>();
+  for (const task of tasks) if (task.shotId && !latest.has(task.shotId)) latest.set(task.shotId, task);
+  return { tasks: [...latest.values()].map(task => ({ id: task.id, shotId: task.shotId!, createdAt: task.createdAt, updatedAt: task.updatedAt, collectionPending: task.collectionPending, collectionError: task.collectionError, ...interruption(task), resultCount: task.resultCount })), warnings };
 }
 
 export async function cleanupReferences(directory: string) {
-  await listTasks(directory, "image", 0, 1);
+  const { warnings } = await taskListing(directory, true);
+  if (warnings.length) throw Object.assign(new Error("存在无法读取的任务记录，修复前不能清理引用文件"), { status: 409 });
   if (invalidTasks.size) throw Object.assign(new Error("存在损坏的任务记录，无法确认素材引用；修复记录后再清理"), { status: 409 });
   if (isGeneratingMedia(directory) || [...taskIndex.values()].some(item => item.directory === directory && (running.has(item.task.id) || queued.has(item.task.id)))) {
     throw Object.assign(new Error("工作空间仍有生成任务，请等待完成后再清理"), { status: 409 });
@@ -436,7 +589,7 @@ export async function cleanupReferences(directory: string) {
     if (!candidates.length) return { removed: 0 };
     const retained = new Set<string>();
     function collect(text: string) {
-      for (const match of text.matchAll(/(?:studioReferences|references(?:[\\/]|%2f|%5c)+studio)(?:[\\/]|%2f|%5c)+([a-f0-9-]{36})/gi)) retained.add(match[1]!.toLowerCase());
+      for (const match of text.matchAll(/(?:studioReferences|assets(?:[\\/]|%2f|%5c)+studio|references(?:[\\/]|%2f|%5c)+studio)(?:[\\/]|%2f|%5c)+([a-f0-9-]{36})/gi)) retained.add(match[1]!.toLowerCase());
     }
     for (const item of taskIndex.values()) if (item.directory === directory) collect(JSON.stringify(item.task.request));
     async function scan(path: string) {

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { createFfmpeg } from "@toonflow/ffmpeg";
 import type { FfmpegCommand, FfprobeData } from "@toonflow/ffmpeg/types";
-import { getStatus } from "@/utils/ffmpeg";
+import { requireFfmpeg } from "@/utils/ffmpeg";
 import { lockWorkspaceFiles, resolveWorkspacePath } from "@/utils/workspace/files";
 import { createVersion, readProjectFile, stableId, verifyVersion } from "./index";
 import { readProject } from "./format";
@@ -23,8 +23,7 @@ function pngSize(bytes: Buffer) {
   return { width, height };
 }
 async function factory(directory: string, output: string) {
-  const { tools } = await getStatus();
-  if (!tools.ffmpeg.path || tools.ffmpeg.error || !tools.ffprobe.path || tools.ffprobe.error) fail("本地图片编辑需要 FFmpeg 和 ffprobe，未检测到可用版本", 424);
+  const tools = await requireFfmpeg();
   const target = (await resolveWorkspacePath(directory, output, true)).path;
   const ffmpeg = createFfmpeg(directory, { validateOutput(path) { if (path !== target) fail("图片处理只能写入本次的新文件", 403); } });
   ffmpeg.setFfmpegPath(tools.ffmpeg.path); ffmpeg.setFfprobePath(tools.ffprobe.path);

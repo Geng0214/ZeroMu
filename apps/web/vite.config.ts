@@ -6,7 +6,7 @@ import { build, defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import components from "unplugin-vue-components/vite";
 import { ElementPlusResolver } from "unplugin-vue-components/resolvers";
-import { appVersion } from "../../appVersion";
+import { appVersion } from "../../appVersion.ts";
 import postcssConfig from "../../postcss.config.ts";
 import { i18nPlugin } from "@toonflow/i18n/vite";
 
@@ -18,10 +18,11 @@ const elementPlusStyles = readdirSync(join(elementPlusDirectory, "es/components"
   .filter(name => existsSync(join(elementPlusDirectory, "es/components", name, "style/css.mjs")))
   .map(name => `element-plus/es/components/${name}/style/css`);
 
-let toolFrameBuild: Promise<{ code: string; css: string }> | undefined;
-let nodeFrameBuild: Promise<{ code: string; css: string }> | undefined;
-function buildToolFrame() {
-  return toolFrameBuild ??= build({
+const frameBuilds = new Map<string, Promise<{ code: string; css: string }>>();
+function buildFrame(name: string) {
+  let pending = frameBuilds.get(name);
+  if (pending) return pending;
+  pending = build({
     configFile: false,
     root: fileURLToPath(new URL(".", import.meta.url)),
     css: { postcss: postcssConfig },
@@ -30,34 +31,20 @@ function buildToolFrame() {
       write: false,
       cssCodeSplit: false,
       assetsInlineLimit: Number.MAX_SAFE_INTEGER,
-      lib: { entry: fileURLToPath(new URL("./src/lib/toolFrame.ts", import.meta.url)), name: "zeromuToolFrame", formats: ["iife"] },
+      lib: { entry: fileURLToPath(new URL(`./src/lib/${name}.ts`, import.meta.url)), name: name === "frameRuntime" ? "zeromuFrameRuntime" : name, formats: ["iife"] },
+      rolldownOptions: name === "frameRuntime" ? undefined : {
+        external: ["vue", "@vue/runtime-core", "@vue/runtime-dom", "element-plus"],
+        output: { globals: { vue: "zeromuFrameRuntime.vue", "@vue/runtime-core": "zeromuFrameRuntime.vue", "@vue/runtime-dom": "zeromuFrameRuntime.vue", "element-plus": "zeromuFrameRuntime.elementPlus" } },
+      },
     },
   }).then(result => {
     const output = Array.isArray(result) ? result.flatMap(item => item.output) : "output" in result ? result.output : [];
     const chunks = output.filter(item => item.type === "chunk");
-    if (chunks.length !== 1 || output.some(item => item.type === "asset" && !item.fileName.endsWith(".css"))) throw new Error("工具界面运行时必须为独立单文件");
+    if (chunks.length !== 1 || output.some(item => item.type === "asset" && !item.fileName.endsWith(".css"))) throw new Error(`隔离运行时必须为独立单文件：${name}`);
     return { code: chunks[0]!.code, css: output.filter(item => item.type === "asset").map(item => typeof item.source === "string" ? item.source : new TextDecoder().decode(item.source)).join("\n") };
-  });
-}
-
-function buildNodeFrame() {
-  return nodeFrameBuild ??= build({
-    configFile: false,
-    root: fileURLToPath(new URL(".", import.meta.url)),
-    css: { postcss: postcssConfig },
-    define: { "process.env.NODE_ENV": JSON.stringify("production") },
-    build: {
-      write: false,
-      cssCodeSplit: false,
-      assetsInlineLimit: Number.MAX_SAFE_INTEGER,
-      lib: { entry: fileURLToPath(new URL("./src/lib/nodeFrame.ts", import.meta.url)), name: "zeromuNodeFrame", formats: ["iife"] },
-    },
-  }).then(result => {
-    const output = Array.isArray(result) ? result.flatMap(item => item.output) : "output" in result ? result.output : [];
-    const chunks = output.filter(item => item.type === "chunk");
-    if (chunks.length !== 1 || output.some(item => item.type === "asset" && !item.fileName.endsWith(".css"))) throw new Error("节点界面运行时必须为独立单文件");
-    return { code: chunks[0]!.code, css: output.filter(item => item.type === "asset").map(item => typeof item.source === "string" ? item.source : new TextDecoder().decode(item.source)).join("\n") };
-  });
+  }).catch(error => { frameBuilds.delete(name); throw error; });
+  frameBuilds.set(name, pending);
+  return pending;
 }
 
 export default defineConfig({
@@ -96,28 +83,18 @@ export default defineConfig({
     emptyOutDir: true,
   },
   plugins: [
-    {
-      name: "isolatedToolFrame",
-      resolveId(id) { if (id === "virtual:toolFrame") return "\0toolFrame"; },
-      async load(id) { if (id === "\0toolFrame") return `export default ${JSON.stringify(await buildToolFrame())};`; },
-      handleHotUpdate(context) {
-        if (!context.file.replaceAll("\\", "/").endsWith("/src/lib/toolFrame.ts")) return;
-        toolFrameBuild = undefined;
-        const module = context.server.moduleGraph.getModuleById("\0toolFrame");
+    ...["frameRuntime", "toolFrame", "nodeFrame"].map(name => ({
+      name: `isolated${name}`,
+      resolveId(id: string) { if (id === `virtual:${name}`) return `\0${name}`; },
+      async load(id: string) { if (id === `\0${name}`) return `export default ${JSON.stringify(await buildFrame(name))};`; },
+      handleHotUpdate(context: import("vite").HmrContext) {
+        const path = context.file.replaceAll("\\", "/");
+        if (!/\/(?:src\/lib\/(?:nodeFrame|toolFrame|frameRuntime)[^/]*|src\/assets\/accentTheme\.scss|packages\/nodeScaffold\/)/.test(path)) return;
+        frameBuilds.delete(name);
+        const module = context.server.moduleGraph.getModuleById(`\0${name}`);
         if (module) return [module];
       },
-    },
-    {
-      name: "isolatedNodeFrame",
-      resolveId(id) { if (id === "virtual:nodeFrame") return "\0nodeFrame"; },
-      async load(id) { if (id === "\0nodeFrame") return `export default ${JSON.stringify(await buildNodeFrame())};`; },
-      handleHotUpdate(context) {
-        if (!context.file.replaceAll("\\", "/").endsWith("/src/lib/nodeFrame.ts")) return;
-        nodeFrameBuild = undefined;
-        const module = context.server.moduleGraph.getModuleById("\0nodeFrame");
-        if (module) return [module];
-      },
-    },
+    })),
     i18nPlugin(),
     vue(),
     components({

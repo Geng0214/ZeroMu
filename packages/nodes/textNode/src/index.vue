@@ -6,9 +6,9 @@
     :downloadName="`${nodeProps.label || '文本'}.txt`"
     :bottomWidth="720"
     @fullscreen="fullscreen = true; editing = true">
-    <div class="textContent" :class="{ empty: !outputs.text.value.trim() }">
-      <div v-if="outputs.text.value.trim()" class="textPreview nopan nowheel" aria-label="文本内容">{{ outputs.text.value }}</div>
-      <el-button class="editButton nodrag nopan" :icon="IconEdit" :disabled="generating || !textReady" text @dblclick.stop @click.stop="editing = true">编辑</el-button>
+    <div class="textContent" :class="{ empty: !hasText }">
+      <div v-if="hasText" class="textPreview nopan nowheel" aria-label="文本内容">{{ outputs.text.value }}</div>
+      <p v-else class="emptyHint">还没有内容，选中节点后在下方输入</p>
     </div>
     <template #bottom>
       <nodeComposer title="文本创作" :referenceCount="refList.length">
@@ -19,8 +19,17 @@
             @remove="removeReference" />
         </template>
         <template #hint><p v-if="referenceHint">{{ referenceHint }}</p></template>
-        <template #default="{ expanded }">
-          <promptInput v-model="promptModel" v-model:text="prompt" :references="referenceMentions" :minHeight="160" placeholder="描述想写的内容，输入 @ 引用参考" :expandedLayout="expanded" />
+        <template #default>
+          <el-input
+            v-model="outputs.text.value"
+            class="contentEditor"
+            type="textarea"
+            resize="none"
+            :autosize="{ minRows: 6, maxRows: 16 }"
+            :disabled="!textReady"
+            :readonly="generating"
+            :placeholder="generating ? '正在生成文本…' : '写下你想讲的故事、场景或角色设定。例如：雨夜，旧城区，一个人站在便利店门口，等一场不会来的雨。'"
+            aria-label="文本内容" />
         </template>
         <template #footer>
           <span v-if="!ai.canGenerate" class="generationUnavailable" role="status">隔离试运行暂未开放生成。</span>
@@ -30,7 +39,7 @@
               <el-option v-for="item in provider.models" :key="item.modelId" :label="item.label" :value="JSON.stringify([item.providerId, item.modelId])" />
             </el-option-group>
           </el-select>
-          <el-button class="sendButton" :icon="IconArrowUp" :loading="generating" :disabled="!ai.canGenerate || !prompt.trim() || !selectedModel || generating || !textReady || !!referenceHint" :title="ai.canGenerate ? '生成文本' : '隔离试运行暂未开放生成'" aria-label="生成文本" @click="generateText" />
+          <el-button class="sendButton" :icon="IconArrowUp" :loading="generating" :disabled="!ai.canGenerate || !outputs.text.value.trim() || !selectedModel || generating || !textReady || !!referenceHint" :title="ai.canGenerate ? '生成文本（会替换当前内容）' : '隔离试运行暂未开放生成'" aria-label="生成文本，将替换当前内容" @click="generateText" />
         </template>
       </nodeComposer>
     </template>
@@ -44,12 +53,9 @@
 import { textNodeIcon } from "@toonflow/nodes-scaffold/nodeIcons";
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ElButton, ElInput, ElSelect, ElDialog, ElOption, ElOptionGroup, ElMessage, ElMessageBox } from "element-plus";
-import { IconEdit, IconSparkles, IconArrowUp } from "@tabler/icons-vue";
+import { IconSparkles, IconArrowUp } from "@tabler/icons-vue";
 import { groupNodeModels, nodeSkeleton, nodeComposer, nodeTools, nodeFileDirectory, useNode, useNodeReferences, z, type NodeAiModel, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import referenceItem from "@toonflow/nodes-scaffold/referenceItem";
-import promptInput from "@toonflow/nodes-scaffold/promptInput";
-
-type PromptModel = NonNullable<InstanceType<typeof promptInput>["$props"]["modelValue"]>;
 
 defineOptions({
   inheritAttrs: false,
@@ -63,11 +69,13 @@ const { node, nodeProps, outputs, ai, files, nodeEvent } = useNode({
   label: "文本",
   outputs: { text: { dataType: "STRING", value: "" } },
 });
-const { refList, referenceMentions, setReferencePreview, removeReference } = useNodeReferences();
+const { refList, setReferencePreview, removeReference } = useNodeReferences();
 const referenceHint = computed(() => refList.value.some(item => item.dataType === "AUDIO")
   ? "音频已连接；当前文本生成接口暂不支持音频参考，请先转写为文本或移除此引用。" : "");
 const editing = ref(false);
 const fullscreen = ref(false);
+// 正文直接在下方创作面板编辑，模型与发送常驻底部，不折叠。
+const hasText = computed(() => !!outputs.value.text.value.trim());
 const downloadUrl = ref("");
 watch([() => outputs.value.text.value, () => node.selected], ([text, selected], _previous, onCleanup) => {
   downloadUrl.value = "";
@@ -76,8 +84,7 @@ watch([() => outputs.value.text.value, () => node.selected], ([text, selected], 
   downloadUrl.value = url;
   onCleanup(() => URL.revokeObjectURL(url));
 }, { immediate: true });
-const data = computed(() => node.data as typeof node.data & { prompt?: string; promptModel?: PromptModel; model?: string; textPath?: string; textSnapshot?: string });
-const prompt = computed({ get: () => data.value.prompt ?? "", set: (value: string) => { data.value.prompt = value; } });
+const data = computed(() => node.data as typeof node.data & { prompt?: string; model?: string; textPath?: string; textSnapshot?: string });
 const model = computed({ get: () => data.value.model ?? "", set: (value: string) => { data.value.model = value; } });
 const models = ref<NodeAiModel[]>([]);
 const modelsLoading = ref(false);
@@ -100,6 +107,8 @@ const nodeDraftStore = inject<{ get(): Promise<string | null>; set(value: string
 });
 const textDirty = ref(false);
 let textRevision = 0;
+let savedText: string | undefined;
+let applyingSavedText = false;
 const protectText = (event: BeforeUnloadEvent) => { if (textDirty.value) { event.preventDefault(); event.returnValue = ""; } };
 window.addEventListener("beforeunload", protectText);
 onBeforeUnmount(() => window.removeEventListener("beforeunload", protectText));
@@ -108,7 +117,8 @@ function saveText(value: string) {
   textDirty.value = true;
   textSaving = textSaving.catch(() => {}).then(async () => {
     try { await nodeDraftStore.set(value); } catch { /* 草稿写入失败仍继续磁盘保存，关闭页面前保持保护。 */ }
-    await textFiles.write(textPath, value);
+    await textFiles.write(textPath, value, false, undefined, savedText);
+    savedText = value;
     if (revision === textRevision) {
       textDirty.value = false;
       try { if (await nodeDraftStore.get() === value) await nodeDraftStore.remove(); } catch { /* 不影响已完成的磁盘保存。 */ }
@@ -142,7 +152,9 @@ async function loadText() {
     if (sourcePath !== undefined && (typeof sourcePath !== "string" || sourcePath !== textPath && sourcePath !== `assets/${node.id}/content.md` && sourcePath !== `references/nodes/${node.id}/content.md` && !/^(?:assets\/production|references\/versions)\/[a-f0-9-]{36}\/reference\d+\.md$/i.test(sourcePath))) throw new Error("文本文件路径无效");
     const directory = textFiles.getDirectory?.() ?? (await textFiles.list()).directory;
     textDraftKey = `toonflow.textDraft:${JSON.stringify([directory, textPath])}`;
-    let value = data.value.textSnapshot !== undefined ? data.value.textSnapshot : sourcePath ? await textFiles.readText(sourcePath) : outputs.value.text.value;
+    const storedText = sourcePath ? await textFiles.readText(sourcePath) : undefined;
+    if (sourcePath === textPath) savedText = storedText;
+    let value = data.value.textSnapshot !== undefined ? data.value.textSnapshot : storedText ?? outputs.value.text.value;
     if (typeof value !== "string") throw new Error("文本内容无效");
     let backup: string | null = null;
     try { backup = await nodeDraftStore.get(); } catch { /* 浏览器禁用存储时仍可读取磁盘文件。 */ }
@@ -165,6 +177,7 @@ async function loadText() {
         if (await textFiles.readText(textPath) !== value) throw new Error("此节点已有不同文本副本，原文件均已保留，请先备份后处理");
       }
     }
+    if (sourcePath !== textPath) savedText = value;
     outputs.value.text.value = value;
     data.value.textPath = textPath;
     delete data.value.textSnapshot;
@@ -175,7 +188,7 @@ async function loadText() {
 }
 
 watch(() => outputs.value.text.value, async (value) => {
-  if (!textReady.value || generating.value) return;
+  if (!textReady.value || generating.value || applyingSavedText) return;
   try { await saveText(value); }
   catch (error) { ElMessage.error(error instanceof Error ? error.message : "文本保存失败"); }
 }, { flush: "sync" });
@@ -204,7 +217,9 @@ async function loadModels() {
 
 async function generateText() {
   const choice = selectedModel.value;
-  if (!textReady.value || generating.value || !choice || !prompt.value.trim()) return;
+  // 面板只有一个输入框：框里的内容就是正文，发送时用它当提示词；先取出快照，后续流式写入才不会覆盖提示词。
+  const content = outputs.value.text.value.trim();
+  if (!textReady.value || generating.value || !choice || !content) return;
   generating.value = true;
   let text = "";
   try {
@@ -213,7 +228,7 @@ async function generateText() {
     const references = refList.value
       .filter(item => item.value !== undefined && (item.dataType === "STRING" || item.dataType === "IMAGE" || item.dataType === "VIDEO"))
       .map(item => item.dataType === "STRING" ? { dataType: item.dataType, value: item.value } : { dataType: item.dataType, value: { ...item.value } });
-    const input = { providerId: choice.providerId, modelId: choice.modelId, prompt: prompt.value.trim(), references };
+    const input = { providerId: choice.providerId, modelId: choice.modelId, prompt: content, references };
     const directory = references.some(item => item.dataType !== "STRING") ? (await textFiles.list()).directory : undefined;
     const result = await ai.generate({
       ...input,
@@ -232,15 +247,24 @@ async function generateText() {
     generating.value = false;
   }
 }
-const promptModel = computed({ get: () => data.value.promptModel ?? [], set: (value: PromptModel) => { data.value.promptModel = value; } });
 
 nodeTools.register({
   name: "setText",
   description: "修改此节点的文本输出",
-  parameters: z.strictObject({ text: z.string() }),
-  async execute({ text }) {
+  parameters: z.strictObject({ text: z.string(), expectedText: z.string().optional() }),
+  async execute({ text, expectedText }) {
     if (!textReady.value) throw new Error("文本尚未加载");
     if (generating.value) throw new Error("文本生成中，请稍后修改");
+    if (expectedText !== undefined) {
+      await textSaving;
+      if (outputs.value.text.value !== expectedText) throw new Error("节点文本已变化，请重新读取后修改");
+      await saveText(text);
+      // 文本已保存，更新节点显示时不再重复写入。
+      applyingSavedText = true;
+      try { outputs.value.text.value = text; }
+      finally { applyingSavedText = false; }
+      return { text };
+    }
     if (outputs.value.text.value === text) await saveText(text);
     else { outputs.value.text.value = text; await textSaving; }
     return { text };
@@ -277,13 +301,15 @@ nodeTools.register({
   min-height: 0;
 
   &.empty {
-    display: flex;
     align-items: center;
     justify-content: center;
 
-    .editButton {
-      align-self: center;
+    .emptyHint {
       margin: 0;
+      color: var(--el-text-color-secondary);
+      font-size: 12px;
+      line-height: 1.6;
+      text-align: center;
     }
   }
 
@@ -295,14 +321,5 @@ nodeTools.register({
     overflow-wrap: anywhere;
     user-select: none;
   }
-
-  .editButton {
-    display: flex;
-    flex-shrink: 0;
-    align-self: flex-end;
-    margin-top: 8px;
-    margin-left: auto;
-  }
 }
-
 </style>

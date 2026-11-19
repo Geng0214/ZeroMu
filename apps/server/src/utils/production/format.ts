@@ -1,15 +1,17 @@
 import { lstat, readFile } from "@toonflow/file";
 import { join, relative, resolve } from "node:path";
 import { projectSchema } from "./schema";
+import { projectPath } from "@/utils/workspace/projectLayout";
 
 export const projectFileName = "zeromuProject.json";
 
 export async function readProject(directory: string) {
-  const importInfo = await lstat(join(directory, "projectImportState.json")).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return null; throw error; });
+  const importPath = join(directory, projectPath(directory, "projectImportState.json"));
+  const importInfo = await lstat(importPath).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return null; throw error; });
   if (importInfo && (!importInfo.isFile() || importInfo.isSymbolicLink() || importInfo.size > 65536)) throw Object.assign(new Error("导入状态文件无效，请保留目录后重新导入"), { status: 423 });
-  const importState = importInfo ? await readFile(join(directory, "projectImportState.json"), "utf8") : null;
+  const importState = importInfo ? await readFile(importPath, "utf8") : null;
   if (importState && JSON.parse(importState).importing) throw Object.assign(new Error("此目录仍在导入或导入中断，请重试导入或改用新的目标目录；现有文件保留供核对"), { status: 423 });
-  const path = join(directory, projectFileName);
+  const path = join(directory, projectPath(directory, projectFileName));
   const info = await lstat(path).catch((cause: NodeJS.ErrnoException) => { if (cause.code === "ENOENT") return null; throw cause; });
   if (!info) return null;
   if (info.isSymbolicLink() || !info.isFile() || info.size > 20 * 1024 * 1024) throw Object.assign(new Error("制作记录须为不超过 20 MB 的普通文件"), { status: 422 });
@@ -33,10 +35,10 @@ export function assertProductionPath(directory: string, paths: string[], include
   for (const value of paths) {
     const raw = relative(directory, resolve(directory, value)).replaceAll("\\", "/");
     const path = process.platform === "win32" ? raw.toLowerCase() : raw;
-    // 一级工作空间下根目录即项目目录，工作空间标记与根级共享库同样需要保护，不能被文件工具直接删改。
-    // ACT: 原先保留的 zeromuTrash 属于已撤除的项目回收站；现在同名目录改当画布回收位置，由画布删除流程自己写入，因此不再列入保留名。
-    const reserved = [projectFileName, "zeromuWorkspace.json", "library", "promptLibrary", "references/versions", "references/transfers", "projectData/layout.json", "projectData/drafts", "projectData/backups", "projectData/tasks", "projectData/cache", "projectData/history/transfers", "projectData/history/imageEdits", "projectData/history/templateInputs", "projectData/history/libraryImports", "exports", "studioDrafts", "assets/production", "assets/transfers", "projectBackups", "productionTransfers", "productionExports", "productionTasks", "productionBatches", "productionImageEdits", "productionTemplateInputs", "productionLibraryImports", "projectPackages", "projectImports", "projectImportState.json"].map(value => process.platform === "win32" ? value.toLowerCase() : value);
-    if (reserved.some(target => path === target || path.startsWith(`${target}/`) || includeParents && target.startsWith(`${path}/`))) {
+    // 管理文件的保护使用实际保存位置；回收目录仍由画布流程写入。
+    const reserved = [projectFileName, "zeromuWorkspace.json", "library", "promptLibrary", "references/versions", "references/transfers", "projectData/layout.json", "projectData/drafts", "projectData/backups", "projectData/tasks", "projectData/cache", "projectData/history/transfers", "projectData/history/imageEdits", "projectData/history/templateInputs", "projectData/history/libraryImports", "exports", "studioDrafts", "assets/production", "assets/transfers", "projectBackups", "productionTransfers", "productionExports", "productionTasks", "productionBatches", "productionImageEdits", "productionTemplateInputs", "productionLibraryImports", "projectPackages", "projectImports", "projectImportState.json"];
+    reserved.push("data/layout.json", "data/assetMetadata.json", "assets/library");
+    if (reserved.map(target => projectPath(directory, target)).map(target => process.platform === "win32" ? target.toLowerCase() : target).some(target => path === target || path.startsWith(`${target}/`) || includeParents && target.startsWith(`${path}/`))) {
       throw Object.assign(new Error("制作记录、工作站草稿、固定版本和恢复备份由对应功能管理，请通过工作站或快照操作修改"), { status: 409 });
     }
   }

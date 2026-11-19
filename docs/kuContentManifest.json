@@ -1,0 +1,1790 @@
+{
+  "importedAt": "2026-11-14",
+  "scope": "Ku 本地正文；在线库仅记录来源",
+  "skills": [
+    "basketAgent",
+    "basketCanvas",
+    "basketOpenCanvas",
+    "frontendDesign",
+    "h33dAnimationShortGenerator",
+    "h3BrandPromoVideoGenerator",
+    "h3GameIntroGenerator",
+    "h3MusicVideoSubtitleGenerator",
+    "h3PaperCollageExplainerGenerator",
+    "h3ProductAdGenerator",
+    "h3PromptWriting",
+    "storyboard",
+    "storyboardDirector",
+    "storyboardReviewer",
+    "storyboardWriter",
+    "tigerAudio",
+    "tigerCore",
+    "tigerImage",
+    "tigerImageCharacterSheet",
+    "tigerImageStoryboard",
+    "tigerOpenCanvas",
+    "tigerOrganize",
+    "tigerScript",
+    "tigerVideo",
+    "tigerVideoEditing",
+    "tigerVideoExtension",
+    "tigerVideoMultiShot",
+    "tigerVideoSingleShot",
+    "tigerWorkflow",
+    "toonflowCanvas",
+    "toonflowDirectorPrompt",
+    "toonflowFrameAnalysis",
+    "toonflowLighting",
+    "toonflowMcp",
+    "toonflowMultiAngle",
+    "toonflowProviderPrompt",
+    "toonflowSystemPrompt",
+    "toonflowWorkflow",
+    "v118workflow",
+    "vercelReactBestPractices"
+  ],
+  "files": [
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/workflow/references/assets.md",
+      "target": "packages/skills/toonflowWorkflow/references/assets.md",
+      "sourceSha256": "baba3a43ff0d183241acae5569e377136c4ba17cb5ce38cc807c5bb8b570e54d",
+      "targetSha256": "46ca990238e9937b2b0e4b5e26097c4391b6820b9c7d198348211c5fdb8c76ce",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/workflow/references/canvasExecution.md",
+      "target": "packages/skills/toonflowWorkflow/references/canvasExecution.md",
+      "sourceSha256": "d82c149a6ad8e2d49e36d178b830810b8ff30bed9262955cb330f47227a3747d",
+      "targetSha256": "334ae637ab411419079e29c30bff97eef3c4b941b76082baedc7909b097c21ee",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/workflow/references/methods/colorAndLight.md",
+      "target": "packages/skills/toonflowWorkflow/references/methods/colorAndLight.md",
+      "sourceSha256": "7d31eec8f6e4ff8e929cdbe88d90b60fd37b0ebc5603471bba6cda300065642f",
+      "targetSha256": "f79b49cd2ca25d697b0c886c21da5ae86c82799c25d826000c45079c1750848c",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/workflow/references/methods/screenAdaptation.md",
+      "target": "packages/skills/toonflowWorkflow/references/methods/screenAdaptation.md",
+      "sourceSha256": "210e3bbd4ae010484744d4e5af1bba68e303c81460159745a9314b58581aadce",
+      "targetSha256": "bf360fa186deea134cf1f3afd9419c4970a1efc8195ee76bfe672cd67df831e9",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/workflow/references/methods/storyDevelopment.md",
+      "target": "packages/skills/toonflowWorkflow/references/methods/storyDevelopment.md",
+      "sourceSha256": "1be622bac68a8ebd1e8cc9bb20e22231a26a215343f2170fdcd4e459832ebfae",
+      "targetSha256": "49d7dc4d870637435e58a7d27a21e20ca280df7cb55e0ffc35f45e9a83e74084",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/workflow/references/methods/visualDesign.md",
+      "target": "packages/skills/toonflowWorkflow/references/methods/visualDesign.md",
+      "sourceSha256": "0c598182d30f4079a5384a981c552f903c4e4a7e728d7dacc255b08666a82886",
+      "targetSha256": "bb215aa50e79717250ffa2239a2ebd2ff531cd6a5c56382f7acb918b4f4d8e6f",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/workflow/references/sourceAndScript.md",
+      "target": "packages/skills/toonflowWorkflow/references/sourceAndScript.md",
+      "sourceSha256": "9ea7037ed7d0436ce5e5f2fb4c6cd591174536864ed4b936a4a18fe4763de0bd",
+      "targetSha256": "b92aae64cf68ef2cc652424082c5219556a680ad3db0c01d77e1ad984d3e9119",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/workflow/references/stateAndDelivery.md",
+      "target": "packages/skills/toonflowWorkflow/references/stateAndDelivery.md",
+      "sourceSha256": "d08bec4e52f041ae110842b288d72fe1525349030a582eaaeb895eaed0f6db82",
+      "targetSha256": "0e121cc8aaf3b72bc32e0fbb08e281aa25090f6417010d177683a75c61239796",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/workflow/SKILL.md",
+      "target": "packages/skills/toonflowWorkflow/guide.md",
+      "sourceSha256": "3417989f83b625731008521972ff00aa69174ea7166bd0c939e7aa134cd30066",
+      "targetSha256": "3417989f83b625731008521972ff00aa69174ea7166bd0c939e7aa134cd30066",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/adaptationStrategy.md",
+      "target": "packages/skills/v118workflow/references/adaptationStrategy.md",
+      "sourceSha256": "7a44ee1d71d28bce8dad162d08588ab85221c1c3b82e26033f5a522695cad1ed",
+      "targetSha256": "7a44ee1d71d28bce8dad162d08588ab85221c1c3b82e26033f5a522695cad1ed",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/baseAssets.md",
+      "target": "packages/skills/v118workflow/references/baseAssets.md",
+      "sourceSha256": "e95996f5dbe372ad9f21c4b7c116d6f3471f4d05dc11de73607afa514dcfea9f",
+      "targetSha256": "e95996f5dbe372ad9f21c4b7c116d6f3471f4d05dc11de73607afa514dcfea9f",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/canvasOperations.md",
+      "target": "packages/skills/v118workflow/references/canvasOperations.md",
+      "sourceSha256": "674739afbcea9bc7c331cbaa6e79eb15eacdfdadab557148e479a8372affa809",
+      "targetSha256": "674739afbcea9bc7c331cbaa6e79eb15eacdfdadab557148e479a8372affa809",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/deriveAssets.md",
+      "target": "packages/skills/v118workflow/references/deriveAssets.md",
+      "sourceSha256": "35ec9475430beb141218546b5d0bdfdcf002031147714365a8635cd25e558a56",
+      "targetSha256": "35ec9475430beb141218546b5d0bdfdcf002031147714365a8635cd25e558a56",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/directorPlan.md",
+      "target": "packages/skills/v118workflow/references/directorPlan.md",
+      "sourceSha256": "440b930658a0c04e6139258f3c8c9b5b43b6b82450df93f0be770d3356cf43c7",
+      "targetSha256": "d1e248adea28eaa6eb4fedf1d770c934680951ed2c3204f4ae5cb1a90da296e2",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/episodeScript.md",
+      "target": "packages/skills/v118workflow/references/episodeScript.md",
+      "sourceSha256": "cb7cdcbb1214cba990261546da4c35df1988be454c24ed936da7ade9b1e8f371",
+      "targetSha256": "cb7cdcbb1214cba990261546da4c35df1988be454c24ed936da7ade9b1e8f371",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/generateAssets.md",
+      "target": "packages/skills/v118workflow/references/generateAssets.md",
+      "sourceSha256": "a814233dc0955b76a87b2ebae9af443219b64a232babd6888f7cb9dbfe9f5616",
+      "targetSha256": "a814233dc0955b76a87b2ebae9af443219b64a232babd6888f7cb9dbfe9f5616",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/knowledge/assetDesign.md",
+      "target": "packages/skills/v118workflow/references/knowledge/assetDesign.md",
+      "sourceSha256": "f7ea2a65f775c8052ab9775c3b6de5f2dc09c3836eb8d0b859dbd5720060c1dc",
+      "targetSha256": "f7ea2a65f775c8052ab9775c3b6de5f2dc09c3836eb8d0b859dbd5720060c1dc",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/knowledge/imagePromptCraft.md",
+      "target": "packages/skills/v118workflow/references/knowledge/imagePromptCraft.md",
+      "sourceSha256": "7ce9ee31884a8be1aa7f7c0130b672c2dd38d0af9c92b1f072aee9f5490efbb3",
+      "targetSha256": "7ce9ee31884a8be1aa7f7c0130b672c2dd38d0af9c92b1f072aee9f5490efbb3",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/knowledge/narrativeGenres.md",
+      "target": "packages/skills/v118workflow/references/knowledge/narrativeGenres.md",
+      "sourceSha256": "3fb286e23dd473ff6d2bb22534a2a1fb46a69d3253b868e7432bcee0d082e54d",
+      "targetSha256": "3fb286e23dd473ff6d2bb22534a2a1fb46a69d3253b868e7432bcee0d082e54d",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/knowledge/scriptCraft.md",
+      "target": "packages/skills/v118workflow/references/knowledge/scriptCraft.md",
+      "sourceSha256": "4ee32d3bb42160e9a0cd33ff4db93f362252a050cebd35e574367bd8f7e4eff8",
+      "targetSha256": "4ee32d3bb42160e9a0cd33ff4db93f362252a050cebd35e574367bd8f7e4eff8",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/knowledge/shotCraft.md",
+      "target": "packages/skills/v118workflow/references/knowledge/shotCraft.md",
+      "sourceSha256": "53ac3f5efddd30342ef30cd35f39391b1d09d0e033f978bb688819c9c23b5b86",
+      "targetSha256": "53ac3f5efddd30342ef30cd35f39391b1d09d0e033f978bb688819c9c23b5b86",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/knowledge/videoPromptCraft.md",
+      "target": "packages/skills/v118workflow/references/knowledge/videoPromptCraft.md",
+      "sourceSha256": "9ca7602beb4afd74a65d7a67f3d5de523ef7a1d9bd02760876ea5613d9418ac0",
+      "targetSha256": "9ca7602beb4afd74a65d7a67f3d5de523ef7a1d9bd02760876ea5613d9418ac0",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/knowledge/visualStyles.md",
+      "target": "packages/skills/v118workflow/references/knowledge/visualStyles.md",
+      "sourceSha256": "b4f1765d9dd163d953b8e37796d509a71ee949597c8f5cb84cf8d5259903c935",
+      "targetSha256": "b4f1765d9dd163d953b8e37796d509a71ee949597c8f5cb84cf8d5259903c935",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/projectSetup.md",
+      "target": "packages/skills/v118workflow/references/projectSetup.md",
+      "sourceSha256": "16da2306092dbb2ca84fbbb92d58aeda85ee184b232cae1d917deac3dd54813e",
+      "targetSha256": "16da2306092dbb2ca84fbbb92d58aeda85ee184b232cae1d917deac3dd54813e",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/sourceEvents.md",
+      "target": "packages/skills/v118workflow/references/sourceEvents.md",
+      "sourceSha256": "21052a0f36bdf7b433e0fc0eb0f92f6c30362697dc957d8b0fce031499218a29",
+      "targetSha256": "21052a0f36bdf7b433e0fc0eb0f92f6c30362697dc957d8b0fce031499218a29",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/sourceMap.md",
+      "target": "packages/skills/v118workflow/references/sourceMap.md",
+      "sourceSha256": "b208018d49d150dcf43babe7933578d0d649e8a8025d4c664a439eaf6011f905",
+      "targetSha256": "b208018d49d150dcf43babe7933578d0d649e8a8025d4c664a439eaf6011f905",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/storyboardImages.md",
+      "target": "packages/skills/v118workflow/references/storyboardImages.md",
+      "sourceSha256": "d21942bb05a579b4aac85f0325198c0a900099dcdcd058b482779fa69ba17a8e",
+      "targetSha256": "d21942bb05a579b4aac85f0325198c0a900099dcdcd058b482779fa69ba17a8e",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/storyboardPanel.md",
+      "target": "packages/skills/v118workflow/references/storyboardPanel.md",
+      "sourceSha256": "6d5fdaf9713a9d232a6b7cc93976db80959308b062b5294d54ab0b602a2e983b",
+      "targetSha256": "6d5fdaf9713a9d232a6b7cc93976db80959308b062b5294d54ab0b602a2e983b",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/storyboardTable.md",
+      "target": "packages/skills/v118workflow/references/storyboardTable.md",
+      "sourceSha256": "97dc9f8e55c402b517c43cd9488c5f9e749ec07511b09f00a8d1be2034086a51",
+      "targetSha256": "97dc9f8e55c402b517c43cd9488c5f9e749ec07511b09f00a8d1be2034086a51",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/storySkeleton.md",
+      "target": "packages/skills/v118workflow/references/storySkeleton.md",
+      "sourceSha256": "c11787b661f1de9474b899f6e8c591e1d300b28db085bd4fe61f17fd7e7c3e6b",
+      "targetSha256": "c11787b661f1de9474b899f6e8c591e1d300b28db085bd4fe61f17fd7e7c3e6b",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/references/videoProduction.md",
+      "target": "packages/skills/v118workflow/references/videoProduction.md",
+      "sourceSha256": "c9a316028ba9e67a3417172a49fb982da6abca4c8ffc9033eb96ee682eb35b0c",
+      "targetSha256": "c9a316028ba9e67a3417172a49fb982da6abca4c8ffc9033eb96ee682eb35b0c",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/v118workflow/SKILL.md",
+      "target": "packages/skills/v118workflow/guide.md",
+      "sourceSha256": "f48794031f007cecd0d44e246fc45a8f38e9a895dc3b557158f2620b189a4c5b",
+      "targetSha256": "f48794031f007cecd0d44e246fc45a8f38e9a895dc3b557158f2620b189a4c5b",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/canvas/references/videoProduction.md",
+      "target": "packages/skills/toonflowCanvas/references/videoProduction.md",
+      "sourceSha256": "f74e5ffdc1136ad0fc582f379ee982f03d1d221df41a7f9ff9b85f861896f4ba",
+      "targetSha256": "79b06938d65787fe82f73095d67f6a41f9c680e2e8329faaa74bec13b2ff0b3d",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/skills/canvas/SKILL.md",
+      "target": "packages/skills/toonflowCanvas/guide.md",
+      "sourceSha256": "07c71f33829a49a7eb1dcb4ef8e36148d9f24b299056ed4900a0dcc4449af123",
+      "targetSha256": "9e4c974ce9598f82b852b20019bffd824850140d1dfec90d9263ffc0e93c4dca",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/mcp/skills/toonflow/SKILL.md",
+      "target": "packages/skills/toonflowMcp/guide.md",
+      "sourceSha256": "71a0d9578e6897a1add6452f784a4cdeb74d1c27191fc5cdd49cba1257a94316",
+      "targetSha256": "71a0d9578e6897a1add6452f784a4cdeb74d1c27191fc5cdd49cba1257a94316",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/teams/storyboardTeam/skills/storyboard/SKILL.md",
+      "target": "packages/skills/storyboard/guide.md",
+      "sourceSha256": "b83827cf15e784d6e5a192a0ed82ac8544282b697e704c1f24ed844325c428f3",
+      "targetSha256": "b83827cf15e784d6e5a192a0ed82ac8544282b697e704c1f24ed844325c428f3",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/teams/storyboardTeam/knowledge/continuity.md",
+      "target": "packages/skills/storyboard/continuity.md",
+      "sourceSha256": "65c15cdebfb10bd4b429a607d018c614f2a7d6e8825cb5f2065834103c3c6429",
+      "targetSha256": "65c15cdebfb10bd4b429a607d018c614f2a7d6e8825cb5f2065834103c3c6429",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/teams/storyboardTeam/members/director.md",
+      "target": "packages/skills/storyboardDirector/guide.md",
+      "sourceSha256": "36df04b9b9e47755ce1795a4598a8df9671ec2c8b2d49e335c4bcf5044850407",
+      "targetSha256": "36df04b9b9e47755ce1795a4598a8df9671ec2c8b2d49e335c4bcf5044850407",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/teams/storyboardTeam/knowledge/continuity.md",
+      "target": "packages/skills/storyboardDirector/continuity.md",
+      "sourceSha256": "65c15cdebfb10bd4b429a607d018c614f2a7d6e8825cb5f2065834103c3c6429",
+      "targetSha256": "65c15cdebfb10bd4b429a607d018c614f2a7d6e8825cb5f2065834103c3c6429",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/teams/storyboardTeam/skills/storyboard/SKILL.md",
+      "target": "packages/skills/storyboardDirector/storyboard.md",
+      "sourceSha256": "b83827cf15e784d6e5a192a0ed82ac8544282b697e704c1f24ed844325c428f3",
+      "targetSha256": "b83827cf15e784d6e5a192a0ed82ac8544282b697e704c1f24ed844325c428f3",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/teams/storyboardTeam/members/writer.md",
+      "target": "packages/skills/storyboardWriter/guide.md",
+      "sourceSha256": "2e880bf8eaeb40ab4dad7cb150c0a43ea6e693be6e4448905a0f9fff7c9fbfb3",
+      "targetSha256": "2e880bf8eaeb40ab4dad7cb150c0a43ea6e693be6e4448905a0f9fff7c9fbfb3",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/teams/storyboardTeam/knowledge/continuity.md",
+      "target": "packages/skills/storyboardWriter/continuity.md",
+      "sourceSha256": "65c15cdebfb10bd4b429a607d018c614f2a7d6e8825cb5f2065834103c3c6429",
+      "targetSha256": "65c15cdebfb10bd4b429a607d018c614f2a7d6e8825cb5f2065834103c3c6429",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/teams/storyboardTeam/skills/storyboard/SKILL.md",
+      "target": "packages/skills/storyboardWriter/storyboard.md",
+      "sourceSha256": "b83827cf15e784d6e5a192a0ed82ac8544282b697e704c1f24ed844325c428f3",
+      "targetSha256": "b83827cf15e784d6e5a192a0ed82ac8544282b697e704c1f24ed844325c428f3",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/teams/storyboardTeam/members/reviewer.md",
+      "target": "packages/skills/storyboardReviewer/guide.md",
+      "sourceSha256": "5d17685895fcd9d1c9c6654651a10007301dfb391230e4b1b55c8a4385174d97",
+      "targetSha256": "5d17685895fcd9d1c9c6654651a10007301dfb391230e4b1b55c8a4385174d97",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/teams/storyboardTeam/knowledge/continuity.md",
+      "target": "packages/skills/storyboardReviewer/continuity.md",
+      "sourceSha256": "65c15cdebfb10bd4b429a607d018c614f2a7d6e8825cb5f2065834103c3c6429",
+      "targetSha256": "65c15cdebfb10bd4b429a607d018c614f2a7d6e8825cb5f2065834103c3c6429",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/teams/storyboardTeam/skills/storyboard/SKILL.md",
+      "target": "packages/skills/storyboardReviewer/storyboard.md",
+      "sourceSha256": "b83827cf15e784d6e5a192a0ed82ac8544282b697e704c1f24ed844325c428f3",
+      "targetSha256": "b83827cf15e784d6e5a192a0ed82ac8544282b697e704c1f24ed844325c428f3",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/core.ts",
+      "target": "packages/skills/tigerCore/guide.md",
+      "sourceSha256": "fd5928873788275ac611407c84092b5f9cc00412f203e70b9ccce5fd68575f9b",
+      "targetSha256": "17dfd0c58b0e18842b030eb474c22266b2d6a5d6a34f70200e996f18865115b3",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/workflow.ts",
+      "target": "packages/skills/tigerWorkflow/guide.md",
+      "sourceSha256": "e2cbcd58d77e7eb90e95da5e0d7ef3bd00ad1bebc727bb8f35293bb77baa95ad",
+      "targetSha256": "3ca617fc2890c6576eced852ff8dccf11235091ef3353e305f89bacfc007d5ae",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/script.ts",
+      "target": "packages/skills/tigerScript/guide.md",
+      "sourceSha256": "d59ad4e94b8e83d11e7390afef82295f145f6504be922adaba112f48789c1d1e",
+      "targetSha256": "9ea03ab615d41d86e4b225ca0125b577a3933d63fc0881bdd8688120d7b66dd0",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/image.ts",
+      "target": "packages/skills/tigerImage/guide.md",
+      "sourceSha256": "be4d482d1bd355979639f957462c86548fad8721f2b48337a65d1e07471cc0b4",
+      "targetSha256": "b938e532936a0efd4fe83aa00eab7779fdbaa2a3c34618e2d983b81dd5ab72aa",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/image-character-sheet.ts",
+      "target": "packages/skills/tigerImageCharacterSheet/guide.md",
+      "sourceSha256": "21f395d51a6b61525e73462b533fea9b23722316ed0fbec122d88716619a0c90",
+      "targetSha256": "636421d7d98c634d99f74e13f99507777a8c887b6c40eb56abedc11d83196283",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/image-storyboard.ts",
+      "target": "packages/skills/tigerImageStoryboard/guide.md",
+      "sourceSha256": "554d1ddc45aa2abb654c927e9afa0c6f3e941c8e1f9f18d552dc46208167b94d",
+      "targetSha256": "4bad0e516e51203d79cf7689e0d933542437c40ea7b5755f09882d32bd9212a2",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/video.ts",
+      "target": "packages/skills/tigerVideo/guide.md",
+      "sourceSha256": "0321eeb73dd8bfbf1ff3fc0a271fa46aa252e11bfbe4f9b71a9efb2676224a95",
+      "targetSha256": "fc35da4b3657b7693f6faeaf98a0e247d6bc5493c82e14df27cfaf0d97ecda06",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/video-single-shot.ts",
+      "target": "packages/skills/tigerVideoSingleShot/guide.md",
+      "sourceSha256": "78b506c609b96f5d0376fa0db2bb9b643ef3b09ad956a57ee55f971bea1b3431",
+      "targetSha256": "7420d97388d3a283f926b01bad38e20ca75cb47da6c99280452535f2a51b3aa2",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/video-multi-shot.ts",
+      "target": "packages/skills/tigerVideoMultiShot/guide.md",
+      "sourceSha256": "1e7733697be6ab5211f1596905e7f6e1808b8b51fb3116a273be9f85303f7160",
+      "targetSha256": "1ed4243fbfb6217d2b4506ac3c7468b0351926845d36da5c1fe319a6aaf1f0a9",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/video-extension.ts",
+      "target": "packages/skills/tigerVideoExtension/guide.md",
+      "sourceSha256": "65ffbdb3555c7b58869fa7d808f9c5b410f246388d30f78b9cf71792e93c6f8b",
+      "targetSha256": "715224db18bca5808a784eec0281922593e92e029cf65316f86d24659fe898e6",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/video-editing.ts",
+      "target": "packages/skills/tigerVideoEditing/guide.md",
+      "sourceSha256": "938aa956cebb010a569dc8c39a39b69b55c671309d8871cd403b92cbedb4f726",
+      "targetSha256": "864d10a0d9f535717fe29f92ac97f29fa5e8951176e7173f48c85306e0868143",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/audio.ts",
+      "target": "packages/skills/tigerAudio/guide.md",
+      "sourceSha256": "685ef880cfe915a8f468b6fbc367b9f52471ab44b6a602cd4c24ad69281e6df0",
+      "targetSha256": "01a485d75596b8bda82aad7fb6f0d2833f22de3dc34905a26f54b07ab9ab019f",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/agent/skills/organize.ts",
+      "target": "packages/skills/tigerOrganize/guide.md",
+      "sourceSha256": "f5b2bd046f819c267b1b26b8452952ceb4e62a0567638a320ab5b6e33a5930b2",
+      "targetSha256": "ca2c314f1adcea805ceb2f2f9590ecdb0a9830db46433519937e9be6ba975b75",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "service/skills/h3-3d-animation-short-generator.md",
+      "target": "packages/skills/h33dAnimationShortGenerator/guide.md",
+      "sourceSha256": "d606191b78f993cba4f82633397eec9b267372180ecd82a30a91f065edeb5037",
+      "targetSha256": "d606191b78f993cba4f82633397eec9b267372180ecd82a30a91f065edeb5037",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "service/skills/h3-brand-promo-video-generator.md",
+      "target": "packages/skills/h3BrandPromoVideoGenerator/guide.md",
+      "sourceSha256": "5d9520b1e59a3d2f6849ae1f2b622e759ec3af938cbb95939dba5668955f2d1a",
+      "targetSha256": "5d9520b1e59a3d2f6849ae1f2b622e759ec3af938cbb95939dba5668955f2d1a",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "service/skills/h3-game-intro-generator/references/h3-confirmation-image-template.md",
+      "target": "packages/skills/h3GameIntroGenerator/references/h3ConfirmationImageTemplate.md",
+      "sourceSha256": "d3eef421ca9c6c311b1c4b16905b83fdfb019540220809dcc9ceaed0ffe04084",
+      "targetSha256": "d3eef421ca9c6c311b1c4b16905b83fdfb019540220809dcc9ceaed0ffe04084",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "service/skills/h3-game-intro-generator/references/h3-video-prompt-template.md",
+      "target": "packages/skills/h3GameIntroGenerator/references/h3VideoPromptTemplate.md",
+      "sourceSha256": "b0ac816807e63cc24feaa5148ad516478eedc3636bcbe9cdbb99681241c6793e",
+      "targetSha256": "b0ac816807e63cc24feaa5148ad516478eedc3636bcbe9cdbb99681241c6793e",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "service/skills/h3-game-intro-generator/SKILL.md",
+      "target": "packages/skills/h3GameIntroGenerator/guide.md",
+      "sourceSha256": "c6dc3cb74adf6411fdda8e122e064698ea5696164a2e7baa2a33ee0ec5072637",
+      "targetSha256": "c756de215b3aaa4d2d30d30879071f740263387884d33b1b29f26e6a9b0b0b4a",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "service/skills/h3-music-video-subtitle-generator.md",
+      "target": "packages/skills/h3MusicVideoSubtitleGenerator/guide.md",
+      "sourceSha256": "fff6cd6847fc32244054e479eeb88827e2c0d68ed83b0341520ea246351f4c73",
+      "targetSha256": "fff6cd6847fc32244054e479eeb88827e2c0d68ed83b0341520ea246351f4c73",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "service/skills/h3-paper-collage-explainer-generator.md",
+      "target": "packages/skills/h3PaperCollageExplainerGenerator/guide.md",
+      "sourceSha256": "f55358619536163d983f3bd6cf64bb3666b656f96a144e44b5d89c38db3bedd2",
+      "targetSha256": "f55358619536163d983f3bd6cf64bb3666b656f96a144e44b5d89c38db3bedd2",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "service/skills/h3-product-ad-generator.md",
+      "target": "packages/skills/h3ProductAdGenerator/guide.md",
+      "sourceSha256": "8a9d748e035a064b44b2088ef44050d97eebd35a30fea3848900ec5408bc7c84",
+      "targetSha256": "8a9d748e035a064b44b2088ef44050d97eebd35a30fea3848900ec5408bc7c84",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "service/skills/h3-prompt-writing/references/base-en.txt",
+      "target": "packages/skills/h3PromptWriting/references/baseEn.txt",
+      "sourceSha256": "088fb632fa3cbb18c9821024fb689e6f0f356f824c8f2e6b8e43a33239b137c7",
+      "targetSha256": "088fb632fa3cbb18c9821024fb689e6f0f356f824c8f2e6b8e43a33239b137c7",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "service/skills/h3-prompt-writing/references/ref-en.txt",
+      "target": "packages/skills/h3PromptWriting/references/refEn.txt",
+      "sourceSha256": "bfc03276ca2f879cb357ce2736e80b661dd8c425d8dd6026c2794c011f58fc51",
+      "targetSha256": "bfc03276ca2f879cb357ce2736e80b661dd8c425d8dd6026c2794c011f58fc51",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "service/skills/h3-prompt-writing/SKILL.md",
+      "target": "packages/skills/h3PromptWriting/guide.md",
+      "sourceSha256": "7e856c013a7870207e0490cbe4391a1bbc744a47c19ba445a627e83ec4b9be9a",
+      "targetSha256": "fd9d773a193e41e85eac71e8567de5b0643d203d73dc02c475c88d56b7491ad8",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "canvas-agent/skills/open-canvas/SKILL.md",
+      "target": "packages/skills/tigerOpenCanvas/guide.md",
+      "sourceSha256": "db7f9ec13ea981b29e42fdce5b6b0a6a960ea85b316583559ca6767df9026ca5",
+      "targetSha256": "db7f9ec13ea981b29e42fdce5b6b0a6a960ea85b316583559ca6767df9026ca5",
+      "license": "AGPL-3.0"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": "plugins/infinite-canvas/skills/canvas/SKILL.md",
+      "target": "packages/skills/basketCanvas/guide.md",
+      "sourceSha256": "cace7ecb476c9a214645142fef7c31553188df6dfeaef7a96efc522ef6dcb7c2",
+      "targetSha256": "cace7ecb476c9a214645142fef7c31553188df6dfeaef7a96efc522ef6dcb7c2",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": "plugins/infinite-canvas/skills/open-canvas/SKILL.md",
+      "target": "packages/skills/basketOpenCanvas/guide.md",
+      "sourceSha256": "dcdf1694dc1cb57e3dc1267e4f66f26755c0a31604ff1265c48643a2e5e5e5a3",
+      "targetSha256": "dcdf1694dc1cb57e3dc1267e4f66f26755c0a31604ff1265c48643a2e5e5e5a3",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": "canvas-agent/agent-instructions.md",
+      "target": "packages/skills/basketAgent/guide.md",
+      "sourceSha256": "0d0450190f6d5f90d601a792522e707ec25a3d8c860b75279f15097de36c5db4",
+      "targetSha256": "0d0450190f6d5f90d601a792522e707ec25a3d8c860b75279f15097de36c5db4",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/frontend-design/LICENSE.txt",
+      "target": "packages/skills/frontendDesign/license.txt",
+      "sourceSha256": "eb3d7b5485466acbd81f2b496f595ab637d2792e268206b27d99e793bdb67549",
+      "targetSha256": "eb3d7b5485466acbd81f2b496f595ab637d2792e268206b27d99e793bdb67549",
+      "license": "Apache-2.0"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/frontend-design/SKILL.md",
+      "target": "packages/skills/frontendDesign/guide.md",
+      "sourceSha256": "70044bbc8e4c21d23b8c8b864956aa1515c1c6cb2f9df14148dbb8c4af6187e5",
+      "targetSha256": "d0f41206cf6919a3392505cf9b5024f59d4556461be1aef6555255980a0b28a8",
+      "license": "Apache-2.0"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/AGENTS.md",
+      "target": "packages/skills/vercelReactBestPractices/agentGuide.md",
+      "sourceSha256": "5640053923e5f36448c53e50b74069ea7c1477101e645e852bc61a84db328855",
+      "targetSha256": "061d157dd214861e326baec91bf8f8f2834a5c6dbbef77e7da9dd1c2812f8cf4",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/metadata.json",
+      "target": "packages/skills/vercelReactBestPractices/metadata.json",
+      "sourceSha256": "1874ee16ee8ec9be9058dd31e0be60f9117ae1ac33986b258bac3923b5dd395f",
+      "targetSha256": "1874ee16ee8ec9be9058dd31e0be60f9117ae1ac33986b258bac3923b5dd395f",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/README.md",
+      "target": "packages/skills/vercelReactBestPractices/readme.md",
+      "sourceSha256": "2e7e6cbe3952689bf9c00b9a7032f1bffb263cde2d01635f0aa49d3375c33ff5",
+      "targetSha256": "a37cf6744a3ca0a267ab708e3d84aea908070968a84b674c72367dcaa9a6da63",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/advanced-effect-event-deps.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/advancedEffectEventDeps.md",
+      "sourceSha256": "d6b0ca8ba2982602b736e931c9a8d7a11e0b22cd501ef17c732979fb9ceeb8b2",
+      "targetSha256": "d6b0ca8ba2982602b736e931c9a8d7a11e0b22cd501ef17c732979fb9ceeb8b2",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/advanced-event-handler-refs.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/advancedEventHandlerRefs.md",
+      "sourceSha256": "029f0c929c665fb9263b8c72a44e50610caf94a6e22a8142821a84482eda825d",
+      "targetSha256": "029f0c929c665fb9263b8c72a44e50610caf94a6e22a8142821a84482eda825d",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/advanced-init-once.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/advancedInitOnce.md",
+      "sourceSha256": "3d209bc4b17c2a503fdbb53b39261bc5ee824703a8b387daef3f53bad1f32ce4",
+      "targetSha256": "3d209bc4b17c2a503fdbb53b39261bc5ee824703a8b387daef3f53bad1f32ce4",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/advanced-use-latest.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/advancedUseLatest.md",
+      "sourceSha256": "84b3504ef0dc85f171c6aa0c5d15ac6d252ba72e38fc4e87872c0a3b1728345f",
+      "targetSha256": "84b3504ef0dc85f171c6aa0c5d15ac6d252ba72e38fc4e87872c0a3b1728345f",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-api-routes.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/asyncApiRoutes.md",
+      "sourceSha256": "adf38ea4f34fa74b275b908e49aa20de20af9d9935b4a656314a49217b182663",
+      "targetSha256": "adf38ea4f34fa74b275b908e49aa20de20af9d9935b4a656314a49217b182663",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-cheap-condition-before-await.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/asyncCheapConditionBeforeAwait.md",
+      "sourceSha256": "8677605b94a5ed704873d8013bda2b690ff09fe8757fd472d9047cc848cf4019",
+      "targetSha256": "9af1f55663d04f1d128bc0e270968504764501b50f18e906f1348fb8aba6451d",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-defer-await.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/asyncDeferAwait.md",
+      "sourceSha256": "eaa4f64d04eac1023fb61ed27712a81397989d86c126b987fa90baf4da02cc33",
+      "targetSha256": "7e0d21fd02cb0530f3ae4fc7598f2eaf2b988672762b4026e994aa9533839526",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-dependencies.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/asyncDependencies.md",
+      "sourceSha256": "4901341bd7f7b7036eb8d98b243515ce294e6e4079370b3187c1514c3e597ec6",
+      "targetSha256": "4901341bd7f7b7036eb8d98b243515ce294e6e4079370b3187c1514c3e597ec6",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-parallel.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/asyncParallel.md",
+      "sourceSha256": "ff95abbb67b62a889d7ef71f1d06834238c47ecd3d49483f7823b4cd17d92680",
+      "targetSha256": "ff95abbb67b62a889d7ef71f1d06834238c47ecd3d49483f7823b4cd17d92680",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-suspense-boundaries.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/asyncSuspenseBoundaries.md",
+      "sourceSha256": "8a6e88c6e5190e10d3e3ebca89a1bc4fefc4bdb0cbc9c6f406ce02452a5759df",
+      "targetSha256": "8a6e88c6e5190e10d3e3ebca89a1bc4fefc4bdb0cbc9c6f406ce02452a5759df",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-analyzable-paths.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/bundleAnalyzablePaths.md",
+      "sourceSha256": "32260f587900a89d642b805a4824bf8e6a197c2c6f62aec76522775d0a2f41ab",
+      "targetSha256": "32260f587900a89d642b805a4824bf8e6a197c2c6f62aec76522775d0a2f41ab",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-barrel-imports.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/bundleBarrelImports.md",
+      "sourceSha256": "ceae03eb1cfad7e82019aeb297f87dc895eca14221c66f724e0801393d4da21f",
+      "targetSha256": "ceae03eb1cfad7e82019aeb297f87dc895eca14221c66f724e0801393d4da21f",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-conditional.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/bundleConditional.md",
+      "sourceSha256": "16992beeaf9bdd1e7ff20989b8672cfffc8b918deb0783c058560c7a233dd37c",
+      "targetSha256": "16992beeaf9bdd1e7ff20989b8672cfffc8b918deb0783c058560c7a233dd37c",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-defer-third-party.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/bundleDeferThirdParty.md",
+      "sourceSha256": "64de0f01dfe58b4d3a3865baa623f743ef1b8c363106c7dfaf2b2867f69b96d4",
+      "targetSha256": "64de0f01dfe58b4d3a3865baa623f743ef1b8c363106c7dfaf2b2867f69b96d4",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-dynamic-imports.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/bundleDynamicImports.md",
+      "sourceSha256": "0fb947cdfec5ce0e95a894c6b68220f88983eff73ce65b98e4f00c885ebd9b36",
+      "targetSha256": "0fb947cdfec5ce0e95a894c6b68220f88983eff73ce65b98e4f00c885ebd9b36",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-preload.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/bundlePreload.md",
+      "sourceSha256": "b673a49f4cf4bf385ddf6956ca704139ec2915802bade1925134f8cfabb2278c",
+      "targetSha256": "b673a49f4cf4bf385ddf6956ca704139ec2915802bade1925134f8cfabb2278c",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/client-event-listeners.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/clientEventListeners.md",
+      "sourceSha256": "e2229c8e121dfdd6bad8063ba6c41213ff612e19e077f17ba805b70d48151775",
+      "targetSha256": "e2229c8e121dfdd6bad8063ba6c41213ff612e19e077f17ba805b70d48151775",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/client-localstorage-schema.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/clientLocalstorageSchema.md",
+      "sourceSha256": "f9d177a557f4bd4bd1a81f30f841f75041821dd88f706a6b8c4eac86c7472e05",
+      "targetSha256": "f9d177a557f4bd4bd1a81f30f841f75041821dd88f706a6b8c4eac86c7472e05",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/client-passive-event-listeners.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/clientPassiveEventListeners.md",
+      "sourceSha256": "277118e32363381459bc7439fa942966da668d2c128d93968f9a289f0bb32861",
+      "targetSha256": "277118e32363381459bc7439fa942966da668d2c128d93968f9a289f0bb32861",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/client-swr-dedup.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/clientSwrDedup.md",
+      "sourceSha256": "866e6cc267f06df39129c44c68c5e6a2e62faa554bc8cdb6ada1f58afe4bcbbe",
+      "targetSha256": "866e6cc267f06df39129c44c68c5e6a2e62faa554bc8cdb6ada1f58afe4bcbbe",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-batch-dom-css.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsBatchDomCss.md",
+      "sourceSha256": "d7343005afc6a9c7e86368e22318f49b88492973e673f7b0ba2eb65697597143",
+      "targetSha256": "d7343005afc6a9c7e86368e22318f49b88492973e673f7b0ba2eb65697597143",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-cache-function-results.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsCacheFunctionResults.md",
+      "sourceSha256": "bbef6423ad250227e8c73a5d9be6fd687707dd187ef50236fd5b6883a41d49b6",
+      "targetSha256": "bbef6423ad250227e8c73a5d9be6fd687707dd187ef50236fd5b6883a41d49b6",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-cache-property-access.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsCachePropertyAccess.md",
+      "sourceSha256": "bbecc553a5b51caab2ddc90423a23d4c3245669439ff91e5204e48d62aaf1c5e",
+      "targetSha256": "bbecc553a5b51caab2ddc90423a23d4c3245669439ff91e5204e48d62aaf1c5e",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-cache-storage.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsCacheStorage.md",
+      "sourceSha256": "7710a2ceb421d9b6d3828d7f38ec8a093af4a372c2b3b4ea2299d5df2518f770",
+      "targetSha256": "7710a2ceb421d9b6d3828d7f38ec8a093af4a372c2b3b4ea2299d5df2518f770",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-combine-iterations.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsCombineIterations.md",
+      "sourceSha256": "c43a02979586d39f341fa6da7fc61bdd6a6917fa0c4f9c926091fa540cdf8022",
+      "targetSha256": "c43a02979586d39f341fa6da7fc61bdd6a6917fa0c4f9c926091fa540cdf8022",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-early-exit.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsEarlyExit.md",
+      "sourceSha256": "b6b967ab80d2a5fc19851d9db9464cf8e4d0e57dccb607a474b8f7818015951d",
+      "targetSha256": "b6b967ab80d2a5fc19851d9db9464cf8e4d0e57dccb607a474b8f7818015951d",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-flatmap-filter.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsFlatmapFilter.md",
+      "sourceSha256": "acfa11d07d7982ec565e4d8cfb410d477ffb73a7b41a532b938bcdb15c6ba51f",
+      "targetSha256": "acfa11d07d7982ec565e4d8cfb410d477ffb73a7b41a532b938bcdb15c6ba51f",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-hoist-regexp.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsHoistRegexp.md",
+      "sourceSha256": "86f4772c5d732c1f5f0656412713c6dc919360f0f3ea32bb1a45937eaaa5866e",
+      "targetSha256": "86f4772c5d732c1f5f0656412713c6dc919360f0f3ea32bb1a45937eaaa5866e",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-index-maps.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsIndexMaps.md",
+      "sourceSha256": "752dd0803a7394a70e8d437b7eb025d1e085566e30ad733e75b9d2e04cc6c4d9",
+      "targetSha256": "752dd0803a7394a70e8d437b7eb025d1e085566e30ad733e75b9d2e04cc6c4d9",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-length-check-first.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsLengthCheckFirst.md",
+      "sourceSha256": "9e57362d76e57ea6a2ff8cd137cf2a87b094aaff152eac61758305acb450a25c",
+      "targetSha256": "9e57362d76e57ea6a2ff8cd137cf2a87b094aaff152eac61758305acb450a25c",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-min-max-loop.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsMinMaxLoop.md",
+      "sourceSha256": "f0054bcd1c3168ea8a6474df33c398bc0066eb1e813d59ae57fe36806ec900b6",
+      "targetSha256": "f0054bcd1c3168ea8a6474df33c398bc0066eb1e813d59ae57fe36806ec900b6",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-request-idle-callback.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsRequestIdleCallback.md",
+      "sourceSha256": "cefb8938f833f4747546d8c4fbe2c8c9938a5bfe27e087636048adef3fd8d719",
+      "targetSha256": "cefb8938f833f4747546d8c4fbe2c8c9938a5bfe27e087636048adef3fd8d719",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-set-map-lookups.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsSetMapLookups.md",
+      "sourceSha256": "7143f8d7b71cdbc77a171fc801bdcf5e7a209e0f471ff17bb669acc986a6b064",
+      "targetSha256": "7143f8d7b71cdbc77a171fc801bdcf5e7a209e0f471ff17bb669acc986a6b064",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-tosorted-immutable.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/jsTosortedImmutable.md",
+      "sourceSha256": "2722514cac46990f3361fa35ee20d499a12da2539362e7871b670978664d158a",
+      "targetSha256": "2722514cac46990f3361fa35ee20d499a12da2539362e7871b670978664d158a",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-activity.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/renderingActivity.md",
+      "sourceSha256": "e23dd494d955db99d376b5bf62a59ce7df9f14576d94094f2e53cfdc388453a0",
+      "targetSha256": "e23dd494d955db99d376b5bf62a59ce7df9f14576d94094f2e53cfdc388453a0",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-animate-svg-wrapper.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/renderingAnimateSvgWrapper.md",
+      "sourceSha256": "dca7f0251244489b3bbb6f5aaf7d70f280d91dc13de8ebd24403286f382ec0f4",
+      "targetSha256": "dca7f0251244489b3bbb6f5aaf7d70f280d91dc13de8ebd24403286f382ec0f4",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-conditional-render.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/renderingConditionalRender.md",
+      "sourceSha256": "6db58f36c8b080c35e91f6504281f85ea2dbd133030610c860e60181d6d9556a",
+      "targetSha256": "6db58f36c8b080c35e91f6504281f85ea2dbd133030610c860e60181d6d9556a",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-content-visibility.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/renderingContentVisibility.md",
+      "sourceSha256": "45437e9594857ee1066ee061e946ed129731cf2e80f7e08f3cc621fa0554c567",
+      "targetSha256": "45437e9594857ee1066ee061e946ed129731cf2e80f7e08f3cc621fa0554c567",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-hoist-jsx.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/renderingHoistJsx.md",
+      "sourceSha256": "c5fa7274f067ce3760107196a9416df333a7b4187254ef66c547fad7c45cd8d3",
+      "targetSha256": "c5fa7274f067ce3760107196a9416df333a7b4187254ef66c547fad7c45cd8d3",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-hydration-no-flicker.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/renderingHydrationNoFlicker.md",
+      "sourceSha256": "bfedc3a73f9687c7836acf915165fb845880453b6dfcf2fa6475dfec96b23027",
+      "targetSha256": "bfedc3a73f9687c7836acf915165fb845880453b6dfcf2fa6475dfec96b23027",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-hydration-suppress-warning.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/renderingHydrationSuppressWarning.md",
+      "sourceSha256": "7ec1623c69e1a82b09b8b5a6028005e3eb8485741898447af1bcaed8ff8c0139",
+      "targetSha256": "7ec1623c69e1a82b09b8b5a6028005e3eb8485741898447af1bcaed8ff8c0139",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-resource-hints.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/renderingResourceHints.md",
+      "sourceSha256": "03ffeb3c26ae514bd24ea8683621d67a4b8432926ef7ee8d3296f82ae5c1b6ab",
+      "targetSha256": "03ffeb3c26ae514bd24ea8683621d67a4b8432926ef7ee8d3296f82ae5c1b6ab",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-script-defer-async.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/renderingScriptDeferAsync.md",
+      "sourceSha256": "28ef87814467a4758645889dcbb0ccb9a9e2387c4cebbd8cd4dfa33435e3e5d8",
+      "targetSha256": "28ef87814467a4758645889dcbb0ccb9a9e2387c4cebbd8cd4dfa33435e3e5d8",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-svg-precision.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/renderingSvgPrecision.md",
+      "sourceSha256": "d57cdfaaaf660a28a9a5d6d10e97202a5eb13e1bc1675e024cb1ccbfa8bb2c32",
+      "targetSha256": "d57cdfaaaf660a28a9a5d6d10e97202a5eb13e1bc1675e024cb1ccbfa8bb2c32",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-usetransition-loading.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/renderingUsetransitionLoading.md",
+      "sourceSha256": "c2186f944b60630c67d42222f60ecb12b5a85395e7f31f193982f85983165720",
+      "targetSha256": "c2186f944b60630c67d42222f60ecb12b5a85395e7f31f193982f85983165720",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-defer-reads.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderDeferReads.md",
+      "sourceSha256": "bb98d9b7c7622641887df6407406a8c4f61510af9cc1bd275574ebee71bac8c8",
+      "targetSha256": "bb98d9b7c7622641887df6407406a8c4f61510af9cc1bd275574ebee71bac8c8",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-dependencies.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderDependencies.md",
+      "sourceSha256": "4f0a1806694c2391c0b5b79bb4dee89fdf2c02ee322acf308509c17542240446",
+      "targetSha256": "4f0a1806694c2391c0b5b79bb4dee89fdf2c02ee322acf308509c17542240446",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-derived-state-no-effect.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderDerivedStateNoEffect.md",
+      "sourceSha256": "1d50f7b1b86d24f987c557415590f79b06250e3ec1ca552da981e31a31f9edb9",
+      "targetSha256": "1d50f7b1b86d24f987c557415590f79b06250e3ec1ca552da981e31a31f9edb9",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-derived-state.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderDerivedState.md",
+      "sourceSha256": "6a501211aa53036905df7531deaf25fdb8582697366fd071d4c2607828662dcb",
+      "targetSha256": "6a501211aa53036905df7531deaf25fdb8582697366fd071d4c2607828662dcb",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-functional-setstate.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderFunctionalSetstate.md",
+      "sourceSha256": "e46096d4c2c8fc89ab717bd7e56b8a884b612a88013a99b0c63e7dfc45d8cf25",
+      "targetSha256": "e46096d4c2c8fc89ab717bd7e56b8a884b612a88013a99b0c63e7dfc45d8cf25",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-lazy-state-init.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderLazyStateInit.md",
+      "sourceSha256": "b8b9e6b6001a1e94979776e744eb38a98432858dd2369995731c9a095ecd1d2e",
+      "targetSha256": "b8b9e6b6001a1e94979776e744eb38a98432858dd2369995731c9a095ecd1d2e",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-memo-with-default-value.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderMemoWithDefaultValue.md",
+      "sourceSha256": "e69d637687b85967554df7d5fcfd83cc6fbb89237e9b80d10fbea7916244aa8b",
+      "targetSha256": "e69d637687b85967554df7d5fcfd83cc6fbb89237e9b80d10fbea7916244aa8b",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-memo.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderMemo.md",
+      "sourceSha256": "8cc2d062f22ae762f7f5f93baf2bfc374c917079131896559721f9dfbd402a7c",
+      "targetSha256": "8cc2d062f22ae762f7f5f93baf2bfc374c917079131896559721f9dfbd402a7c",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-move-effect-to-event.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderMoveEffectToEvent.md",
+      "sourceSha256": "00f5eaf8d4380c736c9177b67583f6b33f6b1f84addc252653cd6dea9551ad8d",
+      "targetSha256": "00f5eaf8d4380c736c9177b67583f6b33f6b1f84addc252653cd6dea9551ad8d",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-no-inline-components.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderNoInlineComponents.md",
+      "sourceSha256": "381ec0a4224c20c57545b6c44a65ffcaf0ed520fad97f3d0f8abcb7389de602f",
+      "targetSha256": "381ec0a4224c20c57545b6c44a65ffcaf0ed520fad97f3d0f8abcb7389de602f",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-simple-expression-in-memo.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderSimpleExpressionInMemo.md",
+      "sourceSha256": "1e41299336d72ce42ffe0b4d397496e520eae13ea544b1412b83761555f4e631",
+      "targetSha256": "1e41299336d72ce42ffe0b4d397496e520eae13ea544b1412b83761555f4e631",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-split-combined-hooks.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderSplitCombinedHooks.md",
+      "sourceSha256": "93543c1987b8bb639302a4598f1444bc9ed02d200ea7ad0e47e890ff3fa8cf21",
+      "targetSha256": "93543c1987b8bb639302a4598f1444bc9ed02d200ea7ad0e47e890ff3fa8cf21",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-transitions.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderTransitions.md",
+      "sourceSha256": "b51a82fb6b223d13c585dfddaeb753c79d7da0524da87b708f61fd6939600ab6",
+      "targetSha256": "b51a82fb6b223d13c585dfddaeb753c79d7da0524da87b708f61fd6939600ab6",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-use-deferred-value.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderUseDeferredValue.md",
+      "sourceSha256": "2c393cc085e9ae6285ee9e71f4db86ddd0120a41b84c6a1d659f46e8c7684db5",
+      "targetSha256": "2c393cc085e9ae6285ee9e71f4db86ddd0120a41b84c6a1d659f46e8c7684db5",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-use-ref-transient-values.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/rerenderUseRefTransientValues.md",
+      "sourceSha256": "26ddded1d59cc04cddf7c1412ffb05315dd1f358510edcce3c3474d5acb63f32",
+      "targetSha256": "26ddded1d59cc04cddf7c1412ffb05315dd1f358510edcce3c3474d5acb63f32",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-after-nonblocking.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/serverAfterNonblocking.md",
+      "sourceSha256": "86c8670ad8e6285753645c2cebd164c56baf6f0fa74f914c0ca496d0a0156bcc",
+      "targetSha256": "86c8670ad8e6285753645c2cebd164c56baf6f0fa74f914c0ca496d0a0156bcc",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-auth-actions.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/serverAuthActions.md",
+      "sourceSha256": "a413aba63b73f7f82cf2482646c8c1598eaa75753c8f73f33055b8508de99fea",
+      "targetSha256": "a413aba63b73f7f82cf2482646c8c1598eaa75753c8f73f33055b8508de99fea",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-cache-lru.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/serverCacheLru.md",
+      "sourceSha256": "19d844eebd1fb7ef5f43f4d1e85baf1fc0160547400ab838ba4d40226eb891b9",
+      "targetSha256": "19d844eebd1fb7ef5f43f4d1e85baf1fc0160547400ab838ba4d40226eb891b9",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-cache-react.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/serverCacheReact.md",
+      "sourceSha256": "7448470adc9f0066455f9cf45b658f5c3f1884a7990c89f880fbb272a4028b05",
+      "targetSha256": "7448470adc9f0066455f9cf45b658f5c3f1884a7990c89f880fbb272a4028b05",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-dedup-props.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/serverDedupProps.md",
+      "sourceSha256": "5c4d4c9930812d3ab98e28ad97ca2f5af778effbf9b50b6a7558c18abf2e98b5",
+      "targetSha256": "5c4d4c9930812d3ab98e28ad97ca2f5af778effbf9b50b6a7558c18abf2e98b5",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-hoist-static-io.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/serverHoistStaticIo.md",
+      "sourceSha256": "92665f53454156ccc59f115455cf3cbf9c3cbd88dcb5b84b14037f200ab990c5",
+      "targetSha256": "92665f53454156ccc59f115455cf3cbf9c3cbd88dcb5b84b14037f200ab990c5",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-no-shared-module-state.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/serverNoSharedModuleState.md",
+      "sourceSha256": "9c2b6ee5b418c35f8b0ce466d0d1352e25c85e6b7ebbe4495b81791f10f915dc",
+      "targetSha256": "84766cad988ff2ab54c3c050740e63a36d80915cc340ebace36b6cbf89ada404",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-parallel-fetching.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/serverParallelFetching.md",
+      "sourceSha256": "f8f275fea2378e7707a50f2df4af6a2f65fe1fa84edb3ffc4720af805ebabe42",
+      "targetSha256": "f8f275fea2378e7707a50f2df4af6a2f65fe1fa84edb3ffc4720af805ebabe42",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-parallel-nested-fetching.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/serverParallelNestedFetching.md",
+      "sourceSha256": "1e59763bbec3d6d74b8457c3d82f1a319b483fe5497b665652d8cba69fdda002",
+      "targetSha256": "1e59763bbec3d6d74b8457c3d82f1a319b483fe5497b665652d8cba69fdda002",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-serialization.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/serverSerialization.md",
+      "sourceSha256": "567ce457f775d4e03e2a6ef7bf67213fee35c6c3b9d1bcfa783007d1df414d4b",
+      "targetSha256": "567ce457f775d4e03e2a6ef7bf67213fee35c6c3b9d1bcfa783007d1df414d4b",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/_sections.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/sections.md",
+      "sourceSha256": "f352f75b84d6c6ee644c3fade99eaf2186bdfdc1d9e5b598bae436f32b3bce4f",
+      "targetSha256": "f352f75b84d6c6ee644c3fade99eaf2186bdfdc1d9e5b598bae436f32b3bce4f",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/rules/_template.md",
+      "target": "packages/skills/vercelReactBestPractices/rules/template.md",
+      "sourceSha256": "21231af1b4c70cfe6f07625830d982934295c735f91fddd9741b3a8e3688d735",
+      "targetSha256": "21231af1b4c70cfe6f07625830d982934295c735f91fddd9741b3a8e3688d735",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-basketikun",
+      "source": ".agents/skills/vercel-react-best-practices/SKILL.md",
+      "target": "packages/skills/vercelReactBestPractices/guide.md",
+      "sourceSha256": "3286ace648b4d740317b9c1cb7fbd38600eaacc62a8b57ea5e06fd2992b5582e",
+      "targetSha256": "7873363524cb707dcb6a1cfad593a1c175259fd9a2d5b0fc2e915efb78faa666",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "apps/server/src/agent/runtime/prompt.ts",
+      "target": "packages/skills/toonflowSystemPrompt/guide.md",
+      "sourceSha256": "eac00eaef163c160941b087f299d5c4b8474c871b3e9620a18d4f705216c9a85",
+      "targetSha256": "fe38c430402e550f8ce30a06bb5c0d7fd01a4f081fff0eb7188d4e7afcca46a7",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "apps/web/src/components/settings/panels/mediaModel/providerPrompt.ts",
+      "target": "packages/skills/toonflowProviderPrompt/guide.md",
+      "sourceSha256": "da6a7e6b0685cee0268154d4b390cbb538cd58a842b05551465add39cbd4fb2c",
+      "targetSha256": "853540af1de8f60494494efad0c0852d635d3ac4adbe9e87b783eeb226bf3073",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/nodes/director3dNode/src/agentPrompt.ts",
+      "target": "packages/skills/toonflowDirectorPrompt/guide.md",
+      "sourceSha256": "c7b66590b7c8a61ca6bb5281024ec73742022966f6de94239955d31b97cec76f",
+      "targetSha256": "e13366a788276f453c14ebff1b59f8425067a54111004f085addcb6ecc1e16b1",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/nodes/frameAnalysisNode/src/aiAnalysis.ts",
+      "target": "packages/skills/toonflowFrameAnalysis/guide.md",
+      "sourceSha256": "7070928be80d305b2a73598e9a3270824c7141991fd26077543b673c3a932454",
+      "targetSha256": "2d3d1fa58b9677137051cccafa87a928e7b970f3467c33bdbf48552c0a22ed6a",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/nodes/imageNode/src/imageMultiAngle.ts",
+      "target": "packages/skills/toonflowMultiAngle/guide.md",
+      "sourceSha256": "799f3f4fce222522811b411db3b452f962a5d9b8b760c5efbbb23cf1cd7f9f74",
+      "targetSha256": "15976195abc7f31686db9e42a96ed52216a82404ff12cead4007df9cdb2dc62b",
+      "license": "MIT"
+    },
+    {
+      "origin": "Toonflow-app",
+      "source": "packages/nodes/imageNode/src/imageLighting.ts",
+      "target": "packages/skills/toonflowLighting/guide.md",
+      "sourceSha256": "4d592e08168d0d22985e12b1294038a94e82bd0947778b2975aa4bdf7ad2e632",
+      "targetSha256": "9e3cdcbb6a1eb86a43729e1fb48826fedd9785e034b62a253b077b2703f30108",
+      "license": "MIT"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": "web/src/app/(user)/canvas/utils/canvas-camera.ts",
+      "target": "packages/skills/tigerImage/cameraGuide.md",
+      "sourceSha256": "02a70303fd3b6d39f5de42665bdd851d1881129275c09cda4321ece1e5d02151",
+      "targetSha256": "8e488c730e4e249d2b62137117c0f666b22f8152a030d4c03884336e8524b084",
+      "license": "AGPL-3.0"
+    }
+  ],
+  "duplicates": [
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/frontend-design/LICENSE.txt",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/frontend-design/LICENSE.txt",
+      "sourceSha256": "eb3d7b5485466acbd81f2b496f595ab637d2792e268206b27d99e793bdb67549"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/frontend-design/SKILL.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/frontend-design/SKILL.md",
+      "sourceSha256": "70044bbc8e4c21d23b8c8b864956aa1515c1c6cb2f9df14148dbb8c4af6187e5"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/AGENTS.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/AGENTS.md",
+      "sourceSha256": "5640053923e5f36448c53e50b74069ea7c1477101e645e852bc61a84db328855"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/metadata.json",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/metadata.json",
+      "sourceSha256": "1874ee16ee8ec9be9058dd31e0be60f9117ae1ac33986b258bac3923b5dd395f"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/README.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/README.md",
+      "sourceSha256": "2e7e6cbe3952689bf9c00b9a7032f1bffb263cde2d01635f0aa49d3375c33ff5"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/advanced-effect-event-deps.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/advanced-effect-event-deps.md",
+      "sourceSha256": "d6b0ca8ba2982602b736e931c9a8d7a11e0b22cd501ef17c732979fb9ceeb8b2"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/advanced-event-handler-refs.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/advanced-event-handler-refs.md",
+      "sourceSha256": "029f0c929c665fb9263b8c72a44e50610caf94a6e22a8142821a84482eda825d"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/advanced-init-once.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/advanced-init-once.md",
+      "sourceSha256": "3d209bc4b17c2a503fdbb53b39261bc5ee824703a8b387daef3f53bad1f32ce4"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/advanced-use-latest.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/advanced-use-latest.md",
+      "sourceSha256": "84b3504ef0dc85f171c6aa0c5d15ac6d252ba72e38fc4e87872c0a3b1728345f"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-api-routes.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/async-api-routes.md",
+      "sourceSha256": "adf38ea4f34fa74b275b908e49aa20de20af9d9935b4a656314a49217b182663"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-cheap-condition-before-await.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/async-cheap-condition-before-await.md",
+      "sourceSha256": "8677605b94a5ed704873d8013bda2b690ff09fe8757fd472d9047cc848cf4019"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-defer-await.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/async-defer-await.md",
+      "sourceSha256": "eaa4f64d04eac1023fb61ed27712a81397989d86c126b987fa90baf4da02cc33"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-dependencies.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/async-dependencies.md",
+      "sourceSha256": "4901341bd7f7b7036eb8d98b243515ce294e6e4079370b3187c1514c3e597ec6"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-parallel.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/async-parallel.md",
+      "sourceSha256": "ff95abbb67b62a889d7ef71f1d06834238c47ecd3d49483f7823b4cd17d92680"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/async-suspense-boundaries.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/async-suspense-boundaries.md",
+      "sourceSha256": "8a6e88c6e5190e10d3e3ebca89a1bc4fefc4bdb0cbc9c6f406ce02452a5759df"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-analyzable-paths.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/bundle-analyzable-paths.md",
+      "sourceSha256": "32260f587900a89d642b805a4824bf8e6a197c2c6f62aec76522775d0a2f41ab"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-barrel-imports.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/bundle-barrel-imports.md",
+      "sourceSha256": "ceae03eb1cfad7e82019aeb297f87dc895eca14221c66f724e0801393d4da21f"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-conditional.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/bundle-conditional.md",
+      "sourceSha256": "16992beeaf9bdd1e7ff20989b8672cfffc8b918deb0783c058560c7a233dd37c"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-defer-third-party.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/bundle-defer-third-party.md",
+      "sourceSha256": "64de0f01dfe58b4d3a3865baa623f743ef1b8c363106c7dfaf2b2867f69b96d4"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-dynamic-imports.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/bundle-dynamic-imports.md",
+      "sourceSha256": "0fb947cdfec5ce0e95a894c6b68220f88983eff73ce65b98e4f00c885ebd9b36"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/bundle-preload.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/bundle-preload.md",
+      "sourceSha256": "b673a49f4cf4bf385ddf6956ca704139ec2915802bade1925134f8cfabb2278c"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/client-event-listeners.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/client-event-listeners.md",
+      "sourceSha256": "e2229c8e121dfdd6bad8063ba6c41213ff612e19e077f17ba805b70d48151775"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/client-localstorage-schema.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/client-localstorage-schema.md",
+      "sourceSha256": "f9d177a557f4bd4bd1a81f30f841f75041821dd88f706a6b8c4eac86c7472e05"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/client-passive-event-listeners.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/client-passive-event-listeners.md",
+      "sourceSha256": "277118e32363381459bc7439fa942966da668d2c128d93968f9a289f0bb32861"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/client-swr-dedup.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/client-swr-dedup.md",
+      "sourceSha256": "866e6cc267f06df39129c44c68c5e6a2e62faa554bc8cdb6ada1f58afe4bcbbe"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-batch-dom-css.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-batch-dom-css.md",
+      "sourceSha256": "d7343005afc6a9c7e86368e22318f49b88492973e673f7b0ba2eb65697597143"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-cache-function-results.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-cache-function-results.md",
+      "sourceSha256": "bbef6423ad250227e8c73a5d9be6fd687707dd187ef50236fd5b6883a41d49b6"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-cache-property-access.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-cache-property-access.md",
+      "sourceSha256": "bbecc553a5b51caab2ddc90423a23d4c3245669439ff91e5204e48d62aaf1c5e"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-cache-storage.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-cache-storage.md",
+      "sourceSha256": "7710a2ceb421d9b6d3828d7f38ec8a093af4a372c2b3b4ea2299d5df2518f770"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-combine-iterations.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-combine-iterations.md",
+      "sourceSha256": "c43a02979586d39f341fa6da7fc61bdd6a6917fa0c4f9c926091fa540cdf8022"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-early-exit.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-early-exit.md",
+      "sourceSha256": "b6b967ab80d2a5fc19851d9db9464cf8e4d0e57dccb607a474b8f7818015951d"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-flatmap-filter.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-flatmap-filter.md",
+      "sourceSha256": "acfa11d07d7982ec565e4d8cfb410d477ffb73a7b41a532b938bcdb15c6ba51f"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-hoist-regexp.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-hoist-regexp.md",
+      "sourceSha256": "86f4772c5d732c1f5f0656412713c6dc919360f0f3ea32bb1a45937eaaa5866e"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-index-maps.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-index-maps.md",
+      "sourceSha256": "752dd0803a7394a70e8d437b7eb025d1e085566e30ad733e75b9d2e04cc6c4d9"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-length-check-first.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-length-check-first.md",
+      "sourceSha256": "9e57362d76e57ea6a2ff8cd137cf2a87b094aaff152eac61758305acb450a25c"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-min-max-loop.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-min-max-loop.md",
+      "sourceSha256": "f0054bcd1c3168ea8a6474df33c398bc0066eb1e813d59ae57fe36806ec900b6"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-request-idle-callback.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-request-idle-callback.md",
+      "sourceSha256": "cefb8938f833f4747546d8c4fbe2c8c9938a5bfe27e087636048adef3fd8d719"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-set-map-lookups.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-set-map-lookups.md",
+      "sourceSha256": "7143f8d7b71cdbc77a171fc801bdcf5e7a209e0f471ff17bb669acc986a6b064"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/js-tosorted-immutable.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/js-tosorted-immutable.md",
+      "sourceSha256": "2722514cac46990f3361fa35ee20d499a12da2539362e7871b670978664d158a"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-activity.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rendering-activity.md",
+      "sourceSha256": "e23dd494d955db99d376b5bf62a59ce7df9f14576d94094f2e53cfdc388453a0"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-animate-svg-wrapper.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rendering-animate-svg-wrapper.md",
+      "sourceSha256": "dca7f0251244489b3bbb6f5aaf7d70f280d91dc13de8ebd24403286f382ec0f4"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-conditional-render.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rendering-conditional-render.md",
+      "sourceSha256": "6db58f36c8b080c35e91f6504281f85ea2dbd133030610c860e60181d6d9556a"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-content-visibility.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rendering-content-visibility.md",
+      "sourceSha256": "45437e9594857ee1066ee061e946ed129731cf2e80f7e08f3cc621fa0554c567"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-hoist-jsx.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rendering-hoist-jsx.md",
+      "sourceSha256": "c5fa7274f067ce3760107196a9416df333a7b4187254ef66c547fad7c45cd8d3"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-hydration-no-flicker.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rendering-hydration-no-flicker.md",
+      "sourceSha256": "bfedc3a73f9687c7836acf915165fb845880453b6dfcf2fa6475dfec96b23027"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-hydration-suppress-warning.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rendering-hydration-suppress-warning.md",
+      "sourceSha256": "7ec1623c69e1a82b09b8b5a6028005e3eb8485741898447af1bcaed8ff8c0139"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-resource-hints.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rendering-resource-hints.md",
+      "sourceSha256": "03ffeb3c26ae514bd24ea8683621d67a4b8432926ef7ee8d3296f82ae5c1b6ab"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-script-defer-async.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rendering-script-defer-async.md",
+      "sourceSha256": "28ef87814467a4758645889dcbb0ccb9a9e2387c4cebbd8cd4dfa33435e3e5d8"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-svg-precision.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rendering-svg-precision.md",
+      "sourceSha256": "d57cdfaaaf660a28a9a5d6d10e97202a5eb13e1bc1675e024cb1ccbfa8bb2c32"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rendering-usetransition-loading.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rendering-usetransition-loading.md",
+      "sourceSha256": "c2186f944b60630c67d42222f60ecb12b5a85395e7f31f193982f85983165720"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-defer-reads.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-defer-reads.md",
+      "sourceSha256": "bb98d9b7c7622641887df6407406a8c4f61510af9cc1bd275574ebee71bac8c8"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-dependencies.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-dependencies.md",
+      "sourceSha256": "4f0a1806694c2391c0b5b79bb4dee89fdf2c02ee322acf308509c17542240446"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-derived-state-no-effect.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-derived-state-no-effect.md",
+      "sourceSha256": "1d50f7b1b86d24f987c557415590f79b06250e3ec1ca552da981e31a31f9edb9"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-derived-state.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-derived-state.md",
+      "sourceSha256": "6a501211aa53036905df7531deaf25fdb8582697366fd071d4c2607828662dcb"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-functional-setstate.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-functional-setstate.md",
+      "sourceSha256": "e46096d4c2c8fc89ab717bd7e56b8a884b612a88013a99b0c63e7dfc45d8cf25"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-lazy-state-init.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-lazy-state-init.md",
+      "sourceSha256": "b8b9e6b6001a1e94979776e744eb38a98432858dd2369995731c9a095ecd1d2e"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-memo-with-default-value.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-memo-with-default-value.md",
+      "sourceSha256": "e69d637687b85967554df7d5fcfd83cc6fbb89237e9b80d10fbea7916244aa8b"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-memo.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-memo.md",
+      "sourceSha256": "8cc2d062f22ae762f7f5f93baf2bfc374c917079131896559721f9dfbd402a7c"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-move-effect-to-event.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-move-effect-to-event.md",
+      "sourceSha256": "00f5eaf8d4380c736c9177b67583f6b33f6b1f84addc252653cd6dea9551ad8d"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-no-inline-components.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-no-inline-components.md",
+      "sourceSha256": "381ec0a4224c20c57545b6c44a65ffcaf0ed520fad97f3d0f8abcb7389de602f"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-simple-expression-in-memo.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-simple-expression-in-memo.md",
+      "sourceSha256": "1e41299336d72ce42ffe0b4d397496e520eae13ea544b1412b83761555f4e631"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-split-combined-hooks.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-split-combined-hooks.md",
+      "sourceSha256": "93543c1987b8bb639302a4598f1444bc9ed02d200ea7ad0e47e890ff3fa8cf21"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-transitions.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-transitions.md",
+      "sourceSha256": "b51a82fb6b223d13c585dfddaeb753c79d7da0524da87b708f61fd6939600ab6"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-use-deferred-value.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-use-deferred-value.md",
+      "sourceSha256": "2c393cc085e9ae6285ee9e71f4db86ddd0120a41b84c6a1d659f46e8c7684db5"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/rerender-use-ref-transient-values.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/rerender-use-ref-transient-values.md",
+      "sourceSha256": "26ddded1d59cc04cddf7c1412ffb05315dd1f358510edcce3c3474d5acb63f32"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-after-nonblocking.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/server-after-nonblocking.md",
+      "sourceSha256": "86c8670ad8e6285753645c2cebd164c56baf6f0fa74f914c0ca496d0a0156bcc"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-auth-actions.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/server-auth-actions.md",
+      "sourceSha256": "a413aba63b73f7f82cf2482646c8c1598eaa75753c8f73f33055b8508de99fea"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-cache-lru.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/server-cache-lru.md",
+      "sourceSha256": "19d844eebd1fb7ef5f43f4d1e85baf1fc0160547400ab838ba4d40226eb891b9"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-cache-react.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/server-cache-react.md",
+      "sourceSha256": "7448470adc9f0066455f9cf45b658f5c3f1884a7990c89f880fbb272a4028b05"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-dedup-props.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/server-dedup-props.md",
+      "sourceSha256": "5c4d4c9930812d3ab98e28ad97ca2f5af778effbf9b50b6a7558c18abf2e98b5"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-hoist-static-io.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/server-hoist-static-io.md",
+      "sourceSha256": "92665f53454156ccc59f115455cf3cbf9c3cbd88dcb5b84b14037f200ab990c5"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-no-shared-module-state.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/server-no-shared-module-state.md",
+      "sourceSha256": "9c2b6ee5b418c35f8b0ce466d0d1352e25c85e6b7ebbe4495b81791f10f915dc"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-parallel-fetching.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/server-parallel-fetching.md",
+      "sourceSha256": "f8f275fea2378e7707a50f2df4af6a2f65fe1fa84edb3ffc4720af805ebabe42"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-parallel-nested-fetching.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/server-parallel-nested-fetching.md",
+      "sourceSha256": "1e59763bbec3d6d74b8457c3d82f1a319b483fe5497b665652d8cba69fdda002"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/server-serialization.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/server-serialization.md",
+      "sourceSha256": "567ce457f775d4e03e2a6ef7bf67213fee35c6c3b9d1bcfa783007d1df414d4b"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/_sections.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/_sections.md",
+      "sourceSha256": "f352f75b84d6c6ee644c3fade99eaf2186bdfdc1d9e5b598bae436f32b3bce4f"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/rules/_template.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/rules/_template.md",
+      "sourceSha256": "21231af1b4c70cfe6f07625830d982934295c735f91fddd9741b3a8e3688d735"
+    },
+    {
+      "origin": "infinite-canvas-tigerowo",
+      "source": ".agents/skills/vercel-react-best-practices/SKILL.md",
+      "identicalTo": "infinite-canvas-basketikun/.agents/skills/vercel-react-best-practices/SKILL.md",
+      "sourceSha256": "3286ace648b4d740317b9c1cb7fbd38600eaacc62a8b57ea5e06fd2992b5582e"
+    }
+  ]
+}

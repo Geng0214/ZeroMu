@@ -72,7 +72,7 @@ import { computed, nextTick, onScopeDispose, ref, watch } from "vue";
 import axios from "axios";
 import { ElMessage, ElMessageBox } from "element-plus";
 import type { EditRecord, ExportRecord } from "@toonflow/server/production";
-import { groupNodeModels, useNodeAi } from "@toonflow/nodes-scaffold/runtime";
+import { groupNodeModels, useNodeAi } from "@toonflow/nodes-scaffold/nodeAi";
 import { productionError, useProductionStore } from "@/stores/production";
 import { customProviders, modelChoices } from "@/stores/settings";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
@@ -223,7 +223,11 @@ async function load() {
   catch (cause) { if (!current.signal.aborted && token === epoch) error.value = productionError(cause); }
   finally { if (token === epoch) { loading.value = false; if (directory === store.directory && active.value) void poll(); } }
 }
-async function changeSequence(value: string, select: HTMLSelectElement) { if (dirty.value && !await ElMessageBox.confirm("当前剪辑有未保存修改。切换单元前可取消并保存。", "切换制作单元", { confirmButtonText: "放弃修改并切换", cancelButtonText: "返回保存" }).then(() => true, () => false)) { select.value = sequenceId.value; return; } sequenceId.value = value; }
+async function changeSequence(value: string, select?: HTMLSelectElement) {
+  const directory = store.directory;
+  if (dirty.value && !await ElMessageBox.confirm("当前剪辑有未保存修改。切换单元前可取消并保存。", "切换制作单元", { confirmButtonText: "放弃修改并切换", cancelButtonText: "返回保存" }).then(() => true, () => false)) { if (select) select.value = sequenceId.value; return; }
+  if (directory === store.directory) sequenceId.value = value;
+}
 async function loadAdopted() {
   if (!context.value || !draft.value) return;
   if (draft.value.clips.length && !await ElMessageBox.confirm("片段列表将替换为当前采用的视频，原剪辑在保存前保持不变。", "重新载入片段", { confirmButtonText: "载入", cancelButtonText: "取消" }).then(() => true, () => false)) return;
@@ -280,7 +284,8 @@ async function preview(record: ExportRecord) { const directory = store.directory
 async function download(path: string, name: string) { const files = useWorkspaceFiles(store.directory); const source = /\.(json|srt|vtt)$/i.test(path) ? files.acquireUrl(path) : undefined; try { const url = source ? await source.url : await files.previewUrl(path); const link = document.createElement("a"); link.href = url; link.download = name; // 桌面端下载在 document 捕获阶段接管，游离元素的 click 到不了 document，必须先挂进文档。
   document.body.append(link); link.click(); link.remove(); } catch (cause) { error.value = productionError(cause); } finally { if (source) setTimeout(source.release, 60000); } }
 watch([() => store.directory, sequenceId], () => { cancelSmartEdit(); exports.value = []; void load(); });
-watch(active, value => { if (value) { if (!sequences.value.some(sequence => sequence.sequenceId === sequenceId.value)) sequenceId.value = sequences.value[0]?.sequenceId || ""; else if (!context.value) void load(); else void poll(); } else { cancelSmartEdit(); clearTimeout(timer); resetPreview(); } });
+watch(() => store.editSequenceId, value => { if (value && value !== sequenceId.value && sequences.value.some(sequence => sequence.sequenceId === value)) void changeSequence(value); });
+watch(active, value => { if (value) { if (store.editSequenceId && !dirty.value && sequences.value.some(sequence => sequence.sequenceId === store.editSequenceId)) sequenceId.value = store.editSequenceId; if (!sequences.value.some(sequence => sequence.sequenceId === sequenceId.value)) sequenceId.value = sequences.value[0]?.sequenceId || ""; else if (!context.value) void load(); else void poll(); } else { cancelSmartEdit(); clearTimeout(timer); resetPreview(); } }, { immediate: true });
 watch(sequences, () => { if (active.value && !sequenceId.value) sequenceId.value = sequences.value[0]?.sequenceId || ""; });
 onScopeDispose(() => { ++epoch; reader?.abort(); cancelSmartEdit(); clearTimeout(timer); resetPreview(); });
 defineExpose({ startExport, canExport, exporting: rendering });

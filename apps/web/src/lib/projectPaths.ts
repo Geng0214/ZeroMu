@@ -3,6 +3,13 @@ import useWorkspaceFiles from "./workspaceFiles";
 
 export async function projectLayoutVersion(directory: string) {
   try {
+    const layout = await useWorkspaceFiles(directory).readJson<{ zeromuProjectLayout?: number }>("data/layout.json");
+    if (layout.zeromuProjectLayout !== 3) throw new Error("工作空间目录格式不受支持，请更新客户端");
+    return 3;
+  } catch (cause) {
+    if (!axios.isAxiosError(cause) || cause.response?.status !== 404) throw cause;
+  }
+  try {
     const layout = await useWorkspaceFiles(directory).readJson<{ zeromuProjectLayout?: number }>("projectData/layout.json");
     return layout.zeromuProjectLayout === 2 ? 2 : 1;
   } catch (cause) {
@@ -14,14 +21,16 @@ export async function organizedProject(directory: string) {
   return (await projectLayoutVersion(directory)) > 0;
 }
 export async function projectCanvasFolder(directory: string) {
-  return await projectLayoutVersion(directory) === 1 ? "canvases" : "";
+  return [1, 3].includes(await projectLayoutVersion(directory)) ? "canvases" : "";
 }
 export async function legacyProjectAssets(directory: string) {
   return await projectLayoutVersion(directory) === 1;
 }
 export async function projectHistoryPath(directory: string, name: string) {
-  return await organizedProject(directory) ? `projectData/history/${name}` : name;
+  const version = await projectLayoutVersion(directory);
+  return version === 3 ? `data/history/${name}` : version > 0 ? `projectData/history/${name}` : name;
 }
 export async function projectReferencesPath(directory: string) {
-  return await organizedProject(directory) ? "references/studio" : "studioReferences";
+  const version = await projectLayoutVersion(directory);
+  return version === 3 ? "assets/studio" : version > 0 ? "references/studio" : "studioReferences";
 }

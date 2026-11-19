@@ -32,7 +32,7 @@ import { canvasAppearance, saveSettings, uiSettings } from "@/stores/settings";
 const visible = ref(false);
 const saving = ref(false);
 const saveError = ref("");
-const themes = [{ value: "light", label: "浅色", icon: IconSun }, { value: "dark", label: "深色", icon: IconMoon }] as const;
+const themes = [{ value: "light", label: "暖纸", icon: IconSun }, { value: "dark", label: "幕黑", icon: IconMoon }] as const;
 const grids = [{ value: "dots", label: "点", icon: IconCircleDot }, { value: "lines", label: "线", icon: IconGrid4x4 }, { value: "blank", label: "空白", icon: IconSquare }] as const;
 
 async function saveAppearance(patch: { theme?: "light" | "dark"; grid?: "dots" | "lines" | "blank"; imageInfo?: boolean }) {

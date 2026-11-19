@@ -16,6 +16,8 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - name: 准备桌面 SDK 类型声明
+        run: bun run prepare:desktop
       - name: 全工作区类型检查
         run: bun run typecheck
       - name: 路由表与接口文件保持同步（新增接口会让整表重排，diff 大属预期）
@@ -35,7 +37,7 @@ jobs:
           bun run --filter '@toonflow/i18n' extract
           bun -e "
           const { execFileSync } = require('node:child_process');
-          const { readFileSync } = require('node:fs');
+          const { readFileSync } = require('@toonflow/file');
           const sortDeep = (value) => Array.isArray(value) ? value.map(sortDeep).sort((a, b) => String(a).localeCompare(String(b))) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, sortDeep(item)])) : value;
           const shape = (text) => { const data = JSON.parse(text); return JSON.stringify(Object.entries(data).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => [key, sortDeep(value)])); };
           let drifted = false;

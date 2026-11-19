@@ -2,7 +2,8 @@ export type MediaChannelKind = "image" | "video" | "audio" | "text";
 
 export const kindLabels = { image: "生图", video: "视频", audio: "音频", text: "文本" } as const satisfies Record<MediaChannelKind, string>;
 
-export type ChannelProtocol = "openai" | "apimart" | "minimax";
+export type { ChannelProtocol } from "@toonflow/providers/channelModels";
+import type { ChannelProtocol } from "@toonflow/providers/channelModels";
 export const protocolOptions = [
   { value: "openai", label: "OpenAI", disabled: false },
   { value: "gemini", label: "Gemini（未接入）", disabled: true },
@@ -10,8 +11,6 @@ export const protocolOptions = [
   { value: "minimax", label: "秘塔 MiniMax", disabled: false },
   { value: "apimart", label: "APIMart", disabled: false },
   { value: "88api", label: "88API（未接入）", disabled: true },
-  { value: "runninghub", label: "RunningHub（未接入）", disabled: true },
-  { value: "comfyui", label: "ComfyUI（未接入）", disabled: true },
 ];
 export { channelProtocolKinds as protocolKinds } from "@toonflow/providers/channelModels";
 export type MediaChannelModel = { id: string; label?: string; type: MediaChannelKind };

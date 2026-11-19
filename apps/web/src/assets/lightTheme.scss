@@ -1,16 +1,25 @@
 html:root {
-  --ui-lightBg: #e8e8e4;
-  --ui-lightSurface: #f1f1ed;
-  --ui-lightOverlay: #f6f6f2;
-  --ui-lightField: #e8e8e4;
-  --ui-lightRaised: #e2e3dc;
-  --ui-lightBorder: #c6c9c0;
-  --ui-lightText: #2c302d;
-  --ui-lightRegular: #484f49;
-  --ui-lightMuted: #60675f;
+  --ui-lightBg: #e9e4dc;
+  --ui-lightSurface: #f8f5ef;
+  --ui-lightOverlay: #fffdf8;
+  --ui-lightField: #f1ece4;
+  --ui-lightRaised: #eee8df;
+  --ui-lightBorder: #d8d0c5;
+  --ui-lightText: #38332f;
+  --ui-lightRegular: #665e56;
+  --ui-lightMuted: #6b625a;
+  --ui-darkBg: #111315;
+  --ui-darkSurface: #191c1f;
+  --ui-darkOverlay: #202428;
+  --ui-darkField: #171a1d;
+  --ui-darkRaised: #272c30;
+  --ui-darkBorder: #303539;
+  --ui-darkText: #e9e7e1;
+  --ui-darkRegular: #c4c5c0;
+  --ui-darkMuted: #8c918f;
 }
 
-// 页面、弹窗与组件共享柔和的浅色底；深色主题继续使用各组件原有变量。
+// 暖纸日间主题：页面、弹窗与组件共享柔和的暖色底。
 html:root:not(.dark) {
   background-color: var(--ui-lightBg);
   --el-bg-color: var(--ui-lightSurface);
@@ -19,21 +28,21 @@ html:root:not(.dark) {
   --el-fill-color-blank: var(--ui-lightSurface);
   --el-fill-color: var(--ui-lightRaised);
   --el-fill-color-light: var(--ui-lightField);
-  --el-fill-color-lighter: #ecece7;
-  --el-fill-color-extra-light: #efefea;
-  --el-fill-color-dark: #d9dcd3;
-  --el-fill-color-darker: #d0d4ca;
+  --el-fill-color-lighter: #f4efe7;
+  --el-fill-color-extra-light: #f7f2ea;
+  --el-fill-color-dark: #e5ddd2;
+  --el-fill-color-darker: #dcd2c5;
   --el-text-color-primary: var(--ui-lightText);
   --el-text-color-regular: var(--ui-lightRegular);
   --el-text-color-secondary: var(--ui-lightMuted);
   --el-text-color-placeholder: var(--ui-lightMuted);
-  --el-text-color-disabled: #8a8f86;
+  --el-text-color-disabled: #aaa097;
   --el-border-color: var(--ui-lightBorder);
-  --el-border-color-light: #cfd2c9;
-  --el-border-color-lighter: #d7dad1;
-  --el-border-color-extra-light: #dfe1d9;
-  --el-border-color-dark: #b2b8ac;
-  --el-border-color-darker: #969f90;
+  --el-border-color-light: #ded6cb;
+  --el-border-color-lighter: #e5ded4;
+  --el-border-color-extra-light: #ebe5dc;
+  --el-border-color-dark: #c5b9aa;
+  --el-border-color-darker: #b8ab9b;
   --el-disabled-bg-color: var(--ui-lightRaised);
   --el-disabled-text-color: var(--el-text-color-disabled);
   --el-disabled-border-color: var(--el-border-color-light);
@@ -64,5 +73,62 @@ html:root:not(.dark) {
   .el-select__wrapper {
     --el-input-bg-color: var(--ui-lightField);
     --el-fill-color-blank: var(--ui-lightField);
+  }
+}
+
+// 幕黑夜间主题与暖纸共用组件变量，画布和隔离节点通过同一组快照继承。
+html:root.dark {
+  background-color: var(--ui-darkBg);
+  --el-bg-color: var(--ui-darkSurface);
+  --el-bg-color-page: var(--ui-darkBg);
+  --el-bg-color-overlay: var(--ui-darkOverlay);
+  --el-fill-color-blank: var(--ui-darkSurface);
+  --el-fill-color: var(--ui-darkRaised);
+  --el-fill-color-light: #22272b;
+  --el-fill-color-lighter: #1d2124;
+  --el-fill-color-extra-light: #181b1e;
+  --el-fill-color-dark: #30363b;
+  --el-fill-color-darker: #3a4146;
+  --el-text-color-primary: var(--ui-darkText);
+  --el-text-color-regular: var(--ui-darkRegular);
+  --el-text-color-secondary: var(--ui-darkMuted);
+  --el-text-color-placeholder: var(--ui-darkMuted);
+  --el-text-color-disabled: #626966;
+  --el-border-color: var(--ui-darkBorder);
+  --el-border-color-light: #2b3034;
+  --el-border-color-lighter: #252a2e;
+  --el-border-color-extra-light: #202428;
+  --el-border-color-dark: #3b4247;
+  --el-border-color-darker: #4a5358;
+  --el-disabled-bg-color: var(--ui-darkRaised);
+  --el-disabled-text-color: var(--el-text-color-disabled);
+  --el-disabled-border-color: var(--el-border-color-light);
+
+  --td-bg-color-page: var(--el-bg-color-page);
+  --td-bg-color-container: var(--el-bg-color);
+  --td-bg-color-container-hover: var(--el-fill-color);
+  --td-bg-color-container-active: var(--el-fill-color-dark);
+  --td-bg-color-container-select: var(--el-bg-color);
+  --td-bg-color-secondarycontainer: var(--el-fill-color-light);
+  --td-bg-color-secondarycontainer-hover: var(--el-fill-color);
+  --td-bg-color-component: var(--el-fill-color);
+  --td-bg-color-component-hover: var(--el-fill-color-dark);
+  --td-bg-color-component-active: var(--el-fill-color-darker);
+  --td-bg-color-component-disabled: var(--el-fill-color-dark);
+  --td-bg-color-secondarycomponent: var(--el-fill-color-light);
+  --td-bg-color-secondarycomponent-hover: var(--el-fill-color);
+  --td-bg-color-specialcomponent: var(--el-bg-color-overlay);
+  --td-text-color-primary: var(--el-text-color-primary);
+  --td-text-color-secondary: var(--el-text-color-regular);
+  --td-text-color-placeholder: var(--el-text-color-placeholder);
+  --td-text-color-disabled: var(--el-text-color-disabled);
+  --td-border-level-1-color: var(--el-border-color-light);
+  --td-border-level-2-color: var(--el-border-color);
+
+  .el-input__wrapper,
+  .el-textarea__inner,
+  .el-select__wrapper {
+    --el-input-bg-color: var(--ui-darkField);
+    --el-fill-color-blank: var(--ui-darkField);
   }
 }

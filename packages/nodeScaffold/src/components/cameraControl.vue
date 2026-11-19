@@ -1,9 +1,7 @@
 <template>
   <el-popover v-model:visible="visible" trigger="click" placement="top" :width="320" :disabled="disabled" :showArrow="false">
     <template #reference>
-      <el-button class="settingsButton" :type="settings.enabled ? 'primary' : 'default'" text :icon="IconCamera" :disabled="disabled" :aria-expanded="visible" aria-label="镜头参数">
-        {{ settings.enabled ? '镜头已启用' : '镜头参数' }}
-      </el-button>
+      <el-button class="cameraButton" :type="settings.enabled ? 'primary' : 'default'" text :icon="IconCamera" :disabled="disabled" :aria-expanded="visible" :title="settings.enabled ? '镜头参数（已启用）' : '镜头参数'" aria-label="镜头参数" />
     </template>
     <section class="cameraControl" aria-label="镜头参数" @keydown.stop @keydown.esc.stop.prevent="visible = false" @pointerdown.stop @dblclick.stop>
       <header><strong>镜头参数</strong><el-button text :icon="IconX" aria-label="关闭镜头参数" @click="visible = false" /></header>
@@ -44,6 +42,14 @@ watch(() => props.disabled, disabled => { if (disabled) visible.value = false; }
 </script>
 
 <style scoped lang="scss">
+.cameraButton {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--el-text-color-regular);
+  &:hover:not(.is-disabled) { color: var(--el-text-color-primary); }
+}
+
 .cameraControl {
   color: var(--el-text-color-primary);
   header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }

@@ -1,12 +1,8 @@
 <template>
   <libraryShell>
     <section class="canvasLibrary" aria-labelledby="canvasLibraryTitle">
-      <div class="projectContext">
-        <router-link to="/home" class="projectIdentity" :title="workspace.workspaceRoot?.directory || '选择工作空间'"><icon-folder-open :size="17" aria-hidden="true" /><span>工作空间</span><strong>{{ workspace.workspaceRoot?.name || '选择工作空间' }}</strong></router-link>
-        <span v-if="workspace.workspaceRoot" class="projectPath" :title="workspace.workspaceRoot.directory">{{ workspace.workspaceRoot.directory }}</span>
-      </div>
       <header class="canvasLibraryHeader">
-        <div class="headingCopy"><h1 id="canvasLibraryTitle">画布</h1><span v-if="!loading">{{ canvases.length }} 个画布</span></div>
+        <div class="headingCopy"><h1 id="canvasLibraryTitle">无限画布</h1><span v-if="!loading">{{ canvases.length }} 个画布</span></div>
         <div class="libraryActions"><button :disabled="busy || loading || !!editingCanvas" :aria-pressed="managementMode" @click="toggleManagement"><icon-adjustments :size="16" aria-hidden="true" />{{ managementMode ? '完成管理' : '管理' }}</button><button :disabled="busy || loading" @click="beginImport"><icon-file-import :size="16" />导入画布</button><button class="primaryAction" :disabled="busy || loading" @click="createCanvas"><icon-plus :size="17" />新建画布</button><div class="viewSwitch" role="group" aria-label="画布视图"><button :aria-pressed="view === 'grid'" aria-label="网格视图" title="网格视图" @click="view = 'grid'"><icon-layout-grid :size="18" /></button><button :aria-pressed="view === 'list'" aria-label="列表视图" title="列表视图" @click="view = 'list'"><icon-list :size="18" /></button></div></div>
       </header>
       <div class="libraryToolbar">
@@ -63,7 +59,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { IconPlus, IconFileImport, IconFolderOpen, IconEye, IconCopy, IconDownload, IconPencil, IconTrash, IconLayoutGrid, IconList, IconSearch, IconCheck, IconX, IconAdjustments, IconRefresh } from '@tabler/icons-vue';
+import { IconPlus, IconFileImport, IconEye, IconCopy, IconDownload, IconPencil, IconTrash, IconLayoutGrid, IconList, IconSearch, IconCheck, IconX, IconAdjustments, IconRefresh } from '@tabler/icons-vue';
 import libraryShell from '@/components/libraryShell.vue';
 import canvasPreview from './canvasPreview.vue';
 import { canvasProjects, canvasFolder, ensureCanvasDirectory } from '@/lib/canvasStorage';
@@ -72,7 +68,7 @@ import { settings } from '@/stores/settings';
 import useWorkspaceFiles from '@/lib/workspaceFiles';
 import { isCanvasFile } from '@/pages/workspace/canvasFile';
 import createNumberedCanvas from '@/pages/workspace/createCanvas';
-import { canvasTrashFolder, copyCanvasFile, exportCanvas, importCanvasAssets, trashCanvasFile, validateCanvas, validCanvasName, type CanvasDocument } from './canvasTransfer';
+import { copyCanvasFile, exportCanvas, importCanvasAssets, trashCanvasFile, validateCanvas, validCanvasName, type CanvasDocument } from './canvasTransfer';
 
 type CanvasItem = { key: string; directory: string; projectName: string; path: string; name: string; nodes: number; edges: number; modifiedAt?: string };
 const router = useRouter();
@@ -159,7 +155,7 @@ function toggleManagement() {
   if (!managementMode.value) selected.value = [];
 }
 async function ensureDirectory() { directory.value = await ensureCanvasDirectory(); return directory.value; }
-async function pickWorkspace() { await router.push({ path: '/home' }); }
+async function pickWorkspace() { await router.push({ path: "/home", query: { selectWorkspace: "1" } }); }
 async function openCanvas(item: CanvasItem) {
   if (busy.value) return;
   const path = item.directory;
@@ -245,7 +241,7 @@ async function deleteCanvases(items: CanvasItem[]) {
   if (busy.value || !items.length) return;
   busy.value = true;
   try {
-    const confirmed = await ElMessageBox.confirm(`将删除${items.length === 1 ? `“${items[0]!.name}”` : `这 ${items.length} 张画布`}的画布文件，文件会移入工作空间的 ${canvasTrashFolder} 目录，需要时可以从那里取回。素材文件会保留。`, '删除画布', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', closeOnClickModal: false }).then(() => true, () => false);
+    const confirmed = await ElMessageBox.confirm(`将删除${items.length === 1 ? `“${items[0]!.name}”` : `这 ${items.length} 张画布`}的画布文件，文件会移入工作空间的回收目录，需要时可以从那里取回。素材文件会保留。`, '删除画布', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', closeOnClickModal: false }).then(() => true, () => false);
     if (!confirmed) return;
     const trashed: string[] = [];
     for (const item of items) {
@@ -254,7 +250,7 @@ async function deleteCanvases(items: CanvasItem[]) {
       const moved = await trashCanvasFile(files, item.path);
       if (moved) trashed.push(moved);
     }
-    ElMessage.success(trashed.length ? `画布已移入 ${canvasTrashFolder}，可在文件夹里取回` : '画布已删除');
+    ElMessage.success(trashed.length ? `画布已移入回收目录，可在文件夹里取回` : '画布已删除');
   } catch (error) { ElMessage.error(errorText(error)); }
   finally { await loadCanvases(); busy.value = false; }
 }
@@ -329,10 +325,6 @@ async function importFile(event: Event) {
 .canvasLibrary {
   width: 100%; margin: 0 auto;
   button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 14px; border: 1px solid var(--homeLine); border-radius: calc(var(--ui-radius, 8px) * 0.75); background: transparent; color: var(--homeText); font-size: 13px; cursor: pointer; &:hover:not(:disabled) { background: var(--homeRaised); } &:disabled { cursor: default; opacity: .45; } &:focus-visible { outline: 2px solid var(--homeAccent); outline-offset: 2px; } }
-  .projectContext { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 24px; padding-bottom: 18px; margin-bottom: 24px; border-bottom: 1px solid var(--homeLine);
-    .projectIdentity { display: inline-flex; align-items: center; gap: 9px; min-width: 0; max-width: 100%; color: var(--homeText); text-decoration: none; span { flex-shrink: 0; color: var(--homeMuted); font-size: 12px; } strong { overflow-wrap: anywhere; font-size: 15px; font-weight: 600; } &:focus-visible { outline: 2px solid var(--homeAccent); outline-offset: 4px; } }
-    .projectPath { min-width: 0; flex: 1 1 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--homeMuted); font-size: 12px; }
-  }
   .projectToolbar { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;
     .projectTabs { display: flex; flex: 1 1 240px; flex-wrap: wrap; gap: 8px; button { min-height: 36px; max-width: 100%; overflow-wrap: anywhere; text-align: left; &[aria-pressed=true] { border-color: var(--homeText); background: var(--homeRaised); font-weight: 600; } span { color: var(--homeMuted); font-size: 12px; font-variant-numeric: tabular-nums; } } }
   }

@@ -158,7 +158,7 @@ async function locate(task: MediaTaskRecord) {
       await workspace.openProject(task.directory);
     }
     if (workspace.project?.directory !== task.directory) throw new Error("工作空间已切换，请重新定位任务");
-    const target = task.source.canvasId ? { path: "/workspace", query: { canvas: task.source.canvasId } } : { path: task.source.shotId ? "/workspace" : `/studio/${task.mediaType}` };
+    const target = task.source.canvasId ? { path: "/workspace", query: { canvas: task.source.canvasId } } : { path: task.source.shotId ? "/workspace" : "/canvas" };
     const failure = await router.push(target);
     if (failure && route.path !== target.path) throw new Error("页面跳转未完成，请先处理当前页面的保存状态");
     if (workspace.project?.directory !== task.directory) throw new Error("工作空间已切换，请重新定位任务");

@@ -1,0 +1,14 @@
+html:root {
+  .el-button--primary:not(.is-text):not(.is-link):not(.is-dashed) {
+    --el-button-hover-text-color: var(--el-color-primary-contrast, #fff);
+    --el-button-active-text-color: var(--el-color-primary-contrast, #fff);
+
+    &:not(.is-plain) {
+      --el-button-text-color: var(--el-color-primary-contrast, #fff);
+    }
+  }
+
+  .el-radio-button {
+    --el-radio-button-checked-text-color: var(--el-color-primary-contrast, #fff);
+  }
+}

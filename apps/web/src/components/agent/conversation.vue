@@ -90,8 +90,9 @@
       <teleport v-for="target in draftMentionTargets" :key="target.key" :to="target.element"><mentionThumbnail v-bind="mentionThumbnailProps(target.mention)" :directory="directory"><icon-photo :size="14" /></mentionThumbnail></teleport>
       <mentionContent ref="draftMentionPreview" :mentions="draftMentions" :directory="directory" removable @remove="removeDraftMention" />
       <div class="senderActions">
-        <modelPopover v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :active="active" :disabled="disabled" />
+        <modelPopover v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :active="active" :disabled="disabled" @openSettings="openModelSettings?.()" />
         <mentionMenu ref="mentionMenuRef" :directory="directory" :active="active" :disabled="locked || !directory" :query="mentionQuery" :editor="senderElement" :currentCanvasId="createCanvasContext?.()?.id" @open="captureMentionPosition" @select="insertMentions" @dismiss="mentionQuery = undefined" />
+        <skillMenu ref="skillMenuRef" :directory="directory" :active="active" :disabled="locked || !directory" :query="skillQuery" :editor="senderElement" @open="mentionMenuRef?.closeMenu()" @select="selectSkill" @dismiss="skillQuery = undefined" />
         <el-button class="sendButton" type="primary" circle :disabled="!busy && locked" :aria-label="busy ? '停止生成' : editingId ? '重发消息' : '发送消息'" :title="busy ? '停止生成' : editingId ? '重发消息' : '发送消息'" @click="busy ? stopMessage() : submitMessage()">
           <icon-player-stop-filled v-if="busy" :size="14" />
           <icon-arrow-up v-else :size="16" />
@@ -115,6 +116,7 @@ import {
 import { ElMessage } from "element-plus";
 import modelPopover from "@/components/modelPopover.vue";
 import mentionMenu from "./mentionMenu.vue";
+import skillMenu from "./skillMenu.vue";
 import mentionContent from "./mentionContent.vue";
 import mentionThumbnail from "./mentionThumbnail.vue";
 import { mentionName, mentionParts, mentionPlainText, mentionThumbnailProps } from "./mentionText";
@@ -143,6 +145,7 @@ const workspaceStore = useWorkspaceStore();
 const directory = workspaceStore.project?.directory;
 const draftAttachments = ref<AgentAttachment[]>([]);
 const createCanvasContext = inject<(() => CanvasContext | undefined) | undefined>("canvas", undefined);
+const openModelSettings = inject<(() => void) | undefined>("openModelSettings", undefined);
 const messages = ref<AgentMessage[]>((props.initialSession?.messages ?? []).map(message => ({ ...message })));
 const stream = createConversationStream(messages, () => agentPreferences.value.streamResponses);
 const lastAssistant = computed(() => messages.value.findLast(item => item.role === "assistant" && !item.report));
@@ -213,6 +216,8 @@ watch(locale, () => {
 });
 let controller: AbortController | undefined;
 const senderElement = ref<HTMLElement>();
+const skillMenuRef = ref<InstanceType<typeof skillMenu>>();
+const skillQuery = ref<string>();
 const mentionMenuRef = ref<InstanceType<typeof mentionMenu>>();
 const mentionQuery = ref<string>();
 let mentionPosition: { node: ReturnType<xSender["getCurrentNode"]>; remove: number } | undefined;
@@ -220,10 +225,9 @@ let insertingMentions = false;
 const senderHeight = ref(44);
 const senderMaxHeight = ref(Math.max(44, window.innerHeight / 2));
 let senderResize: { pointerId: number; y: number; height: number } | undefined;
-const pendingMessage = props.initialSession?.parentFile ? undefined : workspaceStore.pendingAgentMessage;
-const selectedModel = ref(pendingMessage?.model ?? (props.initialSession?.providerId && props.initialSession.modelId
-  ? JSON.stringify([props.initialSession.providerId, props.initialSession.modelId]) : ""));
-const reasoningEffort = ref(pendingMessage?.reasoningEffort ?? (props.initialSession?.thinkingLevel === "off" ? "" : props.initialSession?.thinkingLevel ?? ""));
+const selectedModel = ref(props.initialSession?.providerId && props.initialSession.modelId
+  ? JSON.stringify([props.initialSession.providerId, props.initialSession.modelId]) : "");
+const reasoningEffort = ref(props.initialSession?.thinkingLevel === "off" ? "" : props.initialSession?.thinkingLevel ?? "");
 const selectedModelChoice = computed(() => modelChoices.value.find(item => item.value === selectedModel.value));
 watch([locked, () => props.active], ([locked, active]) => {
   if (!active || locked) sender?.disable();
@@ -267,6 +271,7 @@ function getDraftContent() {
 }
 
 function captureMentionPosition() {
+  skillMenuRef.value?.closeMenu();
   const node = sender?.getCurrentNode();
   mentionPosition = node?.instance?.$el.isConnected ? { node: { ...node }, remove: mentionQuery.value === undefined ? 0 : mentionQuery.value.length + 1 } : undefined;
 }
@@ -288,6 +293,7 @@ function handleSenderKeydown(event: KeyboardEvent) {
     return;
   }
   if (mentionMenuRef.value?.handleKeydown(event)) return;
+  skillMenuRef.value?.handleKeydown(event);
 }
 
 async function insertMentions(mentions: AgentMention[]) {
@@ -318,16 +324,26 @@ async function removeDraftMention(id: string) {
   if (!locked.value) await sender?.removeMention([id]);
 }
 
-function submitMessage() {
-  return sendMessage(editingId.value ? messages.value.find(item => item.id === editingId.value) : undefined);
+async function selectSkill(name: string) {
+  const instance = sender;
+  if (!instance || locked.value || !props.active) return;
+  const model = instance.getModel();
+  const first = model[0]?.[0];
+  if (first?.type === "Write") first.text = `/skill:${name} ${first.text.replace(skillQuery.value !== undefined ? /^\/\S*/ : /^\s*\/skill:\S+(?:\s+|$)/, "")}`;
+  if (!model.length) model.push([]);
+  if (first?.type !== "Write") model[0]!.unshift({ type: "Write", text: `/skill:${name} ` });
+  skillQuery.value = undefined;
+  mentionMenuRef.value?.closeMenu();
+  try {
+    await instance.reset({ clearHistory: false, chatNode: model });
+    if (sender === instance) instance.focus("last");
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : "插入技能指令失败");
+  }
 }
 
-async function fillPrompt(prompt: string) {
-  const instance = sender;
-  if (!instance || locked.value) return;
-  draftMentions.value = [];
-  await instance.reset({ clearHistory: false, chatNode: [[{ type: "Write", text: prompt }]] });
-  if (sender === instance) instance.focus("last");
+function submitMessage() {
+  return sendMessage(editingId.value ? messages.value.find(item => item.id === editingId.value) : undefined);
 }
 
 async function copyMessage(content: string) {
@@ -489,6 +505,7 @@ async function sendMessage(source?: AgentMessage) {
   if (locked.value || !instance || (!prompt && !attachments.length)) return;
   const model = selectedModelChoice.value;
   if (!directory) return ElMessage.warning("请先选择工作空间");
+  if (!model && !modelChoices.value.length && openModelSettings) return openModelSettings();
   if (!model) return ElMessage.warning("请先选择模型");
 
   const requestController = new AbortController();
@@ -674,6 +691,7 @@ watch(senderElement, (element, _previous, onCleanup) => {
   };
   instance.bus.on("agentConversation", xSender.EventSet.EVENT_COMMON_SEND, () => void submitMessage());
   instance.bus.on("agentConversation", xSender.EventSet.EVENT_COMMON_CHANGE, () => {
+    skillQuery.value = /^\/([^\s/]*)$/.exec(instance.getText())?.[1];
     const targets: typeof draftMentionTargets.value = [];
     for (const line of instance.chatEditor.NODES) for (const tag of line.children) {
       if (tag.type !== "Mention") continue;
@@ -722,15 +740,6 @@ watch(senderElement, (element, _previous, onCleanup) => {
   });
 });
 
-watch(() => !props.initialSession?.parentFile && !!workspaceStore.pendingAgentMessage && props.active && !locked.value && !!senderElement.value && !!createCanvasContext?.(), async ready => {
-  const message = workspaceStore.pendingAgentMessage;
-  const instance = sender;
-  if (!ready || !message || !instance || message.directory !== directory) return;
-  workspaceStore.pendingAgentMessage = null;
-  draftAttachments.value = [...message.attachments ?? []];
-  await fillPrompt(message.prompt);
-  if (sender === instance && props.active) void sendMessage();
-}, { flush: "post" });
 </script>
 
 <style lang="scss">

@@ -30,14 +30,12 @@ const props = defineProps<{ tool: ToolCall; directory?: string }>();
 const nodeSummaries = computed(() => getToolNodeSummaries(props.tool));
 
 const getCanvas = inject<() => CanvasContext | undefined>("canvas");
-const activateCanvasPanel = inject<() => Promise<boolean>>("activateCanvasPanel");
 const nodes = computed(() => {
   const canvas = getCanvas?.();
   return nodeSummaries.value.map(item => ({ ...item, label: canvas?.getNodeLabel?.(item.nodeId) || item.label }));
 });
 
 async function focusNode(nodeId: string) {
-  if (await activateCanvasPanel?.() === false) return;
   await nextTick();
   const canvas = getCanvas?.();
   if (!canvas) {

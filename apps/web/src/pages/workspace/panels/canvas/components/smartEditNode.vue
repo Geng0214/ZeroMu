@@ -16,16 +16,17 @@
           aria-label="智能剪辑预览"
           @loadedmetadata="setDuration(activeSource.id, $event)" />
         <span v-else class="emptyPreview">{{ activeSource ? "正在载入视频…" : "连接视频节点以开始剪辑" }}</span>
-        <button class="openEditor" type="button" @pointerdown.stop @mousedown.stop @click.stop="production.openSmartEdit()">
+        <button class="openEditor" type="button" :disabled="importing || !videoSources.length" @pointerdown.stop @mousedown.stop @click.stop="openEditor">
           <icon-scissors :size="24" aria-hidden="true" />
-          <span>打开智能剪辑</span>
+          <span>{{ importing ? "正在导入视频…" : "打开智能剪辑" }}</span>
         </button>
       </div>
+      <p v-if="importError" class="importError" role="alert">{{ importError }}</p>
       <div class="timelinePreview" aria-label="时间轴预览">
         <div class="timeRuler" aria-hidden="true">
           <span v-for="tick in timelineTicks" :key="tick">{{ formatTime(tick) }}</span>
         </div>
-        <div v-for="source in videoSources" :key="source.id" class="trackRow" :title="source.label">
+        <div v-for="source in videoSources.slice(0, 64)" :key="source.id" class="trackRow" :title="source.label">
           <span class="trackName">{{ source.label }}</span>
           <button class="clipStrip" type="button" :aria-label="`预览 ${source.label}`" :aria-pressed="activeSource?.id === source.id" @click.stop="activeSourceId = source.id">
             <video v-if="sourceUrls[source.id]" :src="sourceUrls[source.id]" muted playsinline preload="metadata" tabindex="-1" />
@@ -41,38 +42,45 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from "vue";
+import { computed, inject, onScopeDispose, ref, watch } from "vue";
 import { Handle, Position, useVueFlow, type NodeProps } from "@vue-flow/core";
 import { IconCircleDashed, IconPlayerPlay, IconScissors } from "@tabler/icons-vue";
 import { useNodeInputs } from "@toonflow/nodes-scaffold/nodeInputs";
 import { validateConnection, type NodeHandle } from "@toonflow/nodes-scaffold/connection";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
-import { useProductionStore } from "@/stores/production";
+import { productionError, useProductionStore } from "@/stores/production";
 import { useWorkspaceStore } from "@/stores/workspace";
+import { nodeTools, z } from "@toonflow/nodes-scaffold/nodeTools";
 
-type VideoSource = { id: string; source: string; sourceHandle: string; label: string; url: string; mimeType: string };
+type VideoSource = { id: string; source: string; sourceHandle: string; label: string; prompt: string; url: string; mimeType: string };
 
 const props = defineProps<NodeProps>();
 const { findNode } = useVueFlow();
+const getCanvasContext = inject<() => { id: string } | undefined>("canvas");
 const inputs = useNodeInputs();
 const workspace = useWorkspaceStore();
 const files = useWorkspaceFiles(() => workspace.project?.directory);
 const production = useProductionStore();
+const importing = ref(false);
+const importError = ref("");
+let disposed = false;
 const id = props.id;
 const data = props.data as typeof props.data & { label?: string; handles?: NodeHandle[] };
 const videoSources = computed<VideoSource[]>(() => inputs.getTargetValues(id, "video").flatMap(input => {
   const value = input.value;
   if (!value || typeof value !== "object" || !("url" in value) || typeof value.url !== "string" || !value.url.trim()
     || !("mimeType" in value) || typeof value.mimeType !== "string" || !value.mimeType.startsWith("video/")) return [];
+  const sourceNode = findNode(input.source);
   return [{
     id: `${input.source}:${input.sourceHandle}`,
     source: input.source,
     sourceHandle: input.sourceHandle,
-    label: String(findNode(input.source)?.data.label || "视频"),
+    label: String(sourceNode?.data.label || "视频"),
+    prompt: typeof sourceNode?.data.prompt === "string" ? sourceNode.data.prompt.slice(0, 100000) : "",
     url: value.url,
     mimeType: value.mimeType,
   }];
-}).slice(0, 64));
+}));
 const sourceUrls = ref<Record<string, string>>({});
 const sourceDurations = ref<Record<string, number>>({});
 const activeSourceId = ref("");
@@ -84,13 +92,44 @@ const timelineTicks = computed(() => {
   return Array.from({ length: 7 }, (_, index) => duration * index / 6);
 });
 
+async function openEditor() {
+  if (importing.value || !videoSources.value.length) return;
+  const directory = production.directory;
+  importing.value = true;
+  importError.value = "";
+  try {
+    production.requireDirectory(directory);
+    if (videoSources.value.length > 64) throw new Error("每次剪辑最多导入 64 个视频，请减少连接后重试。所有视频连接均已保留。");
+    const canvasId = getCanvasContext?.()?.id;
+    if (!canvasId) throw new Error("画布尚未就绪，请稍后重试。");
+    const sources = videoSources.value.map(source => {
+      if (/^(?:[a-z][a-z\d+.-]*:|[\\/])/i.test(source.url)) throw new Error("请先把连接的视频保存到当前工作区，再导入剪辑。");
+      return { path: source.url, mimeType: source.mimeType, title: source.label.slice(0, 200) || "视频", prompt: source.prompt };
+    });
+    const sequenceId = await production.importEditSources({ type: "importEditSources", sourceKey: JSON.stringify([canvasId, id]), name: String(data.label || "智能剪辑").slice(0, 200), sources });
+    data.sequenceId = sequenceId;
+    if (!disposed && directory === production.directory && getCanvasContext?.()?.id === canvasId) production.openSmartEdit(sequenceId);
+  } catch (cause) {
+    if (directory === production.directory) importError.value = productionError(cause);
+  } finally { importing.value = false; }
+}
+
+nodeTools.register({ name: "getSmartEdit", description: "读取智能剪辑节点的视频输入、时间轴序列和导入状态。", parameters: z.strictObject({}), execute: () => ({ sources: videoSources.value, sequenceId: data.sequenceId, importing: importing.value, error: importError.value }) });
+nodeTools.register({ name: "openSmartEdit", description: "将连接的视频导入现有剪辑时间轴并打开编辑器。", parameters: z.strictObject({}), async execute() {
+  if (importing.value) throw new Error("正在导入视频");
+  if (!videoSources.value.length) throw new Error("请先连接视频节点");
+  await openEditor();
+  if (importError.value) throw new Error(importError.value);
+  return { sequenceId: data.sequenceId };
+} });
+
 watch(videoSources, (sources, _previous, onCleanup) => {
   let cancelled = false;
   onCleanup(() => { cancelled = true; });
   if (!sources.some(source => source.id === activeSourceId.value)) activeSourceId.value = sources[0]?.id ?? "";
   sourceUrls.value = {};
   sourceDurations.value = {};
-  void Promise.all(sources.map(async source => {
+  void Promise.all(sources.slice(0, 64).map(async source => {
     try {
       const url = /^(https?:|blob:|data:|\/)/i.test(source.url) ? source.url : await files.previewUrl(source.url, source.mimeType);
       if (!cancelled) sourceUrls.value[source.id] = url;
@@ -106,7 +145,7 @@ function formatTime(seconds: number) {
   const minutes = Math.floor(seconds / 60);
   return `${minutes}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 }
-onScopeDispose(() => { sourceUrls.value = {}; });
+onScopeDispose(() => { disposed = true; sourceUrls.value = {}; });
 </script>
 
 <style scoped lang="scss">
@@ -173,12 +212,15 @@ onScopeDispose(() => { sourceUrls.value = {}; });
       padding: 6px 10px;
       border-radius: 5px;
       background: var(--el-color-primary);
-      color: var(--el-color-white);
+      color: var(--el-color-primary-contrast, #fff);
     }
 
     &:hover span { filter: brightness(1.08); }
+    &:disabled { cursor: default; opacity: .7; }
     &:focus-visible { outline: 2px solid var(--el-color-primary-light-3); outline-offset: -3px; }
   }
+
+  .importError { margin: 8px 4px; color: var(--el-color-danger); font-size: 12px; }
 
   .timelinePreview {
     padding: 6px 4px 0;

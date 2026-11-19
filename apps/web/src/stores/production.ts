@@ -17,6 +17,7 @@ export const useProductionStore = defineStore("production", () => {
   const recoverableVersions = ref<RecoverableVersion[]>([]);
   const visible = ref(false);
   const fullScreenEdit = ref(false);
+  const editSequenceId = ref("");
   const panel = ref<"edit" | "batches" | "snapshots">("edit");
   const loading = ref(false);
   const error = ref("");
@@ -77,7 +78,19 @@ export const useProductionStore = defineStore("production", () => {
     return write(path, "update", { expectedRevision, operation });
   }
   function open(value: typeof panel.value) { fullScreenEdit.value = false; panel.value = value; visible.value = true; void load(); }
-  function openSmartEdit() { panel.value = "edit"; fullScreenEdit.value = true; visible.value = true; void load(); }
+  function openSmartEdit(sequenceId = "") { editSequenceId.value = sequenceId; panel.value = "edit"; fullScreenEdit.value = true; visible.value = true; void load(); }
+  async function importEditSources(operation: Extract<ProductionOperation, { type: "importEditSources" }>) {
+    const path = requireDirectory();
+    if (busy.value) throw new Error("制作记录正在保存，请稍后重试");
+    await load();
+    requireDirectory(path);
+    if (error.value) throw new Error(error.value);
+    if (!project.value) await create();
+    requireDirectory(path);
+    const result = await update(operation, path);
+    requireDirectory(path);
+    return result.resultId;
+  }
   function startProjection(path: string) {
     requireDirectory(path);
     projectionCounts.value.set(path, (projectionCounts.value.get(path) || 0) + 1);
@@ -92,11 +105,12 @@ export const useProductionStore = defineStore("production", () => {
     ++epoch;
     reader?.abort();
     project.value = null;
+    editSequenceId.value = "";
     projectionErrors.value = {};
     recoverableVersions.value = [];
     error.value = "";
     loading.value = false;
     void load();
   }, { immediate: true });
-  return { directory, project, recoverableVersions, visible, fullScreenEdit, panel, loading, error, busy, projectionCounts, projectionErrors, startProjection, batchDrafts, load, create, update, open, openSmartEdit, requireDirectory };
+  return { directory, project, recoverableVersions, visible, fullScreenEdit, editSequenceId, panel, loading, error, busy, projectionCounts, projectionErrors, startProjection, batchDrafts, load, create, update, open, openSmartEdit, importEditSources, requireDirectory };
 });

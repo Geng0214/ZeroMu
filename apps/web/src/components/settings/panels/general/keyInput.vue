@@ -40,18 +40,18 @@
         class="clearButton"
         text
         size="small"
-        :icon="IconX"
+        type="danger"
         :disabled="disabled"
         :aria-label="`清除${label}`"
         title="取消绑定"
-        @click="draft = ''; emit('change', '')" />
+        @click="clearBinding">取消绑定</el-button>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { IconX } from "@tabler/icons-vue";
+import confirmDestructiveAction from "@/lib/confirmDestructiveAction";
 import { getShortcutBindings, isModifierShortcut, shortcutFromEvent, shortcutLabel } from "@/lib/canvasShortcuts";
 
 const { code, mode, label, hold = false, disabled = false } = defineProps<{
@@ -60,6 +60,7 @@ const { code, mode, label, hold = false, disabled = false } = defineProps<{
 const emit = defineEmits<{ change: [value: string] }>();
 const draft = ref(code);
 const recording = ref(false);
+const clearing = ref(false);
 watch(() => [code, mode], () => { draft.value = code; });
 watch(() => mode, () => { recording.value = false; });
 
@@ -92,7 +93,21 @@ function cancelRecording() {
 }
 
 function commitInput() {
-  if (mode === "input") emit("change", draft.value);
+  if (mode !== "input") return;
+  if (code && !draft.value.trim()) void clearBinding();
+  else emit("change", draft.value);
+}
+
+async function clearBinding() {
+  if (disabled || !code || clearing.value) return;
+  const previous = code;
+  clearing.value = true;
+  try {
+    const confirmed = await confirmDestructiveAction("取消快捷键绑定", `将取消“${label}”的绑定，之后此快捷键不再触发该操作，需要时可重新绑定。`, "取消绑定");
+    if (disabled || code !== previous) return;
+    draft.value = confirmed ? "" : code;
+    if (confirmed) { recording.value = false; emit("change", ""); }
+  } finally { clearing.value = false; }
 }
 </script>
 
@@ -148,12 +163,9 @@ function commitInput() {
 
   .clearButton {
     flex-shrink: 0;
-    width: 20px;
-    height: 24px;
+    min-height: 28px;
     margin: 0;
-    padding: 0;
-    opacity: 0;
+    padding: 4px 6px;
   }
-  &:hover .clearButton, &:focus-within .clearButton { opacity: 1; }
 }
 </style>
