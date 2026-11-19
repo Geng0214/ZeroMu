@@ -16,8 +16,8 @@
     <p v-else-if="!filteredPlugins.length && !loadErrors.length" class="listStatus" role="status">{{ emptyStatusText }}</p>
     <div class="extensionList" :class="{ skillCards: skillOnly }">
       <el-card v-for="{ plugin, atlas, coverUrl } in filteredPlugins" :key="plugin.key" class="extensionCard" shadow="never">
-        <div v-if="skillOnly" class="extensionCover" :class="{ extensionCoverFallback: !atlas }" :style="atlas">
-          <icon-puzzle v-if="!atlas" :size="44" :strokeWidth="1.35" aria-hidden="true" />
+        <div v-if="skillOnly" class="extensionCover" :class="{ extensionCoverFallback: !atlas && !coverUrl }" :style="atlas">
+          <icon-puzzle v-if="!atlas && !coverUrl" :size="44" :strokeWidth="1.35" aria-hidden="true" />
           <img v-if="coverUrl" :key="coverUrl" class="extensionCoverImage" :src="coverUrl" loading="lazy" alt="" @error="hideUnavailableCover" />
           <template v-if="canEditCover(plugin)">
             <button type="button" class="extensionCoverChange" :disabled="loading || busy" :aria-label="`更换“${plugin.displayName}”的封面`" title="更换封面" @click="chooseCover(plugin)">

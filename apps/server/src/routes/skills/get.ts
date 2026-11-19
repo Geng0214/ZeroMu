@@ -14,7 +14,8 @@ export default router.get("/", async (req, res) => {
     const bundled = bundledNames?.has(skill.name) ?? false;
     const canUninstall = !bundled || optionalBundledNames?.has(skill.name) === true;
     const metadata = await u.readSkillMetadata(skill);
-    const cover = bundled ? undefined : await u.skillFile.readCover(skill.name, skill.filePath).catch((cause: NodeJS.ErrnoException & { status?: number }) => {
+    // ACT: 内置技能只读取随包附带的 cover 文件，不接受用户自定义封面（设置接口对内置技能返回 403）。
+    const cover = await u.skillFile.readCover(skill.name, skill.filePath).catch((cause: NodeJS.ErrnoException & { status?: number }) => {
       if (cause.code === "ENOENT" || cause.code === "ENOTDIR" || cause.status === 403 || cause.status === 404 || cause.status === 413) return undefined;
       throw cause;
     });
