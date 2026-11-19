@@ -1,13 +1,13 @@
 html:root {
-  --ui-lightBg: #e9e4dc;
-  --ui-lightSurface: #f8f5ef;
-  --ui-lightOverlay: #fffdf8;
-  --ui-lightField: #f1ece4;
-  --ui-lightRaised: #eee8df;
-  --ui-lightBorder: #d8d0c5;
-  --ui-lightText: #38332f;
-  --ui-lightRegular: #665e56;
-  --ui-lightMuted: #6b625a;
+  --ui-lightBg: #e1e9dd;
+  --ui-lightSurface: #edf4e9;
+  --ui-lightOverlay: #f5f9f2;
+  --ui-lightField: #e6eee2;
+  --ui-lightRaised: #e3ebde;
+  --ui-lightBorder: #c5d2bf;
+  --ui-lightText: #2d382c;
+  --ui-lightRegular: #4f5b49;
+  --ui-lightMuted: #576353;
   --ui-darkBg: #111315;
   --ui-darkSurface: #191c1f;
   --ui-darkOverlay: #202428;
@@ -19,7 +19,7 @@ html:root {
   --ui-darkMuted: #8c918f;
 }
 
-// 暖纸日间主题：页面、弹窗与组件共享柔和的暖色底。
+// 护眼日间主题：页面、弹窗与组件共享低饱和的青绿底，降低大面积白底的反光。
 html:root:not(.dark) {
   background-color: var(--ui-lightBg);
   --el-bg-color: var(--ui-lightSurface);
@@ -28,21 +28,21 @@ html:root:not(.dark) {
   --el-fill-color-blank: var(--ui-lightSurface);
   --el-fill-color: var(--ui-lightRaised);
   --el-fill-color-light: var(--ui-lightField);
-  --el-fill-color-lighter: #f4efe7;
-  --el-fill-color-extra-light: #f7f2ea;
-  --el-fill-color-dark: #e5ddd2;
-  --el-fill-color-darker: #dcd2c5;
+  --el-fill-color-lighter: #f2f7ef;
+  --el-fill-color-extra-light: #f7fbf5;
+  --el-fill-color-dark: #d8e3d3;
+  --el-fill-color-darker: #cbd9c6;
   --el-text-color-primary: var(--ui-lightText);
   --el-text-color-regular: var(--ui-lightRegular);
   --el-text-color-secondary: var(--ui-lightMuted);
   --el-text-color-placeholder: var(--ui-lightMuted);
-  --el-text-color-disabled: #aaa097;
+  --el-text-color-disabled: #96a390;
   --el-border-color: var(--ui-lightBorder);
-  --el-border-color-light: #ded6cb;
-  --el-border-color-lighter: #e5ded4;
-  --el-border-color-extra-light: #ebe5dc;
-  --el-border-color-dark: #c5b9aa;
-  --el-border-color-darker: #b8ab9b;
+  --el-border-color-light: #ccd8c7;
+  --el-border-color-lighter: #d3dfce;
+  --el-border-color-extra-light: #dae5d5;
+  --el-border-color-dark: #b1c1aa;
+  --el-border-color-darker: #a3b49c;
   --el-disabled-bg-color: var(--ui-lightRaised);
   --el-disabled-text-color: var(--el-text-color-disabled);
   --el-disabled-border-color: var(--el-border-color-light);
@@ -76,7 +76,7 @@ html:root:not(.dark) {
   }
 }
 
-// 幕黑夜间主题与暖纸共用组件变量，画布和隔离节点通过同一组快照继承。
+// 幕黑夜间主题与护眼日间共用组件变量，画布和隔离节点通过同一组快照继承。
 html:root.dark {
   background-color: var(--ui-darkBg);
   --el-bg-color: var(--ui-darkSurface);

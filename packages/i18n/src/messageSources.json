@@ -772,7 +772,7 @@
   "切换幕黑夜间主题": [
     "apps/web/src/components/appHeader.vue"
   ],
-  "切换暖纸日间主题": [
+  "切换护眼日间主题": [
     "apps/web/src/components/appHeader.vue"
   ],
   "无法切换工作空间，请重试": [
@@ -2677,7 +2677,7 @@
   "外观模式": [
     "apps/web/src/components/settings/panels/ui.vue"
   ],
-  "暖纸 · 日间": [
+  "护眼 · 日间": [
     "apps/web/src/components/settings/panels/ui.vue"
   ],
   "幕黑 · 夜间": [
@@ -4845,7 +4845,7 @@
   "图片信息": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasAppearance.vue"
   ],
-  "暖纸": [
+  "护眼": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasAppearance.vue"
   ],
   "幕黑": [

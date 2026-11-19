@@ -4,7 +4,7 @@
       <div class="settingRow">
         <h3 id="appearanceTitle">外观模式</h3>
         <el-radio-group :modelValue="uiSettings.theme" :disabled="themeSaving" aria-label="外观模式" @change="changeTheme">
-          <el-radio-button value="light">暖纸 · 日间</el-radio-button>
+          <el-radio-button value="light">护眼 · 日间</el-radio-button>
           <el-radio-button value="dark">幕黑 · 夜间</el-radio-button>
         </el-radio-group>
       </div>
@@ -141,7 +141,7 @@ watch(() => uiSettings.value.primaryColor, value => { primaryColor.value = value
 
 // 拖动期间仅更新预览，松手后沿用 change 保存；像素值避免全局字号提交后重复缩放。
 const previewStyle = computed(() => {
-  const background = uiSettings.value.theme === "dark" ? "#191c1f" : "#fffdf8";
+  const background = uiSettings.value.theme === "dark" ? "#191c1f" : "#f5f9f2";
   return {
     "--previewColor": primaryColor.value,
     "--previewTint": `color-mix(in srgb, ${primaryColor.value} 10%, ${background})`,

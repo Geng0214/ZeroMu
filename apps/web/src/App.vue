@@ -137,7 +137,7 @@ watchEffect(() => {
   for (let level = 1; level <= 9; level++) {
     root.style.setProperty(
       `--el-color-primary-light-${level}`,
-      `color-mix(in srgb, ${primaryColor} ${100 - level * 10}%, ${dark ? "#191c1f" : "#fffdf8"})`
+      `color-mix(in srgb, ${primaryColor} ${100 - level * 10}%, ${dark ? "#191c1f" : "#f5f9f2"})`
     );
   }
   root.style.setProperty("--el-color-primary-dark-2", `color-mix(in srgb, ${primaryColor} 80%, ${dark ? "#fff" : "#000"})`);
