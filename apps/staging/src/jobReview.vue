@@ -11,6 +11,29 @@
         <p>今日已核对实扣 {{ quotaUsd(operations.confirmedToday) }}，未核对预占 {{ quotaUsd(operations.estimatedToday) }}</p>
         <button :disabled="busy" type="button" @click="toggleGeneration">{{ operations.paused ? "恢复接收新生成任务" : "暂停接收新生成任务" }}</button>
       </div>
+      <section v-if="operations?.pilot" class="reviewDetails">
+        <h2>近七天试用指标</h2>
+        <p class="metricNote">统计从 {{ new Date(operations.pilot.from).toISOString().slice(0, 16).replace("T", " ") }} UTC 开始。首次成功保存 AI 结果记为完成作品。</p>
+        <dl class="pilotMetrics">
+          <div>
+            <dt>新用户首作完成率</dt>
+            <dd>{{ formatRate(operations.pilot.registrations.firstWorks, operations.pilot.registrations.registered) }}</dd>
+          </div>
+          <div>
+            <dt>画布保存失败率</dt>
+            <dd>{{ formatRate(operations.pilot.saves.failed, operations.pilot.saves.attempts) }}</dd>
+          </div>
+          <div>
+            <dt>生成成功率</dt>
+            <dd>{{ formatRate(operations.pilot.generation.completed, operations.pilot.generation.finished) }}</dd>
+          </div>
+          <div>
+            <dt>完成项目平均模型费</dt>
+            <dd v-if="operations.pilot.costs.average !== null">{{ quotaUsd(operations.pilot.costs.average) }}（已核对 {{ operations.pilot.costs.settled }} / {{ operations.pilot.costs.completed }} 个项目）</dd>
+            <dd v-else>{{ operations.pilot.costs.completed ? `${operations.pilot.costs.completed} 个完成项目待核对` : "暂无完成项目" }}</dd>
+          </div>
+        </dl>
+      </section>
       <p v-if="notice" role="alert">{{ notice }}</p>
       <label v-if="jobs.length">
         选择任务
@@ -78,9 +101,14 @@ const providerId = ref("");
 const note = ref("");
 const busy = ref(false);
 const notice = ref("");
+const percentage = new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 1 });
 const canRecordBill = computed(() => selected.value && !["released", "confirmed"].includes(selected.value.chargeState));
 const canConfirmRejected = computed(() => selected.value?.state === "unknown" && !selected.value.providerId &&
   !selected.value.canResume && selected.value.chargeState !== "confirmed");
+
+function formatRate(count: number, total: number) {
+  return total ? `${percentage.format(count / total)}（${count} / ${total}）` : "暂无样本";
+}
 
 watch(selectedId, () => {
   action.value = "";
@@ -148,5 +176,16 @@ function submit() {
   button { justify-self: start; }
   textarea { resize: vertical; }
   .warning { color: #663916; }
+  h2 { font-size: 1rem; }
+  .metricNote { font-size: .87rem; }
+  .pilotMetrics {
+    display: grid;
+    gap: 7px 16px;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    margin: 0;
+
+    dt { font-size: .88rem; }
+    dd { margin: 0; font-weight: 600; }
+  }
 }
 </style>

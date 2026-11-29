@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { statfs } from "@toonflow/file";
+import type { PilotMetricsSummary } from "./pilotMetrics";
 
 export function createOperations(db: Database, directory: string) {
   db.exec(`CREATE TABLE IF NOT EXISTS generationAccess (slot INTEGER PRIMARY KEY, paused INTEGER NOT NULL, changed INTEGER NOT NULL);
@@ -40,4 +41,4 @@ export function createOperations(db: Database, directory: string) {
   return { paused, setPaused, trackSave, summary };
 }
 
-export type OperationsSummary = Awaited<ReturnType<ReturnType<typeof createOperations>["summary"]>>;
+export type OperationsSummary = Awaited<ReturnType<ReturnType<typeof createOperations>["summary"]>> & { pilot: PilotMetricsSummary };

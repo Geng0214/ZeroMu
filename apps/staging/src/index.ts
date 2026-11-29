@@ -13,6 +13,7 @@ import { shareSelection } from "./shareSnapshot";
 import { createShares } from "./shares";
 import { createShareModeration, shareReportInput, shareReviewInput } from "./shareModeration";
 import { createOperations } from "./operations";
+import { createPilotMetrics } from "./pilotMetrics";
 import { initializeProjectLifecycle } from "../ops/projectData";
 import { createProjectLifecycle } from "./projectLifecycle";
 import { carriesGeneratedPngLabel } from "./pngLabels";
@@ -48,6 +49,7 @@ const accounts = await createAccounts(db, secure, process.env.ZEROMU_STAGING_PAS
 initializeProjectLifecycle(db);
 const operations = createOperations(db, dirname(dataPath));
 const generation = createGeneration(db, origin, operations.paused);
+const pilotMetrics = createPilotMetrics(db);
 const shares = createShares(db);
 const moderation = createShareModeration(db, shares);
 const lifecycle = createProjectLifecycle(db, shares.revoke);
@@ -59,6 +61,7 @@ type StoredProject = Pick<ProjectView, "id" | "name" | "revision"> & { canvas: s
 const ownedProject = db.query<StoredProject, [string, string]>(
   "SELECT id, name, revision, canvas, ownerId FROM projects WHERE id = ? AND ownerId = ? AND deletedAt IS NULL",
 );
+const ownsActiveProject = db.query("SELECT 1 FROM projects WHERE id = ? AND ownerId = ? AND deletedAt IS NULL");
 const projectAssets = db.query<Omit<CanvasAsset, "generated"> & { declared: number }, [string]>(`
   SELECT assets.id, path, mime, assetDeclarations.asset IS NOT NULL AS declared
   FROM assets LEFT JOIN assetDeclarations ON assetDeclarations.asset = assets.id WHERE project = ? ORDER BY assets.rowid
@@ -272,7 +275,13 @@ const projectUpdate = z.union([projectRevision.extend({
 }), projectRevision.extend({
   positions: z.array(z.object({ id: z.string().min(1).max(200), position })).max(500),
 })]);
-app.put("/api/projects/:id", express.json({ limit: "30mb", inflate: false }), (req, res) => {
+app.put("/api/projects/:id", (req, res, next) => {
+  const account = res.locals.accountId;
+  if (account !== "owner" && ownsActiveProject.get(req.params.id, account)) {
+    res.once("finish", () => pilotMetrics.trackSave(res.statusCode));
+  }
+  next();
+}, express.json({ limit: "30mb", inflate: false }), (req, res) => {
   const project = ownedProject.get(req.params.id, res.locals.accountId);
   if (!project) return res.status(404).json({ message: "找不到画布" });
   const input = projectUpdate.safeParse(req.body);
@@ -388,7 +397,7 @@ app.post("/api/generationReview/:id", express.json({ limit: "3kb" }), (req, res)
 
 app.get("/api/operations", async (_req, res) => {
   if (!res.locals.account.canInvite) return res.sendStatus(404);
-  res.json(await operations.summary());
+  res.json({ ...await operations.summary(), pilot: pilotMetrics.summary() });
 });
 
 app.put("/api/operations/generation", express.json({ limit: "1kb" }), async (req, res) => {
@@ -396,7 +405,7 @@ app.put("/api/operations/generation", express.json({ limit: "1kb" }), async (req
   const input = z.object({ paused: z.boolean() }).safeParse(req.body);
   if (!input.success) return res.status(400).json({ message: "请选择启用或暂停新生成" });
   operations.setPaused(input.data.paused);
-  res.json(await operations.summary());
+  res.json({ ...await operations.summary(), pilot: pilotMetrics.summary() });
 });
 app.use("/api", (_req, res) => res.sendStatus(404));
 app.use(express.static(root));
