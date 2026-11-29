@@ -3,6 +3,14 @@ import { canvasAsset, canvasText, coreNodes, coreType, normalNodeData } from "./
 import type { ProjectView } from "./pilotCanvas";
 
 const nodeId = z.string().min(1).max(200);
+export const reportReasons = {
+  privacy: "泄露隐私",
+  rights: "侵犯权益",
+  harmful: "有害内容",
+  other: "其他",
+};
+export type ShareReportReason = keyof typeof reportReasons;
+
 export const shareSelection = z.object({
   title: z.string().trim().min(1).max(120),
   revision: z.number().int().nonnegative(),

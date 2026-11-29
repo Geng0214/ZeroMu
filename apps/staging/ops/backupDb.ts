@@ -1,8 +1,8 @@
 import { Database } from "bun:sqlite";
 import { constants, copyFile, link, mkdir, mkdtemp, readdir, rm, stat, unlink } from "@toonflow/file";
 import { dirname, join, resolve } from "node:path";
-import { initializeProjectLifecycle, purgeProjectContent } from "./projectData";
-import type { ProjectDeletion } from "./projectData";
+import { initializeProjectLifecycle, initializeShareModerationData, purgeProjectContent } from "./projectData";
+import type { ProjectDeletion, ShareRestriction, StoredShareReport } from "./projectData";
 
 const retentionMs = 30 * 24 * 60 * 60_000;
 const snapshotPattern = /^stage-\d{8}T\d{6}Z-[a-f0-9]{8}\.sqlite$/;
@@ -59,7 +59,12 @@ async function restore(source: string, target: string, currentPath?: string) {
     const deletionColumns = new Set(db.query<{ name: string }, []>("PRAGMA table_info(projects)").all().map(column => column.name));
     const projects = deletionColumns.has("deletedAt") && deletionColumns.has("purgedAt")
       ? db.query<ProjectDeletion, []>("SELECT id, ownerId, deletedAt, purgedAt FROM projects").all() : [];
-    return { knownShares, projects };
+    const moderation = hasTable(db, "shareRestrictions") && hasTable(db, "shareReports")
+      ? {
+        restrictions: db.query<ShareRestriction, []>("SELECT project, blocked, changedAt FROM shareRestrictions").all(),
+        reports: db.query<StoredShareReport, []>("SELECT * FROM shareReports").all(),
+      } : undefined;
+    return { knownShares, projects, moderation };
   })()) : undefined;
   await mkdir(dirname(target), { recursive: true, mode: 0o700 });
   await copyFile(source, target, constants.COPYFILE_EXCL);
@@ -98,6 +103,20 @@ async function restore(source: string, target: string, currentPath?: string) {
               const revision = columns.has("revision") ? ", revision = revision + 1" : "";
               db.query(`UPDATE projects SET deletedAt = ?${revision} WHERE id = ?`).run(current.deletedAt, current.id);
             }
+          }
+        }
+        if (latest?.moderation) {
+          initializeProjectLifecycle(db);
+          initializeShareModerationData(db);
+          db.exec("DELETE FROM shareReports; DELETE FROM shareRestrictions");
+          const restored = db.query("SELECT 1 FROM projects WHERE id = ? AND purgedAt IS NULL");
+          const restriction = db.query("INSERT INTO shareRestrictions VALUES (?, ?, ?)");
+          for (const row of latest.moderation.restrictions) {
+            if (restored.get(row.project)) restriction.run(row.project, row.blocked, row.changedAt);
+          }
+          const report = db.query("INSERT INTO shareReports (id, project, token, version, reason, reportedAt, status, reviewedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+          for (const row of latest.moderation.reports) {
+            if (restored.get(row.project)) report.run(row.id, row.project, row.token, row.version, row.reason, row.reportedAt, row.status, row.reviewedAt);
           }
         }
         check(db);

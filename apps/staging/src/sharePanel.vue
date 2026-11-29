@@ -3,6 +3,7 @@
     <summary>只读分享</summary>
     <div class="shareForm">
       <p v-if="notice" role="status">{{ notice }}</p>
+      <p v-if="blocked" role="status">此画布的公开分享已下架，请联系站主复核。</p>
       <div v-if="published" class="shareLink">
         <label>
           已发布链接
@@ -26,7 +27,7 @@
       <p v-if="hasDraft">等画布保存后再预览和发布。</p>
       <div class="shareActions">
         <button :disabled="busy || hasDraft || !selection.nodes.length || !title" type="button" @click="preview">预览访客视图</button>
-        <button v-if="currentPreview" :disabled="busy || hasDraft" type="button" @click="publish">{{ published ? "更新已发布版本" : "发布分享" }}</button>
+        <button v-if="currentPreview" :disabled="busy || hasDraft || blocked" type="button" @click="publish">{{ published ? "更新已发布版本" : "发布分享" }}</button>
       </div>
       <shareCanvas v-if="currentPreview" :key="previewVersion" :snapshot="currentPreview.snapshot" />
     </div>
@@ -41,7 +42,7 @@ import type { ProjectView } from "./pilotCanvas";
 import { projectShareSnapshot } from "./shareSnapshot";
 import type { ShareSelection, ShareSnapshot, ShareView } from "./shareSnapshot";
 
-type ShareResult = { share: ShareView | null };
+type ShareResult = { share: ShareView | null; blocked?: boolean };
 type Choice = { id: string; label: string; text: boolean; media: boolean; selected: boolean; showText: boolean; showMedia: boolean };
 const props = defineProps<{
   project: ProjectView;
@@ -53,6 +54,7 @@ const props = defineProps<{
 const title = ref(props.project.name);
 const choices = ref<Choice[]>([]);
 const published = shallowRef<ShareView | null>(null);
+const blocked = ref(false);
 const busy = ref(false);
 const notice = ref("");
 const previewVersion = ref(0);
@@ -89,7 +91,11 @@ async function run(action: () => Promise<ShareResult>) {
   if (busy.value) return;
   busy.value = true;
   notice.value = "";
-  try { published.value = (await action()).share; }
+  try {
+    const result = await action();
+    published.value = result.share;
+    if (result.blocked !== undefined) blocked.value = result.blocked;
+  }
   catch (error) { notice.value = error instanceof Error ? error.message : "分享操作未完成"; }
   finally { busy.value = false; }
 }

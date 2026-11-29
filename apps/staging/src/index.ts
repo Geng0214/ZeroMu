@@ -11,6 +11,7 @@ import { createAccounts } from "./accounts";
 import { createGeneration, generationRequest, reviewRequest } from "./generation";
 import { shareSelection } from "./shareSnapshot";
 import { createShares } from "./shares";
+import { createShareModeration, shareReportInput, shareReviewInput } from "./shareModeration";
 import { createOperations } from "./operations";
 import { initializeProjectLifecycle } from "../ops/projectData";
 import { createProjectLifecycle } from "./projectLifecycle";
@@ -46,6 +47,7 @@ initializeProjectLifecycle(db);
 const operations = createOperations(db, dirname(dataPath));
 const generation = createGeneration(db, origin, operations.paused);
 const shares = createShares(db);
+const moderation = createShareModeration(db, shares);
 const lifecycle = createProjectLifecycle(db, shares.revoke);
 const app = express();
 app.disable("x-powered-by");
@@ -124,7 +126,36 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
+app.post("/api/shares/:token/reports", express.json({ limit: "1kb", inflate: false }), (req, res) => {
+  const input = shareReportInput.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ message: "请选择举报原因" });
+  const status = moderation.report(req.params.token, input.data);
+  if (status === 404) return res.status(404).json({ message: "此分享链接已撤回或不存在" });
+  if (status === 409) return res.status(409).json({ message: "公开版本已更新，请查看新版后再举报" });
+  res.json({ ok: true });
+});
+
 app.use("/api", accounts);
+
+app.get("/api/shareReports", (_req, res) => {
+  if (res.locals.accountId !== "owner") return res.sendStatus(404);
+  res.json(moderation.list());
+});
+
+app.post("/api/shareReports/:id", express.json({ limit: "1kb", inflate: false }), (req, res) => {
+  if (res.locals.accountId !== "owner") return res.sendStatus(404);
+  const input = shareReviewInput.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ message: "请选择处理方式" });
+  const status = moderation.review(req.params.id, input.data.action);
+  if (status === 404) return res.sendStatus(404);
+  if (status === 409) return res.status(409).json({ message: "举报已处理或原分享版本已变更，请重新核对" });
+  res.json(moderation.list());
+});
+
+app.post("/api/shareReports/restrictions/:project", (req, res) => {
+  if (res.locals.accountId !== "owner" || !moderation.release(req.params.project)) return res.sendStatus(404);
+  res.json(moderation.list());
+});
 
 app.get("/api/projects", (_req, res) => {
   const projects = db.query("SELECT id, name FROM projects WHERE ownerId = ? AND deletedAt IS NULL ORDER BY created DESC").all(res.locals.accountId);
@@ -195,12 +226,13 @@ app.delete("/api/projectTrash/:id", (req, res) => {
 app.get("/api/projects/:id/share", (req, res) => {
   const project = ownedProject.get(req.params.id, res.locals.accountId);
   if (!project) return res.status(404).json({ message: "找不到画布" });
-  res.json({ share: shares.byProject(project.id) });
+  res.json({ share: shares.byProject(project.id), blocked: moderation.blocked(project.id) });
 });
 
 app.put("/api/projects/:id/share", express.json({ limit: "150kb", inflate: false }), (req, res) => {
   const project = ownedProject.get(req.params.id, res.locals.accountId);
   if (!project) return res.status(404).json({ message: "找不到画布" });
+  if (moderation.blocked(project.id)) return res.status(409).json({ message: "此画布的公开分享已下架，请联系站主复核" });
   const selected = shareSelection.safeParse(req.body);
   if (!selected.success) return res.status(400).json({ message: "请设置标题并选择要公开的节点" });
   if (project.revision !== selected.data.revision) return res.status(409).json({ message: "画布已更新，请重新打开并预览后发布" });

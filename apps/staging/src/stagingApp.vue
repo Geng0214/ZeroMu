@@ -79,6 +79,7 @@
     </details>
     <jobReview v-if="account.canInvite" :load="loadReviews" :record="recordReview"
       :loadOperations="loadOperations" :setPaused="setGenerationPaused" />
+    <shareReports v-if="account.canInvite" :load="loadShareReports" :review="reviewShareReport" :release="releaseShareRestriction" />
     <sharePanel v-if="project" :key="project.id" :project="project" :hasDraft="!!(editor?.hasUnsaved() || editor?.hasPending())"
       :load="loadShare" :publish="publishShare" :revoke="revokeShare" />
     <p v-if="notice" class="notice" role="alert">{{ notice }}</p>
@@ -149,10 +150,12 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import canvasEditor from "./canvasEditor.vue";
 import jobReview from "./jobReview.vue";
 import sharePanel from "./sharePanel.vue";
+import shareReports from "./shareReports.vue";
 import { activeJobStates, canvasSchema, generationLabels, inspectCanvas, quotaUsd } from "./pilotCanvas";
 import type { CanvasDocument, GenerationQuota, JobRequest, JobReview, ProjectUpdate, ProjectView } from "./pilotCanvas";
 import type { ShareSelection, ShareView } from "./shareSnapshot";
 import type { OperationsSummary } from "./operations";
+import type { ShareReportsView } from "./shareModeration";
 import type { TrashedProject } from "./projectLifecycle";
 
 type AuthMode = "login" | "register" | "recover";
@@ -410,7 +413,7 @@ async function reloadProject(id: string) {
 }
 
 function loadShare(id: string) {
-  return request<{ share: ShareView | null }>(`/projects/${id}/share`);
+  return request<{ share: ShareView | null; blocked: boolean }>(`/projects/${id}/share`);
 }
 
 function publishShare(id: string, selection: ShareSelection) {
@@ -419,6 +422,18 @@ function publishShare(id: string, selection: ShareSelection) {
 
 function revokeShare(id: string) {
   return request<{ share: ShareView | null }>(`/projects/${id}/share`, undefined, "DELETE");
+}
+
+function loadShareReports() {
+  return request<ShareReportsView>("/shareReports");
+}
+
+function reviewShareReport(id: string, action: "dismiss" | "remove") {
+  return request<ShareReportsView>(`/shareReports/${id}`, { action });
+}
+
+function releaseShareRestriction(id: string) {
+  return request<ShareReportsView>(`/shareReports/restrictions/${id}`, {});
 }
 
 async function uploadAsset(id: string, kind: "image" | "video", file: File) {

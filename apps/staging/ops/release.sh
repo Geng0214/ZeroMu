@@ -24,15 +24,21 @@ runuser -u ubuntu -- git -C "$sourceRepo" merge-base --is-ancestor "$release" or
 # 阶段三的服务不能读取迁移后的供应商结果表。
 runuser -u ubuntu -- git -C "$sourceRepo" cat-file -e "$release:apps/staging/src/generation.ts"
 
-can_run_without_trash() {
-  local deleted
-  deleted="$(runuser -u zeromu -- env RELEASE_DB="$dataRoot/staging.sqlite" "$bun" -e '
+compatible_data() {
+  local root="$1"
+  local compatible
+  compatible="$(runuser -u zeromu -- env RELEASE_DB="$dataRoot/staging.sqlite" "$bun" -e '
     import { Database } from "bun:sqlite";
     const db = new Database(process.env.RELEASE_DB, { readonly: true, create: false });
     const migrated = db.query("PRAGMA table_info(projects)").all().some(column => column.name === "deletedAt");
-    console.log(migrated && Boolean(db.query("SELECT 1 FROM projects WHERE deletedAt IS NOT NULL LIMIT 1").get()));
-  ')" || return 1
-  [[ "$deleted" == false ]]
+    const hasTable = name => db.query("SELECT 1 FROM sqlite_schema WHERE type = ? AND name = ?").get("table", name);
+    const needsTrash = migrated && Boolean(db.query("SELECT 1 FROM projects WHERE deletedAt IS NOT NULL LIMIT 1").get());
+    const needsModeration = (hasTable("shareRestrictions") && db.query("SELECT 1 FROM shareRestrictions LIMIT 1").get()) ||
+      (hasTable("shareReports") && db.query("SELECT 1 FROM shareReports LIMIT 1").get());
+    console.log((process.argv[1] === "yes" || !needsTrash) && (process.argv[2] === "yes" || !needsModeration));
+  ' "$([[ -f "$root/apps/staging/src/projectLifecycle.ts" ]] && printf yes || printf no)" \
+    "$([[ -f "$root/apps/staging/src/shareModeration.ts" ]] && printf yes || printf no)")" || return 1
+  [[ "$compatible" == true ]]
 }
 
 previous="$sourceRepo"
@@ -40,16 +46,17 @@ if [[ -L "$current" ]]; then
   previous="$(readlink -f -- "$current")"
 fi
 test -f "$previous/apps/staging/src/generation.ts"
-if ! runuser -u ubuntu -- git -C "$sourceRepo" cat-file -e "$release:apps/staging/src/projectLifecycle.ts" 2>/dev/null &&
-  ! can_run_without_trash; then
-  printf '数据库已有画布删除记录，无法回滚到不识别回收站的版本。\n' >&2
-  exit 1
-fi
 if [[ "$previous" != "$candidate" ]]; then
   if [[ ! -e "$candidate/.git" ]]; then
     runuser -u ubuntu -- git -C "$sourceRepo" worktree add --detach "$candidate" "$release"
   fi
   test "$(runuser -u ubuntu -- git -C "$candidate" rev-parse HEAD)" = "$release"
+fi
+if ! compatible_data "$candidate"; then
+  printf '目标版本无法安全处理数据库中的画布删除或分享举报记录。\n' >&2
+  exit 1
+fi
+if [[ "$previous" != "$candidate" ]]; then
   runuser -u ubuntu -- bash -c 'cd "$1" && "$2" install --frozen-lockfile --filter @toonflow/staging && "$2" --bun run --cwd apps/staging build' bash "$candidate" "$bun"
 fi
 
@@ -82,11 +89,11 @@ ready() {
   return 1
 }
 
-if [[ ! -f "$candidate/apps/staging/src/projectLifecycle.ts" ]]; then
+if [[ ! -f "$candidate/apps/staging/src/projectLifecycle.ts" || ! -f "$candidate/apps/staging/src/shareModeration.ts" ]]; then
   systemctl stop "$service"
-  if ! can_run_without_trash; then
+  if ! compatible_data "$candidate"; then
     systemctl start "$service"
-    printf '发布期间出现画布删除记录，仍运行当前兼容版本。\n' >&2
+    printf '发布期间出现画布删除或分享下架记录，仍运行当前兼容版本。\n' >&2
     exit 1
   fi
 fi
@@ -94,8 +101,8 @@ switch_release "$candidate"
 systemctl daemon-reload
 if ! systemctl restart "$service" || ! ready; then
   systemctl stop "$service"
-  if [[ ! -f "$previous/apps/staging/src/projectLifecycle.ts" ]] && ! can_run_without_trash; then
-    printf '数据库需要支持回收站的版本，自动回滚已中止。\n' >&2
+  if ! compatible_data "$previous"; then
+    printf '数据库需要支持现有删除和分享下架记录的版本，自动回滚已中止。\n' >&2
     exit 1
   fi
   switch_release "$previous"
