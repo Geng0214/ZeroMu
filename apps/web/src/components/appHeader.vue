@@ -10,9 +10,9 @@
         <span>{{ item.label }}</span>
       </router-link>
     </nav>
-    <button v-if="compact" type="button" class="projectLocation" :disabled="openingWorkspace" :title="workspace.workspaceRoot ? '切换工作空间：' + workspace.workspaceRoot.directory : '选择工作空间'" :aria-label="workspace.workspaceRoot ? '工作空间：' + workspace.workspaceRoot.name + '，点击切换' : '选择工作空间'" @click="chooseWorkspace">
+    <button v-if="compact" type="button" class="projectLocation" :class="{ browserFolder: browserMode }" :disabled="openingWorkspace" :aria-busy="openingWorkspace" :title="workspace.workspaceRoot ? '切换工作空间：' + (browserMode ? workspace.workspaceRoot.name : workspace.workspaceRoot.directory) : workspacePrompt" :aria-label="workspace.workspaceRoot ? '工作空间：' + workspace.workspaceRoot.name + '，点击切换' : workspacePrompt" @click="chooseWorkspace">
       <icon-folders :size="17" aria-hidden="true" />
-      <span class="workspaceIdentity"><span class="workspaceLabel">工作空间</span><span class="workspaceName">{{ workspace.workspaceRoot?.name || '点击选择' }}</span></span>
+      <span class="workspaceIdentity"><span class="workspaceLabel">工作空间</span><span class="workspaceName">{{ openingWorkspace && browserMode ? (openingFolder ? '正在打开文件夹…' : '等待浏览器授权…') : workspace.workspaceRoot?.name || (browserMode ? workspacePrompt : '点击选择') }}</span></span>
       <icon-chevron-down class="workspaceChevron" :size="14" aria-hidden="true" />
     </button>
     <div class="headerActions">
@@ -24,12 +24,14 @@
       <button type="button" aria-label="设置" title="设置" @click="emit('settings', 'ui')"><icon-settings :size="18" :strokeWidth="1.7" /></button>
       <button type="button" :disabled="themeChanging" :aria-label="light ? '切换幕黑夜间主题' : '切换护眼日间主题'" :title="light ? '切换幕黑夜间主题' : '切换护眼日间主题'" @click="toggleTheme"><icon-moon v-if="light" :size="18" :strokeWidth="1.7" /><icon-sun v-else :size="18" :strokeWidth="1.7" /></button>
     </div>
+    <p v-if="browserMode && folderFeedback" class="folderFeedback" role="alert">{{ folderFeedback }}</p>
     <workspacePicker v-if="compact" ref="workspaceDirectoryPicker" hideTrigger />
   </header>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
+import { isAxiosError } from 'axios';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { ElMessage } from 'element-plus';
 import { useRoute } from 'vue-router';
@@ -44,20 +46,30 @@ const props = defineProps<{ light: boolean; compact?: boolean }>();
 const emit = defineEmits<{ settings: [panel: string] }>();
 const themeChanging = ref(false);
 const workspace = useWorkspaceStore();
+const browserMode = import.meta.env.MODE === "browser";
+const workspacePrompt = browserMode ? '选择本地文件夹' : '选择工作空间';
 const route = useRoute();
 const openingWorkspace = ref(false);
+const openingFolder = ref(false);
+const folderFeedback = ref('');
 const workspaceDirectoryPicker = ref<InstanceType<typeof workspacePicker>>();
 async function chooseWorkspace() {
   const picker = workspaceDirectoryPicker.value;
   if (openingWorkspace.value || !picker) return;
   openingWorkspace.value = true;
+  folderFeedback.value = '';
   try {
     const directory = await picker.chooseDirectory();
-    if (!directory || workspaceDirectoryPicker.value !== picker || directory === workspace.workspaceRoot?.directory) return;
+    if (!directory || workspaceDirectoryPicker.value !== picker) return;
+    if (!browserMode && directory === workspace.workspaceRoot?.directory) return;
+    openingFolder.value = true;
     await workspace.selectWorkspace(directory);
+    if (browserMode) ElMessage.success(`已连接「${workspace.workspaceRoot?.name}」`);
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '无法切换工作空间，请重试');
-  } finally { openingWorkspace.value = false; }
+    const message = (isAxiosError<{ message?: string }>(error) && error.response?.data?.message) || (error instanceof Error ? error.message : '无法切换工作空间，请重试');
+    if (browserMode) folderFeedback.value = message;
+    else ElMessage.error(message);
+  } finally { openingFolder.value = false; openingWorkspace.value = false; }
 }
 const navigation = [
   { path: '/canvas', label: '无限画布', icon: IconLayoutGrid },
@@ -162,7 +174,9 @@ async function toggleTheme(event: MouseEvent) {
     .headerBrand { gap: 8px; strong { font-size: 17px; } .brandMark { width: 28px; height: 28px; span { width: 23px; height: 23px; } } }
     .projectLocation { grid-column: 2; grid-row: 1; }
     .headerActions { grid-column: 3; grid-row: 1; }
+    .folderFeedback { grid-column: 1 / -1; margin: -6px 0 12px; font-size: 13px; line-height: 1.5; color: var(--headerText); overflow-wrap: anywhere; }
     @media (max-width: 600px) { padding-inline: 16px; gap: 10px; .projectLocation { gap: 6px; padding-inline: 7px; .workspaceChevron { display: none; } .workspaceIdentity { .workspaceLabel { color: var(--headerText); font-size: 11px; } .workspaceName { display: none; } } } }
+    @media (max-width: 600px) { .projectLocation.browserFolder .workspaceIdentity { .workspaceLabel { display: none; } .workspaceName { display: block; } } }
     @media (max-width: 360px) { padding-inline: 12px; gap: 8px; .projectLocation > svg { display: none; } }
   }
 }

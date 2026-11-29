@@ -18,7 +18,7 @@
       <div class="canvasColumns" :class="{ gridColumns: view === 'grid' }"><input type="checkbox" :checked="allVisibleSelected" :indeterminate="selected.length > 0 && !allVisibleSelected" :disabled="busy || !visibleCanvases.length" aria-label="选择当前画布列表" @change="toggleSelection" /><span>{{ view === 'grid' ? '全选' : '名称' }}</span><template v-if="view === 'list'"><span>修改时间</span><span class="actionsLabel">操作</span></template></div>
       <p v-if="loading" class="libraryStatus" role="status">正在读取画布…</p>
       <div v-if="loadError" class="libraryStatus" role="alert"><p>{{ loadError }}</p><button @click="loadCanvases">重新读取</button></div>
-      <div v-if="!loading && !loadError && !canvases.length" class="emptyLibrary"><icon-layout-grid :size="32" :strokeWidth="1.5" /><h2>创建你的第一张画布</h2><p>在画布里组织想法、素材和创作流程。</p><button :disabled="busy" @click="createCanvas"><icon-plus :size="16" />新建画布</button></div>
+      <div v-if="!loading && !loadError && !canvases.length" class="emptyLibrary"><icon-layout-grid :size="32" :strokeWidth="1.5" /><h2>{{ browserMode && !workspace.project ? '选择本地文件夹' : '创建你的第一张画布' }}</h2><p>{{ browserMode && !workspace.project ? '画布和素材会保存到你选定的文件夹。' : '在画布里组织想法、素材和创作流程。' }}</p><button v-if="browserMode && !workspace.project" :disabled="busy" @click="pickWorkspace">选择本地文件夹</button><button v-else :disabled="busy" @click="createCanvas"><icon-plus :size="16" />新建画布</button></div>
       <div v-if="!loading && canvases.length && !visibleCanvases.length" class="libraryStatus" role="status"><p>{{ query ? '没有找到“' + query + '”' : '工作空间里还没有画布' }}</p><button @click="query = ''">显示全部画布</button></div>
       <div v-if="visibleCanvases.length" class="canvasGrid" :class="{ cardView: view === 'grid' }">
         <article v-for="item in visibleCanvases" :key="item.key" class="canvasCard" :class="{ selected: selected.includes(item.key) }">
@@ -51,6 +51,7 @@
       <canvasPreview v-if="previewCanvas" :canvasDocument="previewCanvas.document" />
     </el-dialog>
     <input ref="importInput" class="importInput" type="file" accept=".json,application/json" aria-label="导入画布文件" @change="importFile" />
+    <workspacePicker v-if="browserMode" ref="workspaceDirectoryPicker" hideTrigger />
   </libraryShell>
 </template>
 
@@ -62,6 +63,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { IconPlus, IconFileImport, IconEye, IconCopy, IconDownload, IconPencil, IconTrash, IconLayoutGrid, IconList, IconSearch, IconCheck, IconX, IconAdjustments, IconRefresh } from '@tabler/icons-vue';
 import libraryShell from '@/components/libraryShell.vue';
 import canvasPreview from './canvasPreview.vue';
+import workspacePicker from '@/pages/home/workspacePicker.vue';
 import { canvasProjects, canvasLayout, ensureCanvasDirectory } from '@/lib/canvasStorage';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { settings } from '@/stores/settings';
@@ -73,6 +75,8 @@ import { copyCanvasFile, exportCanvas, importCanvasAssets, trashCanvasFile, vali
 type CanvasItem = { key: string; directory: string; projectName: string; path: string; name: string; nodes: number; edges: number; modifiedAt?: string; coverUrl?: string };
 const router = useRouter();
 const workspace = useWorkspaceStore();
+const browserMode = import.meta.env.MODE === "browser";
+const workspaceDirectoryPicker = ref<InstanceType<typeof workspacePicker>>();
 const directory = ref('');
 const canvases = ref<CanvasItem[]>([]);
 const selected = ref<string[]>([]);
@@ -178,7 +182,13 @@ function toggleManagement() {
   if (!managementMode.value) selected.value = [];
 }
 async function ensureDirectory() { directory.value = await ensureCanvasDirectory(); return directory.value; }
-async function pickWorkspace() { await router.push({ path: "/home", query: { selectWorkspace: "1" } }); }
+async function pickWorkspace() {
+  if (!browserMode) { await router.push({ path: "/home", query: { selectWorkspace: "1" } }); return; }
+  try {
+    const path = await workspaceDirectoryPicker.value?.chooseDirectory();
+    if (path) await workspace.selectWorkspace(path);
+  } catch (error) { ElMessage.error(errorText(error)); }
+}
 async function openCanvas(item: CanvasItem) {
   if (busy.value) return;
   const path = item.directory;

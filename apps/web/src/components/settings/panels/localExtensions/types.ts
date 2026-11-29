@@ -14,6 +14,7 @@ export interface Plugin {
   builtIn?: boolean;
   bundled?: boolean;
   coverRevision?: string;
+  coverUrl?: string;
   customCover?: boolean;
   userSelectable?: boolean;
   enabled?: boolean;

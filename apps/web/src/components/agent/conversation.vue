@@ -127,6 +127,7 @@ import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { writeClipboardText } from "@/lib/clipboard";
 import { modelChoices, agentPreferences } from "@/stores/settings";
 import { useWorkspaceStore } from "@/stores/workspace";
+import { startBrowserAgent } from "@/lib/browserAgent";
 import type { AgentAttachment, AgentConversation, AgentMessage } from "./types";
 import type { AgentEvent, AgentMention } from "@toonflow/server/agent/types";
 import { createConversationStream, readAgentEvents } from "./replyStream";
@@ -533,10 +534,13 @@ async function sendMessage(source?: AgentMessage) {
     if (!source) await instance.reset();
     requestController.signal.throwIfAborted();
     await uploadAttachments(attachments, directory, requestController.signal);
-    const response = await fetch("/api/agent", {
+    const agentInput = { prompt, mentions, attachments: attachments.map(({ name, path, mimeType }) => ({ name, path, mimeType })),
+      directory, providerId: model.providerId, modelId: model.modelId, thinkingLevel: reasoningEffort.value || undefined,
+      sessionFile: props.sessionFile, resendFrom, canvas: canvasContext ? { id: canvasContext.id, tools: canvasContext.tools } : undefined };
+    const response = import.meta.env.MODE === "browser" ? startBrowserAgent({ ...agentInput, directory }, canvasContext, requestController.signal) : await fetch("/api/agent", {
       method: "POST",
       headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-toonflow-workspace": "1" },
-      body: JSON.stringify({ prompt, mentions, attachments: attachments.map(({ name, path, mimeType }) => ({ name, path, mimeType })), directory, providerId: model.providerId, modelId: model.modelId, thinkingLevel: reasoningEffort.value || undefined, sessionFile: props.sessionFile, resendFrom, canvas: canvasContext ? { id: canvasContext.id, tools: canvasContext.tools } : undefined }),
+      body: JSON.stringify(agentInput),
       signal: requestController.signal,
     });
     for await (const event of readAgentEvents(response, requestController.signal)) {

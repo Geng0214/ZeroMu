@@ -3,7 +3,7 @@
     <config-provider :globalConfig="tdesignLocale">
       <router-view />
       <taskCenter />
-      <ffmpegRequired />
+      <ffmpegRequired v-if="!browserMode" />
       <updateBox
         v-if="updateBoxBuild && !installFailure"
         v-model="updateNotesVisible"
@@ -54,7 +54,8 @@ import { updateNotesVisible, updateNotesBuild } from "@/stores/updateNotes";
 import ffmpegRequired from "@/components/settings/ffmpegRequired.vue";
 import "element-plus/theme-chalk/dark/css-vars.css";
 
-useMcpControl();
+const browserMode = import.meta.env.MODE === "browser";
+if (!browserMode) useMcpControl();
 
 const tdesignLocales = { "zh-CN": tdesignZhCn, "zh-TW": tdesignZhTw, en: tdesignEn };
 const elementLocale = computed(() => elementLocales[locale.value]);

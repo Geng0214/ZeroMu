@@ -6,6 +6,7 @@
       class="canvasPanel"
       :settingsVisible="settingsVisible" />
     <div v-if="!agentVisible" class="workspaceActions">
+      <el-button v-if="browserMode" class="canvasTopButton" text aria-label="制片台" @click="production.open('edit')">制片台</el-button>
       <el-button class="workspaceSettingsButton canvasTopButton" text aria-label="设置" title="设置" aria-haspopup="dialog" @click="openSettings()"><icon-settings :size="18" :strokeWidth="1.7" aria-hidden="true" /></el-button>
       <el-button class="agentButton canvasTopButton" text :loading="agentLoading" aria-label="打开 AI 对话" title="展开右侧 AI 对话栏" :aria-expanded="false" @click="openAgent"><agentIcon :size="18" :strokeWidth="1.75" /><span>{{ agentLoading ? '正在打开…' : '创作 Agent' }}</span></el-button>
     </div>
@@ -33,6 +34,7 @@ import productionPanel from "./components/productionPanel.vue";
 import smartEditDock from "./components/smartEditDock.vue";
 
 const workspaceStore = useWorkspaceStore();
+const browserMode = import.meta.env.MODE === "browser";
 const taskCenter = useTaskCenterStore();
 const production = useProductionStore();
 const router = useRouter();

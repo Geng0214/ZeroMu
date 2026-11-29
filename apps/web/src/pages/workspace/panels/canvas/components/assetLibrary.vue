@@ -89,7 +89,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import axios from "axios";
-import assetClient from "@/lib/assetClient";
+import assetClient, { useAssetPreviewUrls } from "@/lib/assetClient";
 import libraryImportDialog from "@/components/libraryImportDialog.vue";
 const libraryVisible = ref(false); const libraryPath = ref("");
 import { ElMessage, ElTree, type InputInstance, type TreeNodeData } from "element-plus";
@@ -122,14 +122,18 @@ const newFolderParent = ref<string>();
 const newFolderName = ref("");
 const folderSaving = ref(false);
 const assetMenuRef = ref<InstanceType<typeof assetMenu>>();
-const previewAsset = ref<{ name: string; url: string; kind: "image" | "audio" | "video" }>();
+const previewTarget = ref<{ name: string; path: string; kind: "image" | "audio" | "video" }>();
 const previewError = ref("");
 let loadRequest = 0;
 onBeforeUnmount(() => { loadRequest++; });
 
-function assetUrl(path: string) {
-  return `/api/assets/read?directory=${encodeURIComponent(libraryDirectory.value)}&path=${encodeURIComponent(path)}`;
+function thumbnailPaths(items: AssetEntry[]): string[] {
+  return items.flatMap(item => item.type === "directory" ? thumbnailPaths(item.children ?? []) : mediaKind(item) === "image" ? [item.path] : []);
 }
+const assetUrl = useAssetPreviewUrls(() => libraryDirectory.value, () => visible.value
+  ? [...(previewTarget.value ? [previewTarget.value.path] : []), ...thumbnailPaths(entries.value).slice(0, 48)] : []);
+const previewAsset = computed({ get: () => previewTarget.value ? { ...previewTarget.value, url: assetUrl(previewTarget.value.path) || "" } : undefined,
+  set: () => { previewTarget.value = undefined; } });
 
 function mediaKind(entry: AssetEntry) {
   if (entry.type !== "file" || entry.draft) return;
@@ -142,7 +146,7 @@ function openPreview(entry: AssetEntry) {
   const kind = mediaKind(entry);
   if (!kind) return;
   previewError.value = "";
-  previewAsset.value = { name: entry.metadata?.title || entry.name, url: assetUrl(entry.path), kind };
+  previewTarget.value = { name: entry.metadata?.title || entry.name, path: entry.path, kind };
 }
 
 function openItemMenu(event: MouseEvent, entry: AssetEntry) {

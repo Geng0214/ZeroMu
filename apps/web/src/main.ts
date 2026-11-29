@@ -20,7 +20,7 @@ import { locale, translate, setLocale } from "@toonflow/i18n/vue";
 const app = createApp(App);
 app.onUnmount(registerSettingsProtection());
 app.onUnmount(registerLanguage());
-const isDesktop = new URLSearchParams(window.location.search).get("desktop") === "1";
+const isDesktop = import.meta.env.MODE !== "browser" && new URLSearchParams(window.location.search).get("desktop") === "1";
 const requiresWebView2Update = isDesktop && /Windows/i.test(navigator.userAgent)
   && [Map.groupBy, URL.canParse, Promise.withResolvers].some(method => typeof method !== "function");
 let isMounted = false;

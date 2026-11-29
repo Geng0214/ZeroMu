@@ -6,6 +6,7 @@ import { invalidateNodeModels } from "@toonflow/nodes-scaffold/modelCache";
 import { debounce } from "lodash-es";
 import { canvasShortcutFields, defaultCanvasShortcuts, getShortcutBindings, isShortcutAllowed, normalizeShortcut, type CanvasShortcuts } from "@/lib/canvasShortcuts";
 import "element-plus/es/components/message/style/css";
+import { browserAgentModel } from "@/lib/browserAgent";
 
 export const settings = ref<Record<string, unknown>>({});
 export const agentPreferences = computed(() => {
@@ -132,6 +133,7 @@ export const customProviders = computed<CustomProvider[]>(() => Array.isArray(se
   : []);
 
 export const modelChoices = computed(() => {
+  if (import.meta.env.MODE === "browser") return [browserAgentModel];
   const selected = (settings.value.mediaChannelDefaults as { text?: { providerId?: string; modelId?: string } } | undefined)?.text;
   const choices = customProviders.value.filter(provider => provider.hasApiKey && !provider.apiKeyUnavailable).flatMap(provider => provider.models.map(model => ({
   value: JSON.stringify([provider.id, model.id]), providerId: provider.id, modelId: model.id, label: model.label, contextWindow: model.contextWindow,

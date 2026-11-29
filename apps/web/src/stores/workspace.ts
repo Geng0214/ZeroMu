@@ -59,6 +59,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     const previous = projectList.value.find(item => item.directory === previousDirectory);
     const opened = previous ? { ...data.data, name: previous.name } : data.data;
     project.value = opened;
+    if (import.meta.env.MODE === "browser" && opened.projectId) {
+      workspaceRoot.value = { directory: opened.directory, name: opened.name, workspaceId: opened.projectId };
+    }
     projectList.value = [opened, ...projectList.value.filter(item => item.directory !== previousDirectory && item.directory !== data.data.directory)];
     useTaskCenterStore().studioDirectory = opened.directory;
     return opened;

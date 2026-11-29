@@ -30,7 +30,7 @@
         </div>
         <div class="extensionHeading">
           <strong :title="skillOnly ? plugin.displayName : undefined">{{ plugin.displayName }}</strong>
-          <el-button v-if="skillOnly" class="extensionRename" text size="small" :disabled="loading || busy || !canEdit(plugin)" :aria-label="`修改“${plugin.displayName}”的中文名称`" title="修改中文名称" @click="renameSkill(plugin)"><icon-pencil :size="16" aria-hidden="true" /></el-button>
+          <el-button v-if="skillOnly && !browserMode" class="extensionRename" text size="small" :disabled="loading || busy || !canEdit(plugin)" :aria-label="`修改“${plugin.displayName}”的中文名称`" title="修改中文名称" @click="renameSkill(plugin)"><icon-pencil :size="16" aria-hidden="true" /></el-button>
           <el-tag v-else size="small">{{ pluginTypes[plugin.type].label }}</el-tag>
         </div>
         <div v-if="skillOnly" class="extensionMeta">{{ plugin.version }}</div>
@@ -39,7 +39,7 @@
         <el-alert v-if="plugin.loadError" :title="plugin.loadError" type="error" :closable="false" showIcon />
         <div class="extensionActions">
           <el-switch v-if="plugin.type !== 'skill'" :modelValue="plugin.enabled === true" :disabled="loading || busy || !canEdit(plugin)" :loading="pendingKey === plugin.key" :aria-label="`启用 ${plugin.displayName}`" @change="updatePlugin(plugin, 'setEnabled', $event === true)" />
-          <el-button v-if="plugin.type === 'skill'" size="small" :disabled="loading || busy || !canEdit(plugin)" @click="selectedSkill = plugin">查看 / 编辑</el-button>
+          <el-button v-if="plugin.type === 'skill'" size="small" :disabled="loading || busy || (!browserMode && !canEdit(plugin))" @click="selectedSkill = plugin">{{ browserMode && plugin.bundled ? '查看' : '查看 / 编辑' }}</el-button>
           <el-button v-if="plugin.type === 'agent'" size="small" :disabled="loading || busy || !canEdit(plugin)" @click="selectedAgent = plugin">查看 / 编辑</el-button>
           <el-button v-if="(plugin.type === 'tool' || plugin.type === 'node') && plugin.configRules?.length" size="small" :disabled="loading || busy || !canEdit(plugin)" @click="selectedConfig = plugin; configVisible = true">配置</el-button>
           <el-button v-if="plugin.type !== 'skill' || (skillOnly ? plugin.canUninstall : !plugin.builtIn)" size="small" type="danger" plain :disabled="loading || busy || !canEdit(plugin)" @click="updatePlugin(plugin, 'uninstall')">卸载</el-button>
@@ -47,7 +47,7 @@
       </el-card>
     </div>
     <pluginConfigDialog v-if="selectedConfig" ref="configDialog" v-model="configVisible" :plugin="selectedConfig" :canManage="canEdit(selectedConfig)" />
-    <skillEditorDialog v-if="selectedSkill" ref="skillDialog" :key="selectedSkill.key" :skill="selectedSkill" @saved="loadExtensions" @closed="selectedSkill = undefined" />
+    <skillEditorDialog v-if="selectedSkill" ref="skillDialog" :key="selectedSkill.key" :skill="selectedSkill" :readOnly="browserMode && selectedSkill.bundled === true" @saved="loadExtensions" @closed="selectedSkill = undefined" />
     <agentEditorDialog v-if="selectedAgent" ref="agentDialog" :key="selectedAgent.key" :agent="selectedAgent" :canManage="canManage.agent" @saved="loadExtensions" @closed="selectedAgent = undefined" />
   </div>
 </template>
@@ -65,11 +65,14 @@ import skillEditorDialog from "./skillEditorDialog.vue";
 import agentEditorDialog from "./agentEditorDialog.vue";
 import { installPluginFile, readFileBase64 } from "./installPluginFile";
 import type { Plugin, PluginType } from "./types";
+import { useWorkspaceStore } from "@/stores/workspace";
 
 const props = withDefaults(defineProps<{ visible?: boolean; type?: PluginType }>(), { visible: true });
 const pluginTypes = { node: { label: "节点", path: "nodes" }, tool: { label: "工具", path: "tools" }, skill: { label: "技能", path: "skills" }, agent: { label: "Agent", path: "agents" } };
 const headers = { "x-toonflow-workspace": "1" };
-const skillFileTypes = ".zip,.md,.tar,.tar.gz,.tgz";
+const browserMode = import.meta.env.MODE === "browser";
+const workspace = useWorkspaceStore();
+const skillFileTypes = browserMode ? ".md" : ".zip,.md,.tar,.tar.gz,.tgz";
 // 每张图集为 1672 × 940，按 4 × 4 等分（每格 418 × 235）后从左到右、从上到下对应 16 个封面。
 const coverAtlases = [
   { image: skillCoversOne, names: [
@@ -130,8 +133,8 @@ const filteredPlugins = computed(() => {
       && `${name} ${plugin.displayName} ${plugin.description ?? ""}`.toLocaleLowerCase().includes(keyword);
   }).map(plugin => ({
     plugin,
-    atlas: skillOnly.value && plugin.bundled ? skillCovers.get(plugin.name) : undefined,
-    coverUrl: skillOnly.value && plugin.coverRevision ? `/api/skills/cover?${new URLSearchParams({ name: plugin.name, revision: plugin.coverRevision })}` : undefined,
+    atlas: skillOnly.value && (plugin.bundled || browserMode) ? skillCovers.get(plugin.name) : undefined,
+    coverUrl: browserMode ? plugin.coverUrl : skillOnly.value && plugin.coverRevision ? `/api/skills/cover?${new URLSearchParams({ name: plugin.name, revision: plugin.coverRevision })}` : undefined,
   }));
 });
 let controller: AbortController | undefined;
@@ -145,7 +148,7 @@ function canEdit(plugin: Plugin) {
 }
 
 function canEditCover(plugin: Plugin) {
-  return plugin.type === "skill" && !plugin.bundled && canManage.value.skill;
+  return !browserMode && plugin.type === "skill" && !plugin.bundled && canManage.value.skill;
 }
 
 function hideUnavailableCover(event: Event) {
@@ -274,6 +277,7 @@ async function updatePlugin(plugin: Plugin, action: "setEnabled" | "uninstall", 
 function refreshInstalled() {
   if (props.visible && !busy.value) void loadExtensions();
 }
+if (browserMode) watch(() => workspace.project?.directory, refreshInstalled);
 
 async function canLeave() {
   if (busy.value) return false;
