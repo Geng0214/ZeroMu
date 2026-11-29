@@ -5,6 +5,12 @@
       <button type="button" :disabled="busy" @click="refresh">刷新记录</button>
       <p v-if="quota">全站本月占用 {{ quotaUsd(quota.siteUsed) }} / {{ quotaUsd(quota.siteLimit) }}</p>
       <p v-if="quota && quota.siteUsed * 5 >= quota.siteLimit * 4" class="warning" role="status">全站已使用至少 80% 的生成额度。</p>
+      <div v-if="operations" class="reviewDetails">
+        <p>任务处理中 {{ operations.pending }}，最久排队 {{ operations.queuedSeconds }} 秒，待核对 {{ operations.review }}，结果取回异常 {{ operations.resultRetries }}</p>
+        <p>本次启动后画布保存失败 {{ operations.failedSaves }} / {{ operations.saves }}，磁盘剩余 {{ operations.diskFreePercent ?? "未知" }}{{ operations.diskFreePercent === null ? "" : "%" }}</p>
+        <p>今日已核对实扣 {{ quotaUsd(operations.confirmedToday) }}，未核对预占 {{ quotaUsd(operations.estimatedToday) }}</p>
+        <button :disabled="busy" type="button" @click="toggleGeneration">{{ operations.paused ? "恢复接收新生成任务" : "暂停接收新生成任务" }}</button>
+      </div>
       <p v-if="notice" role="alert">{{ notice }}</p>
       <label v-if="jobs.length">
         选择任务
@@ -52,14 +58,18 @@
 import { computed, ref, watch } from "vue";
 import { generationLabels, quotaUsd } from "./pilotCanvas";
 import type { GenerationQuota, JobReview } from "./pilotCanvas";
+import type { OperationsSummary } from "./operations";
 
 type ReviewList = { jobs: JobReview[]; quota: GenerationQuota };
 const props = defineProps<{
   load: () => Promise<ReviewList>;
   record: (id: string, input: object) => Promise<ReviewList>;
+  loadOperations: () => Promise<OperationsSummary>;
+  setPaused: (paused: boolean) => Promise<OperationsSummary>;
 }>();
 const jobs = ref<JobReview[]>([]);
 const quota = ref<GenerationQuota>();
+const operations = ref<OperationsSummary>();
 const selectedId = ref("");
 const selected = computed(() => jobs.value.find(job => job.id === selectedId.value));
 const action = ref("");
@@ -93,7 +103,21 @@ async function update(load: () => Promise<ReviewList>) {
   } finally { busy.value = false; }
 }
 
-function refresh() { return update(props.load); }
+function refresh() {
+  return update(async () => {
+    const [result, info] = await Promise.all([props.load(), props.loadOperations()]);
+    operations.value = info;
+    return result;
+  });
+}
+async function toggleGeneration() {
+  if (!operations.value || busy.value) return;
+  busy.value = true;
+  notice.value = "";
+  try { operations.value = await props.setPaused(!operations.value.paused); }
+  catch (error) { notice.value = error instanceof Error ? error.message : "生成开关更新失败"; }
+  finally { busy.value = false; }
+}
 function onToggle(event: Event) {
   if ((event.target as HTMLDetailsElement).open) void refresh();
 }

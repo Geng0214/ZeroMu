@@ -69,7 +69,7 @@ function prepareTables(db: Database) {
   } finally { db.exec("PRAGMA foreign_keys = ON"); }
 }
 
-export function createGeneration(db: Database, origin: URL) {
+export function createGeneration(db: Database, origin: URL, paused: () => boolean) {
   prepareTables(db);
   const jobById = db.query<JobRow, [string]>("SELECT * FROM jobs WHERE id = ?");
   const resultUrl = db.query<{ url: string }, [string]>("SELECT url FROM jobResults WHERE job = ?");
@@ -123,6 +123,7 @@ export function createGeneration(db: Database, origin: URL) {
       ? db.query<{ id: string }, [string, string, string]>("SELECT id FROM jobs WHERE project = ? AND nodeId = ? AND predecessor = ?").get(project.id, nodeId, predecessor)
       : db.query<{ id: string }, [string, string]>("SELECT id FROM jobs WHERE project = ? AND nodeId IS NULL AND kind = ?").get(project.id, kind);
     if (existing) return { id: existing.id };
+    if (paused()) return { status: 503, message: "站主已暂时关闭新生成任务" };
     const latest = nodeId ? db.query<JobRow, [string, string]>("SELECT * FROM jobs WHERE project = ? AND nodeId = ? ORDER BY rowid DESC LIMIT 1").get(project.id, nodeId) : null;
     if ((latest?.id ?? "") !== predecessor) return { status: 409, message: "此节点任务已更新，请重新打开画布" };
     if (latest && (activeJobStates.includes(latest.state) || latest.state === "unknown" || latest.chargeState === "held")) {

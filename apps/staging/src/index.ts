@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import express from "express";
-import type { ErrorRequestHandler } from "express";
+import type { ErrorRequestHandler, Request, Response } from "express";
 import { dirname, resolve } from "node:path";
 import { mkdir, stat } from "@toonflow/file";
 import { z } from "zod";
@@ -9,6 +9,9 @@ import type { CanvasDocument, ProjectView } from "./pilotCanvas";
 import { agnesReady } from "./agnes";
 import { createAccounts } from "./accounts";
 import { createGeneration, generationRequest, reviewRequest } from "./generation";
+import { shareSelection } from "./shareSnapshot";
+import { createShares } from "./shares";
+import { createOperations } from "./operations";
 
 const port = Number(process.env.PORT ?? 5181);
 const origin = new URL(process.env.ZEROMU_STAGING_ORIGIN ?? process.env.RENDER_EXTERNAL_URL ?? `http://127.0.0.1:${port}`);
@@ -36,7 +39,9 @@ db.exec(`
 `);
 
 const accounts = await createAccounts(db, secure, process.env.ZEROMU_STAGING_PASSWORD);
-const generation = createGeneration(db, origin);
+const operations = createOperations(db, dirname(dataPath));
+const generation = createGeneration(db, origin, operations.paused);
+const shares = createShares(db);
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
@@ -66,7 +71,8 @@ function projectView(project: StoredProject): ProjectView {
   };
 }
 
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
+  if (req.method === "PUT" && /^\/api\/projects\/[^/]+\/?$/.test(req.path)) res.once("finish", () => operations.trackSave(res.statusCode));
   res.set({
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
@@ -88,6 +94,22 @@ app.get("/api/frames/:token", (req, res) => {
   res.set("Content-Type", image.mime).send(Buffer.from(image.bytes));
 });
 
+app.get("/share/:token", (req, res) => {
+  res.status(shares.active(req.params.token) ? 200 : 404).sendFile(resolve(root, "index.html"));
+});
+
+app.get("/api/shares/:token", (req, res) => {
+  const snapshot = shares.publicView(req.params.token);
+  if (!snapshot) return res.status(404).json({ message: "此分享链接已撤回或不存在" });
+  res.json(snapshot);
+});
+
+app.get("/api/shares/:token/assets/:id", (req, res) => {
+  const asset = shares.publicAsset(req.params.token, req.params.id);
+  if (!asset) return res.sendStatus(404);
+  sendAsset(req, res, asset);
+});
+
 app.use("/api", (req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD" && req.get("origin") !== origin.origin) {
     return res.status(403).json({ message: "请从预发布网站重新打开页面" });
@@ -99,7 +121,7 @@ app.use("/api", accounts);
 
 app.get("/api/projects", (_req, res) => {
   const projects = db.query("SELECT id, name FROM projects WHERE ownerId = ? ORDER BY created DESC").all(res.locals.accountId);
-  res.json({ projects, agnesReady, account: res.locals.account });
+  res.json({ projects, agnesReady, generationPaused: operations.paused(), account: res.locals.account });
 });
 
 const projectName = z.string().trim().min(1).max(120);
@@ -137,6 +159,30 @@ app.get("/api/projects/:id", (req, res) => {
   const project = ownedProject.get(req.params.id, res.locals.accountId);
   if (!project) return res.status(404).json({ message: "找不到画布" });
   res.json(projectView(project));
+});
+
+app.get("/api/projects/:id/share", (req, res) => {
+  const project = ownedProject.get(req.params.id, res.locals.accountId);
+  if (!project) return res.status(404).json({ message: "找不到画布" });
+  res.json({ share: shares.byProject(project.id) });
+});
+
+app.put("/api/projects/:id/share", express.json({ limit: "150kb", inflate: false }), (req, res) => {
+  const project = ownedProject.get(req.params.id, res.locals.accountId);
+  if (!project) return res.status(404).json({ message: "找不到画布" });
+  const selected = shareSelection.safeParse(req.body);
+  if (!selected.success) return res.status(400).json({ message: "请设置标题并选择要公开的节点" });
+  if (project.revision !== selected.data.revision) return res.status(409).json({ message: "画布已更新，请重新打开并预览后发布" });
+  const share = shares.publish(projectView(project), selected.data);
+  if (!share) return res.status(400).json({ message: "选中的节点已变更，请重新选择" });
+  res.json({ share });
+});
+
+app.delete("/api/projects/:id/share", (req, res) => {
+  const project = ownedProject.get(req.params.id, res.locals.accountId);
+  if (!project) return res.status(404).json({ message: "找不到画布" });
+  shares.revoke(project.id);
+  res.json({ share: null });
 });
 
 const projectRevision = z.object({
@@ -210,12 +256,7 @@ app.post("/api/projects/:id/assets", (req, res, next) => {
   res.status(201).json(asset);
 });
 
-app.get("/api/assets/:id", (req, res) => {
-  const asset = db.query<{ mime: string; bytes: Uint8Array }, [string, string]>(`
-    SELECT assets.mime, assets.bytes FROM assets JOIN projects ON assets.project = projects.id
-    WHERE assets.id = ? AND projects.ownerId = ?
-  `).get(req.params.id, res.locals.accountId);
-  if (!asset || asset.mime === "application/octet-stream") return res.sendStatus(404);
+function sendAsset(req: Request, res: Response, asset: { mime: string; bytes: Uint8Array }) {
   const { length } = asset.bytes;
   const ranges = req.range(length);
   res.set({ "Content-Type": asset.mime, "Accept-Ranges": "bytes" });
@@ -225,6 +266,15 @@ app.get("/api/assets/:id", (req, res) => {
     return res.status(206).set("Content-Range", `bytes ${start}-${end}/${length}`).send(Buffer.from(asset.bytes.subarray(start, end + 1)));
   }
   res.send(Buffer.from(asset.bytes));
+}
+
+app.get("/api/assets/:id", (req, res) => {
+  const asset = db.query<{ mime: string; bytes: Uint8Array }, [string, string]>(`
+    SELECT assets.mime, assets.bytes FROM assets JOIN projects ON assets.project = projects.id
+    WHERE assets.id = ? AND projects.ownerId = ?
+  `).get(req.params.id, res.locals.accountId);
+  if (!asset || asset.mime === "application/octet-stream") return res.sendStatus(404);
+  sendAsset(req, res, asset);
 });
 
 app.post("/api/projects/:id/jobs", express.json({ limit: "8kb" }), (req, res) => {
@@ -257,6 +307,19 @@ app.post("/api/generationReview/:id", express.json({ limit: "3kb" }), (req, res)
   const result = generation.review(req.params.id, res.locals.accountId, input.data);
   if ("status" in result) return res.status(result.status).json({ message: result.message });
   res.json({ jobs: generation.reviews(), quota: generation.quota(res.locals.accountId) });
+});
+
+app.get("/api/operations", async (_req, res) => {
+  if (!res.locals.account.canInvite) return res.sendStatus(404);
+  res.json(await operations.summary());
+});
+
+app.put("/api/operations/generation", express.json({ limit: "1kb" }), async (req, res) => {
+  if (!res.locals.account.canInvite) return res.sendStatus(404);
+  const input = z.object({ paused: z.boolean() }).safeParse(req.body);
+  if (!input.success) return res.status(400).json({ message: "请选择启用或暂停新生成" });
+  operations.setPaused(input.data.paused);
+  res.json(await operations.summary());
 });
 app.use("/api", (_req, res) => res.sendStatus(404));
 app.use(express.static(root));

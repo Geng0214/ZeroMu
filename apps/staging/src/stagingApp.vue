@@ -65,7 +65,10 @@
         <input :value="recoveryCode" readonly @focus="selectCode" />
       </label>
     </details>
-    <jobReview v-if="account.canInvite" :load="loadReviews" :record="recordReview" />
+    <jobReview v-if="account.canInvite" :load="loadReviews" :record="recordReview"
+      :loadOperations="loadOperations" :setPaused="setGenerationPaused" />
+    <sharePanel v-if="project" :key="project.id" :project="project" :hasDraft="!!(editor?.hasUnsaved() || editor?.hasPending())"
+      :load="loadShare" :publish="publishShare" :revoke="revokeShare" />
     <p v-if="notice" class="notice" role="alert">{{ notice }}</p>
     <section v-if="pendingImport" class="importReview" aria-label="导入预览">
       <h2>导入 {{ pendingImport.name }}</h2>
@@ -82,12 +85,13 @@
     </section>
     <div v-if="project" class="workArea">
       <canvasEditor :key="project.id" ref="editor" :project="project" :saveProject="saveProject" :reloadProject="reloadProject"
-        :uploadAsset="uploadAsset" :agnesReady="agnesReady" :submitJob="submitJob" :cancelJob="cancelJob" />
+        :uploadAsset="uploadAsset" :agnesReady="agnesReady && !generationPaused" :submitJob="submitJob" :cancelJob="cancelJob" />
       <aside class="workflow">
         <section class="step">
           <h2>生成任务</h2>
           <p>本月可用额度 {{ quotaUsd(project.quota.remaining) }}</p>
-          <p v-if="!agnesReady" class="notice">待配置 Agnes API 密钥。</p>
+          <p v-if="generationPaused" class="notice">站主已暂时关闭新生成任务。</p>
+          <p v-else-if="!agnesReady" class="notice">待配置 Agnes API 密钥。</p>
           <p v-else-if="!project.jobs.length">选中图片或视频节点即可提交生成。</p>
           <details v-for="job in jobHistory" :key="job.id" class="taskItem">
             <summary>{{ job.kind === "image" ? "生图" : "图生视频" }} · {{ generationLabels[job.state] }}</summary>
@@ -124,8 +128,11 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import canvasEditor from "./canvasEditor.vue";
 import jobReview from "./jobReview.vue";
+import sharePanel from "./sharePanel.vue";
 import { activeJobStates, canvasSchema, generationLabels, inspectCanvas, quotaUsd } from "./pilotCanvas";
 import type { CanvasDocument, GenerationQuota, JobRequest, JobReview, ProjectUpdate, ProjectView } from "./pilotCanvas";
+import type { ShareSelection, ShareView } from "./shareSnapshot";
+import type { OperationsSummary } from "./operations";
 
 type AuthMode = "login" | "register" | "recover";
 type AccountView = { username: string; canInvite: boolean; canGetRecoveryCode: boolean };
@@ -133,6 +140,7 @@ const authLabels = { login: "登录工作台", register: "接受邀请并注册"
 const mode = ref<AuthMode>("login");
 const account = ref<AccountView>();
 const agnesReady = ref(false);
+const generationPaused = ref(false);
 const busy = ref(false);
 const notice = ref("");
 const password = ref("");
@@ -159,6 +167,7 @@ function clearWorkspace() {
   project.value = undefined;
   projects.value = [];
   agnesReady.value = false;
+  generationPaused.value = false;
   pendingImport.value = undefined;
   recoveryCode.value = "";
   inviteCode.value = "";
@@ -167,7 +176,7 @@ function clearWorkspace() {
 async function request<T>(path: string, body?: object, method = "POST"): Promise<T> {
   const response = await fetch(`/api${path}`, body instanceof File
     ? { method, headers: { "Content-Type": "application/octet-stream" }, body }
-    : body ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+    : body ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : method === "POST" ? {} : { method });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 401 && account.value && !editor.value?.hasUnsaved() && !editor.value?.hasPending()) clearWorkspace();
@@ -187,9 +196,10 @@ async function run(action: () => Promise<void>) {
 }
 
 async function loadProjects() {
-  const result = await request<{ projects: typeof projects.value; agnesReady: boolean; account: AccountView }>("/projects");
+  const result = await request<{ projects: typeof projects.value; agnesReady: boolean; generationPaused: boolean; account: AccountView }>("/projects");
   projects.value = result.projects;
   agnesReady.value = result.agnesReady;
+  generationPaused.value = result.generationPaused;
   account.value = result.account;
   const selected = new URLSearchParams(location.search).get("canvas");
   const id = result.projects.find(item => item.id === selected)?.id ?? result.projects[0]?.id;
@@ -329,6 +339,18 @@ async function reloadProject(id: string) {
   return setProjectResult(await request<ProjectView>(`/projects/${id}`));
 }
 
+function loadShare(id: string) {
+  return request<{ share: ShareView | null }>(`/projects/${id}/share`);
+}
+
+function publishShare(id: string, selection: ShareSelection) {
+  return request<{ share: ShareView | null }>(`/projects/${id}/share`, selection, "PUT");
+}
+
+function revokeShare(id: string) {
+  return request<{ share: ShareView | null }>(`/projects/${id}/share`, undefined, "DELETE");
+}
+
 async function uploadAsset(id: string, kind: "image" | "video", file: File) {
   const params = new URLSearchParams({ name: file.name, kind });
   const asset = await request<ProjectView["assets"][number]>(`/projects/${id}/assets?${params}`, file);
@@ -349,6 +371,18 @@ async function cancelJob(id: string, job: string) {
 type ReviewList = { jobs: JobReview[]; quota: GenerationQuota };
 function loadReviews() {
   return request<ReviewList>("/generationReview");
+}
+
+async function loadOperations() {
+  const result = await request<OperationsSummary>("/operations");
+  generationPaused.value = result.paused;
+  return result;
+}
+
+async function setGenerationPaused(paused: boolean) {
+  const result = await request<OperationsSummary>("/operations/generation", { paused }, "PUT");
+  generationPaused.value = result.paused;
+  return result;
 }
 
 async function recordReview(id: string, input: object) {

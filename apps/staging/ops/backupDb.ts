@@ -1,0 +1,101 @@
+import { Database } from "bun:sqlite";
+import { constants, copyFile, link, mkdir, mkdtemp, readdir, rm, stat, unlink } from "@toonflow/file";
+import { dirname, join, resolve } from "node:path";
+
+const retentionMs = 30 * 24 * 60 * 60_000;
+const snapshotPattern = /^stage-\d{8}T\d{6}Z-[a-f0-9]{8}\.sqlite$/;
+
+function withDb<T>(path: string, readOnly: boolean, use: (db: Database) => T) {
+  const db = new Database(path, { readonly: readOnly, create: false, strict: true });
+  try { return use(db); }
+  finally { db.close(); }
+}
+
+function check(db: Database) {
+  const rows = db.query<{ integrity_check: string }, []>("PRAGMA integrity_check").all();
+  if (rows.length !== 1 || rows[0]?.integrity_check !== "ok" || db.query("PRAGMA foreign_key_check").get()) {
+    throw new Error("SQLite 完整性或外键检查失败");
+  }
+}
+
+function hasTable(db: Database, name: string) {
+  return Boolean(db.query("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?").get(name));
+}
+
+async function backup(source: string, directory: string) {
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const scratch = await mkdtemp(join(directory, ".stageBackup"));
+  try {
+    const candidate = join(scratch, "snapshot.sqlite");
+    withDb(source, true, db => {
+      db.exec("PRAGMA busy_timeout = 5000");
+      db.query("VACUUM INTO ?").run(candidate);
+    });
+    withDb(candidate, true, check);
+    const stamp = new Date().toISOString().slice(0, 19).replaceAll(/[-:]/g, "") + "Z";
+    const target = join(directory, `stage-${stamp}-${crypto.randomUUID().slice(0, 8)}.sqlite`);
+    await link(candidate, target);
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      if (!entry.isFile() || !snapshotPattern.test(entry.name)) continue;
+      const path = join(directory, entry.name);
+      if (Date.now() - (await stat(path)).mtimeMs > retentionMs) await unlink(path);
+    }
+    return target;
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+async function restore(source: string, target: string, currentPath?: string) {
+  if (source === target || target === currentPath) throw new Error("恢复只允许写入新的隔离数据库文件");
+  withDb(source, true, check);
+  const latest = currentPath ? withDb(currentPath, true, db => {
+    if (!hasTable(db, "canvasShares")) return;
+    return new Map(db.query<{ token: string; published: number }, []>("SELECT token, published FROM canvasShares").all()
+      .map(row => [row.token, row.published]));
+  }) : undefined;
+  await mkdir(dirname(target), { recursive: true, mode: 0o700 });
+  await copyFile(source, target, constants.COPYFILE_EXCL);
+  try {
+    withDb(target, false, db => {
+      db.exec("PRAGMA foreign_keys = ON");
+      db.transaction(() => {
+        if (hasTable(db, "sessions")) db.exec("DELETE FROM sessions");
+        if (hasTable(db, "accountSessions")) db.exec("DELETE FROM accountSessions");
+        if (hasTable(db, "invitations")) db.exec("DELETE FROM invitations WHERE usedBy IS NULL");
+        if (hasTable(db, "jobs")) {
+          // ACT: 旧快照可能落后于已发出的付费请求。恢复时，只有已持久化的原结果或任务编号可以继续读取。
+          db.query("UPDATE jobs SET state = 'unknown', message = ? WHERE state IN ('queued', 'submitting')")
+            .run("从备份恢复，请核对原任务再决定是否重提");
+        }
+        if (hasTable(db, "canvasShares")) {
+          const active = db.query<{ token: string; project: string; published: number }, []>("SELECT token, project, published FROM canvasShares").all();
+          for (const row of active) {
+            if (latest?.get(row.token) === row.published) continue;
+            db.query("INSERT OR IGNORE INTO shareRevocations VALUES (?, ?)").run(row.token, Date.now());
+            db.query("DELETE FROM sharedAssets WHERE project = ?").run(row.project);
+            db.query("DELETE FROM canvasShares WHERE project = ?").run(row.project);
+          }
+        }
+        check(db);
+      })();
+    });
+    return target;
+  } catch (error) {
+    await unlink(target);
+    throw error;
+  }
+}
+
+const [action, sourceArg, destinationArg, liveArg] = process.argv.slice(2);
+if (process.platform !== "win32") process.umask(0o077);
+if (action === "verify" && sourceArg && !destinationArg) {
+  withDb(resolve(sourceArg), true, check);
+  console.log("备份完整性检查通过");
+} else if (sourceArg && destinationArg && (action === "backup" || action === "restore")) {
+  const source = resolve(sourceArg);
+  const destination = resolve(destinationArg);
+  console.log(action === "backup" ? await backup(source, destination) : await restore(source, destination, liveArg ? resolve(liveArg) : undefined));
+} else {
+  throw new Error("用法：backup <源数据库> <备份目录> | verify <备份文件> | restore <备份文件> <新文件> [当前数据库]");
+}
