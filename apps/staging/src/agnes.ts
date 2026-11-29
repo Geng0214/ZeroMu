@@ -56,7 +56,8 @@ export async function queryVideo(id: string) {
 
 export async function downloadResult(url: string, kind: JobKind) {
   const source = new URL(url);
-  const ownedHost = source.hostname === "storage.googleapis.com" || source.hostname.endsWith(".storage.googleapis.com") ||
+  const ownedHost = source.hostname === "platform-outputs.agnes-ai.space" ||
+    source.hostname === "storage.googleapis.com" || source.hostname.endsWith(".storage.googleapis.com") ||
     source.hostname.endsWith(".cloudfront.net") || source.hostname.endsWith(".agnes-ai.com") || source.hostname.endsWith(".agnes-ai.cn");
   if (source.protocol !== "https:" || source.port || source.username || source.password || !ownedHost) {
     throw new Error("Agnes 结果地址未通过校验");
