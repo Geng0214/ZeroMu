@@ -73,8 +73,12 @@ bun run --cwd apps/staging ops/offsiteBackup.ts restore $stagePortableArchive $s
 
 ## 切换正式域名和试用
 
-取得域名管理权后，在域名服务商设置指向正式实例的 DNS 记录，再配置 Caddy 和 `ZEROMU_STAGING_ORIGIN`。在独立数据目录和密钥下验证 HTTPS、登录、深链接、只读分享及撤回。现有预发布公网 IP 仅用于验收。
+取得域名管理权后，在原 DNS 服务商为正式子域配置指向生产实例静态 IPv4 的 A 记录。生产实例使用独立数据库、素材目录及 Agnes 凭据。Caddy 用正式域名配置 HTTPS 并代理到应用监听端口，`ZEROMU_STAGING_ORIGIN` 设置为相同的完整 HTTPS 来源。
 
 预发布实例目前使用动态公网 IPv4 `13.239.183.92`。为实例绑定静态 IPv4 会替换当前动态地址，原 IP 的登录及分享链接需要换成新入口。生产实例可先绑定静态地址，确认 HTTPS 和应用入口后再切换正式 DNS。[AWS Lightsail 公网地址说明](https://docs.aws.amazon.com/lightsail/latest/userguide/understanding-public-ip-and-private-ip-addresses-in-amazon-lightsail.html)
+
+使用 AWS 托管子域需要先有 Lightsail CDN 分配和符合 HTTPS 回源条件的实例。分配须转发 Cookie 和 `Origin`，并允许画布使用的 GET、POST、PUT、DELETE 等方法。私有页面、API 和分享素材路径需保持实时回源，确保账号隔离与分享撤回生效。[Lightsail 网址](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-web-addresses.html) · [Lightsail 分配的请求和响应](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-distribution-request-and-response.html)
+
+切换后从两条独立网络检查 DNS 和 HTTPS，再用受邀账号验证登录、保存、跨会话读回、私有素材、分享及撤回。检查跨账号拒绝、`__Host-` 安全会话 Cookie 和旧分享地址失效。通过后再开放真用户试用。
 
 先在明确获邀的账号中试用，核对生成成功率、排队和保存失败，以及当日实际账单，再决定扩大范围。正式试用和生产部署使用各自核准的账号、域名、费用上限、备份位置与告警接收人。
