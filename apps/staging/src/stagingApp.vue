@@ -65,29 +65,22 @@
         <input :value="recoveryCode" readonly @focus="selectCode" />
       </label>
     </details>
-    <form v-if="project" class="saveBar" @submit.prevent="saveProject">
-      <label for="projectName">画布名称</label>
-      <input id="projectName" v-model="projectName" :disabled="busy" maxlength="120" required />
-      <button :disabled="busy || !dirty || !projectName.trim()" type="submit">保存画布</button>
-      <span role="status">{{ dirty ? "有未保存的修改" : "已保存" }}</span>
-    </form>
     <p v-if="notice" class="notice" role="alert">{{ notice }}</p>
+    <section v-if="pendingImport" class="importReview" aria-label="导入预览">
+      <h2>导入 {{ pendingImport.name }}</h2>
+      <p>{{ pendingImport.canvas.nodes.length }} 个节点，{{ pendingImport.canvas.edges.length }} 条连线，{{ pendingImport.report.bundled }} 份随附文件</p>
+      <p v-if="pendingImport.report.unsupported.length">以下节点会保留为只读：{{ pendingImport.report.unsupported.join("、") }}</p>
+      <details v-if="pendingImport.report.missing.length">
+        <summary>缺失 {{ pendingImport.report.missing.length }} 份素材</summary>
+        <ul><li v-for="path in pendingImport.report.missing" :key="path">{{ path }}</li></ul>
+      </details>
+      <div class="importActions">
+        <button :disabled="busy" type="button" @click="confirmImport">确认导入</button>
+        <button :disabled="busy" type="button" @click="pendingImport = undefined">取消</button>
+      </div>
+    </section>
     <div v-if="project" class="workArea">
-      <section class="canvasArea" aria-label="导入的零幕画布">
-        <vue-flow
-          :key="project.id"
-          :nodes="graphNodes"
-          :edges="graphEdges"
-          :nodesDraggable="!busy"
-          :nodesConnectable="false"
-          :edgesUpdatable="false"
-          :elementsSelectable="false"
-          :fitViewOnInit="true"
-          :minZoom="0.015"
-          :maxZoom="2"
-          @nodeDragStop="moveNodes"
-        />
-      </section>
+      <canvasEditor :key="project.id" ref="editor" :project="project" :saveProject="saveProject" :reloadProject="reloadProject" :uploadAsset="uploadAsset" />
       <aside class="workflow">
         <p v-if="!agnesReady" class="notice">待配置 Agnes API 密钥，配置后即可提交真实任务。</p>
         <form class="step" @submit.prevent="generate('image')">
@@ -106,13 +99,17 @@
           <p v-if="videoJob" role="status">{{ stateLabels[videoJob.state] }}{{ videoJob.message ? `。 ${videoJob.message}` : "" }}</p>
           <video v-if="videoJob?.assetId" :src="assetUrl(videoJob.assetId)" controls playsinline preload="metadata" />
         </form>
-        <details v-if="importedAssets.length" class="importedMedia">
-          <summary>随画布导入的媒体</summary>
-          <figure v-for="asset in importedAssets" :key="asset.id">
+        <details v-if="mediaAssets.length" class="importedMedia">
+          <summary>画布素材</summary>
+          <figure v-for="asset in mediaAssets" :key="asset.id">
             <img v-if="asset.mime.startsWith('image/')" :src="assetUrl(asset.id)" :alt="asset.path" loading="lazy" />
             <video v-else :src="assetUrl(asset.id)" controls playsinline preload="none" />
             <figcaption>{{ asset.path }}</figcaption>
           </figure>
+        </details>
+        <details v-if="projectReport?.missing.length" class="importedMedia">
+          <summary>缺失 {{ projectReport.missing.length }} 份素材</summary>
+          <ul><li v-for="path in projectReport.missing" :key="path">{{ path }}</li></ul>
         </details>
       </aside>
     </div>
@@ -125,13 +122,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { VueFlow } from "@vue-flow/core";
-import type { NodeDragEvent } from "@vue-flow/core";
-import type { JobKind, JobState, ProjectView } from "./pilotCanvas";
+import canvasEditor from "./canvasEditor.vue";
+import { canvasSchema, inspectCanvas } from "./pilotCanvas";
+import type { CanvasDocument, JobKind, JobState, ProjectUpdate, ProjectView } from "./pilotCanvas";
 
 type AuthMode = "login" | "register" | "recover";
 type AccountView = { username: string; canInvite: boolean; canGetRecoveryCode: boolean };
-type Point = ProjectView["canvas"]["nodes"][number]["position"];
 const authLabels = { login: "登录工作台", register: "接受邀请并注册", recover: "重设密码" };
 const mode = ref<AuthMode>("login");
 const account = ref<AccountView>();
@@ -145,10 +141,9 @@ const recoveryCode = ref("");
 const inviteCode = ref("");
 const projects = ref<Pick<ProjectView, "id" | "name">[]>([]);
 const project = ref<ProjectView>();
-const projectName = ref("");
-const draftPositions = ref(new Map<string, Point>());
-const dirty = computed(() => Boolean(project.value && (projectName.value !== project.value.name || draftPositions.value.size)));
+const editor = ref<InstanceType<typeof canvasEditor>>();
 const importInput = ref<HTMLInputElement>();
+const pendingImport = ref<{ name: string; canvas: CanvasDocument; report: ReturnType<typeof inspectCanvas> }>();
 const imagePrompt = ref("");
 const videoPrompt = ref("");
 const imageJob = computed(() => project.value?.jobs.find(job => job.kind === "image"));
@@ -156,13 +151,9 @@ const videoJob = computed(() => project.value?.jobs.find(job => job.kind === "vi
 const stateLabels: Record<JobState, string> = {
   queued: "排队中", submitting: "正在提交", running: "正在生成或保存", complete: "已保存", failed: "生成失败", unknown: "提交结果待核对",
 };
-const graphNodes = computed(() => project.value?.canvas.nodes.map(node => {
-  const data = node.data as { label?: unknown; title?: unknown } | undefined;
-  const title = data?.label ?? data?.title;
-  return { id: node.id, position: draftPositions.value.get(node.id) ?? node.position, data: { label: typeof title === "string" && title.trim() ? title : node.type ?? "节点" } };
-}) ?? []);
-const graphEdges = computed(() => project.value?.canvas.edges.map(({ id, source, target }) => ({ id, source, target })) ?? []);
-const importedAssets = computed(() => project.value?.assets.filter(asset => asset.mime !== "application/octet-stream" && !project.value?.jobs.some(job => job.assetId === asset.id)) ?? []);
+const projectReport = computed(() => project.value && inspectCanvas(project.value.canvas, project.value.assets.map(asset => asset.path)));
+const mediaAssets = computed(() => project.value?.assets.filter(asset => (asset.mime.startsWith("image/") || asset.mime.startsWith("video/")) &&
+  !project.value?.jobs.some(job => job.assetId === asset.id)) ?? []);
 let refreshTimer: ReturnType<typeof setInterval>;
 let refreshing = false;
 
@@ -173,8 +164,7 @@ function clearWorkspace() {
   project.value = undefined;
   projects.value = [];
   agnesReady.value = false;
-  projectName.value = "";
-  draftPositions.value.clear();
+  pendingImport.value = undefined;
   imagePrompt.value = "";
   videoPrompt.value = "";
   recoveryCode.value = "";
@@ -182,11 +172,14 @@ function clearWorkspace() {
 }
 
 async function request<T>(path: string, body?: object, method = "POST"): Promise<T> {
-  const response = await fetch(`/api${path}`, body ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const response = await fetch(`/api${path}`, body instanceof File
+    ? { method, headers: { "Content-Type": "application/octet-stream" }, body }
+    : body ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401 && account.value) clearWorkspace();
-    throw new Error(result.message || "请求未完成，请重试");
+    if (response.status === 401 && account.value && !editor.value?.hasUnsaved() && !editor.value?.hasPending()) clearWorkspace();
+    const message = response.status === 401 && account.value ? "登录已过期，请在新标签页登录后重试" : result.message;
+    throw Object.assign(new Error(message || "请求未完成，请重试"), { status: response.status });
   }
   return result;
 }
@@ -212,8 +205,6 @@ async function loadProjects() {
 
 function showProject(value: ProjectView) {
   project.value = value;
-  projectName.value = value.name;
-  draftPositions.value.clear();
   imagePrompt.value = imageJob.value?.prompt ?? "";
   videoPrompt.value = videoJob.value?.prompt ?? "";
   const url = new URL(location.href);
@@ -276,7 +267,11 @@ function issueRecoveryCode() {
 }
 
 function canLeave() {
-  return !dirty.value || window.confirm("当前画布有未保存的修改，确定离开吗？");
+  if (editor.value?.hasPending()) {
+    notice.value = "正在保存或上传，请稍候";
+    return false;
+  }
+  return !editor.value?.hasUnsaved() || window.confirm("当前画布有未保存的修改，确定离开吗？");
 }
 
 async function openProject(event: Event) {
@@ -302,45 +297,61 @@ function importCanvas(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
-  if (!file || !canLeave()) return;
+  if (!file) return;
   return run(async () => {
+    pendingImport.value = undefined;
     if (file.size > 29 * 1024 * 1024) throw new Error("画布导出文件超过 29 MB，请先移除大素材");
-    let canvas: object;
-    try { canvas = JSON.parse(await file.text()); }
+    let raw: unknown;
+    try { raw = JSON.parse((await file.text()).replace(/^\uFEFF/, "")); }
     catch { throw new Error("文件不是有效的 JSON"); }
-    await addProject(file.name.replace(/\.json$/i, ""), canvas);
+    const parsed = canvasSchema.safeParse(raw);
+    if (!parsed.success) throw new Error(parsed.error.issues.find(issue => issue.code === "custom" && !issue.path.length)?.message || "文件不是有效的零幕画布");
+    const canvas = parsed.data;
+    pendingImport.value = {
+      name: file.name.replace(/\.json$/i, "").trim().slice(0, 120) || "导入画布",
+      canvas, report: inspectCanvas(canvas, (canvas.bundledAssets ?? []).map(asset => asset.path)),
+    };
   });
 }
 
-function moveNodes(event: NodeDragEvent) {
-  const current = project.value;
-  if (!current) return;
-  for (const node of event.nodes) {
-    const saved = current.canvas.nodes.find(item => item.id === node.id)?.position;
-    if (saved?.x === node.position.x && saved?.y === node.position.y) draftPositions.value.delete(node.id);
-    else draftPositions.value.set(node.id, { x: node.position.x, y: node.position.y });
-  }
-}
-
-function saveProject() {
+function confirmImport() {
+  const selected = pendingImport.value;
+  if (!selected || !canLeave()) return;
   return run(async () => {
-    const current = project.value;
-    if (!current) return;
-    const positions = current.canvas.nodes.map(node => ({ id: node.id, position: draftPositions.value.get(node.id) ?? node.position }));
-    const updated = await request<ProjectView>(`/projects/${current.id}`, { name: projectName.value, revision: current.revision, positions }, "PUT");
-    const item = projects.value.find(value => value.id === updated.id);
-    if (item) item.name = updated.name;
-    project.value = updated;
-    projectName.value = updated.name;
-    draftPositions.value.clear();
+    await addProject(selected.name, selected.canvas);
+    pendingImport.value = undefined;
   });
+}
+
+function setProjectResult(updated: ProjectView) {
+  const item = projects.value.find(value => value.id === updated.id);
+  if (item) item.name = updated.name;
+  if (project.value?.id === updated.id && project.value.revision <= updated.revision) project.value = updated;
+  return updated;
+}
+
+async function saveProject(id: string, update: ProjectUpdate) {
+  return setProjectResult(await request<ProjectView>(`/projects/${id}`, update, "PUT"));
+}
+
+async function reloadProject(id: string) {
+  return setProjectResult(await request<ProjectView>(`/projects/${id}`));
+}
+
+async function uploadAsset(id: string, kind: "image" | "video", file: File) {
+  const params = new URLSearchParams({ name: file.name, kind });
+  const asset = await request<ProjectView["assets"][number]>(`/projects/${id}/assets?${params}`, file);
+  if (project.value?.id === id && !project.value.assets.some(item => item.id === asset.id)) {
+    project.value = { ...project.value, assets: [...project.value.assets, asset] };
+  }
+  return asset;
 }
 
 function generate(kind: JobKind) {
   return run(async () => {
     const value = project.value;
     if (!value) return;
-    project.value = await request<ProjectView>(`/projects/${value.id}/jobs`, { kind, prompt: kind === "image" ? imagePrompt.value : videoPrompt.value });
+    setProjectResult(await request<ProjectView>(`/projects/${value.id}/jobs`, { kind, prompt: kind === "image" ? imagePrompt.value : videoPrompt.value }));
   });
 }
 
@@ -360,7 +371,9 @@ async function refreshJobs() {
 }
 
 function warnUnsaved(event: BeforeUnloadEvent) {
-  if (dirty.value) event.preventDefault();
+  if (!editor.value?.hasUnsaved() && !editor.value?.hasPending()) return;
+  event.preventDefault();
+  event.returnValue = true;
 }
 
 onMounted(async () => {
@@ -479,7 +492,18 @@ p, h1, h2, figure { margin: 0; }
     .accountActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .codeField { display: grid; gap: 4px; margin-top: 8px; }
   }
-  .saveBar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .importReview {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+    padding: 12px;
+    max-width: 720px;
+    overflow-wrap: anywhere;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    h2 { font-size: 1rem; }
+    .importActions { display: flex; gap: 8px; }
+  }
   .emptyCanvas { padding: clamp(28px, 8vw, 96px) 18px; text-align: center; }
   .workArea {
     display: grid;
@@ -488,20 +512,6 @@ p, h1, h2, figure { margin: 0; }
     border: 1px solid var(--line);
     background: var(--paper);
 
-    .canvasArea {
-      min-width: 0;
-      height: min(78vh, 850px);
-      min-height: 500px;
-      background: radial-gradient(#9fb9af 1px, transparent 1px) 0 0 / 20px 20px #e9f1eb;
-
-      .vue-flow__node-default {
-        color: var(--ink);
-        background: var(--paper);
-        border: 1px solid #5f887d;
-        border-radius: 6px;
-        overflow-wrap: anywhere;
-      }
-    }
     .workflow {
       min-width: 0;
       border-left: 1px solid var(--line);
@@ -513,7 +523,7 @@ p, h1, h2, figure { margin: 0; }
         border-bottom: 1px solid var(--line);
 
         h2 { font-size: 1rem; }
-        label, figcaption, p { font-size: .88rem; overflow-wrap: anywhere; }
+        label, figcaption, p, li { font-size: .88rem; overflow-wrap: anywhere; }
         textarea { width: 100%; resize: vertical; }
         img, video { display: block; width: 100%; max-height: 250px; object-fit: contain; background: #e9f1eb; }
         figure { margin-top: 10px; }
@@ -522,10 +532,9 @@ p, h1, h2, figure { margin: 0; }
   }
   .notice { background: #ffefce; color: #663916; padding: 10px 14px; margin-top: 8px; }
 }
-@media (max-width: 720px) {
+@media (max-width: 980px) {
   .workspace .workArea {
     grid-template-columns: minmax(0, 1fr);
-    .canvasArea { height: 44vh; min-height: 290px; }
     .workflow { border-left: 0; border-top: 1px solid var(--line); }
   }
 }

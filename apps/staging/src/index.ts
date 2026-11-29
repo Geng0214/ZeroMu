@@ -4,7 +4,7 @@ import type { ErrorRequestHandler } from "express";
 import { dirname, resolve } from "node:path";
 import { mkdir, stat } from "@toonflow/file";
 import { z } from "zod";
-import { canvasSchema, mediaType, position } from "./pilotCanvas";
+import { canvasSchema, maxUploadBytes, mediaType, nodeMediaKind, normalNodeData, normalizeAssetPath, position } from "./pilotCanvas";
 import type { CanvasDocument, JobKind, JobView, ProjectView } from "./pilotCanvas";
 import { agnesReady, downloadResult, queryVideo, submitJob } from "./agnes";
 import { createAccounts } from "./accounts";
@@ -42,13 +42,25 @@ app.set("trust proxy", "loopback");
 
 type StoredProject = Pick<ProjectView, "id" | "name" | "revision"> & { canvas: string };
 const ownedProject = db.query<StoredProject, [string, string]>("SELECT id, name, revision, canvas FROM projects WHERE id = ? AND ownerId = ?");
+const projectAssets = db.query<ProjectView["assets"][number], [string]>("SELECT id, path, mime FROM assets WHERE project = ? ORDER BY rowid");
 
 function projectView(project: StoredProject): ProjectView {
   const { id, name, revision } = project;
   const { nodes, edges, viewport } = JSON.parse(project.canvas) as CanvasDocument;
+  const assets = projectAssets.all(id);
+  const byPath = new Map(assets.map(asset => [normalizeAssetPath(asset.path), asset]));
+  for (const node of nodes) {
+    if (node.type !== "remote-textNode") continue;
+    const data = normalNodeData(node.data);
+    if (typeof data.textSnapshot === "string" || typeof data.textPath !== "string" || !/\.(md|txt)$/i.test(data.textPath)) continue;
+    const textAsset = byPath.get(normalizeAssetPath(data.textPath));
+    if (!textAsset) continue;
+    const text = db.query<{ bytes: Uint8Array }, [string]>("SELECT bytes FROM assets WHERE id = ? AND length(bytes) <= 131072").get(textAsset.id);
+    if (text) node.data = { ...data, textSnapshot: new TextDecoder().decode(text.bytes) };
+  }
   return {
-    id, name, revision, canvas: { nodes, edges, viewport },
-    assets: db.query<ProjectView["assets"][number], [string]>("SELECT id, path, mime FROM assets WHERE project = ? ORDER BY rowid").all(id),
+    id, name, revision, canvas: { toonflowCanvas: true, nodes, edges, viewport },
+    assets,
     jobs: db.query<JobView, [string]>("SELECT id, kind, state, prompt, message, assetId FROM jobs WHERE project = ? ORDER BY rowid").all(id),
   };
 }
@@ -89,10 +101,14 @@ app.post("/api/projects", express.json({ limit: "30mb", inflate: false }), (req,
   if (!parsed.success) return res.status(400).json({ message: "画布无效。请用零幕画布库导出的 JSON 文件重试" });
   const { name, canvas: { bundledAssets, ...canvas } } = parsed.data;
   const id = crypto.randomUUID();
-  const assets = bundledAssets.map(asset => {
+  const assets = (bundledAssets ?? []).map(asset => {
     const bytes = Buffer.from(asset.base64, "base64");
-    return { path: asset.path.replaceAll("\\", "/"), bytes, mime: mediaType(bytes) };
+    return { path: normalizeAssetPath(asset.path), bytes, mime: mediaType(bytes) };
   });
+  for (const node of canvas.nodes) {
+    const data = normalNodeData(node.data);
+    if (nodeMediaKind(node.type)) delete data.stagingAssetId;
+  }
   if (assets.reduce((sum, asset) => sum + asset.bytes.length, 0) > 20 * 1024 * 1024) {
     return res.status(413).json({ message: "预发布每张画布最多导入 20 MB 媒体" });
   }
@@ -116,28 +132,75 @@ app.get("/api/projects/:id", (req, res) => {
   res.json(projectView(project));
 });
 
-const projectUpdate = z.object({
+const projectRevision = z.object({
   name: projectName,
   revision: z.number().int().nonnegative(),
-  positions: z.array(z.object({ id: z.string().min(1).max(200), position })).max(500),
 });
-app.put("/api/projects/:id", express.json({ limit: "200kb" }), (req, res) => {
+const projectUpdate = z.union([projectRevision.extend({
+  canvas: canvasSchema.refine(value => !value.bundledAssets?.length),
+}), projectRevision.extend({
+  positions: z.array(z.object({ id: z.string().min(1).max(200), position })).max(500),
+})]);
+app.put("/api/projects/:id", express.json({ limit: "30mb", inflate: false }), (req, res) => {
   const project = ownedProject.get(req.params.id, res.locals.accountId);
   if (!project) return res.status(404).json({ message: "找不到画布" });
   const input = projectUpdate.safeParse(req.body);
   if (!input.success) return res.status(400).json({ message: "画布保存数据无效" });
-  const { name, revision, positions } = input.data;
+  const { name, revision } = input.data;
   if (revision !== project.revision) return res.status(409).json({ message: "画布已在别处更新。请保留当前修改并重新打开画布" });
   const canvas = JSON.parse(project.canvas) as CanvasDocument;
-  const positionsById = new Map(positions.map(item => [item.id, item.position]));
-  if (positionsById.size !== positions.length || canvas.nodes.length !== positions.length ||
-    canvas.nodes.some(node => !positionsById.has(node.id))) {
-    return res.status(400).json({ message: "节点与已保存的画布不一致" });
+  if ("canvas" in input.data) {
+    const updated = input.data.canvas;
+    const media = new Map(projectAssets.all(project.id).map(asset => [asset.id, asset.mime]));
+    for (const node of updated.nodes) {
+      const kind = nodeMediaKind(node.type);
+      const id = normalNodeData(node.data).stagingAssetId;
+      if (kind && id !== undefined && (typeof id !== "string" || !media.get(id)?.startsWith(`${kind}/`))) {
+        return res.status(400).json({ message: "节点素材必须属于当前画布且类型匹配" });
+      }
+    }
+    Object.assign(canvas, { nodes: updated.nodes, edges: updated.edges, viewport: updated.viewport });
+  } else {
+    const { positions } = input.data;
+    const positionsById = new Map(positions.map(item => [item.id, item.position]));
+    if (positionsById.size !== positions.length || canvas.nodes.length !== positions.length ||
+      canvas.nodes.some(node => !positionsById.has(node.id))) {
+      return res.status(400).json({ message: "节点与已保存的画布不一致" });
+    }
+    for (const node of canvas.nodes) node.position = positionsById.get(node.id)!;
   }
-  for (const node of canvas.nodes) node.position = positionsById.get(node.id)!;
-  db.query("UPDATE projects SET name = ?, canvas = ?, revision = revision + 1 WHERE id = ? AND ownerId = ?")
-    .run(name, JSON.stringify(canvas), project.id, res.locals.accountId);
+  const saved = db.query("UPDATE projects SET name = ?, canvas = ?, revision = revision + 1 WHERE id = ? AND ownerId = ? AND revision = ?")
+    .run(name, JSON.stringify(canvas), project.id, res.locals.accountId, revision);
+  if (!saved.changes) return res.status(409).json({ message: "画布已在别处更新。请保留当前修改并重新打开画布" });
   res.json(projectView(ownedProject.get(project.id, res.locals.accountId)!));
+});
+
+const uploadName = z.string().trim().min(1).max(180).regex(/^[^/\\\x00-\x1f]+$/);
+app.post("/api/projects/:id/assets", (req, res, next) => {
+  if (!ownedProject.get(req.params.id, res.locals.accountId)) return res.sendStatus(404);
+  next();
+}, express.raw({ type: "application/octet-stream", limit: maxUploadBytes, inflate: false }), (req, res) => {
+  const projectId = req.params.id;
+  const name = uploadName.safeParse(req.query.name);
+  if (!name.success || !Buffer.isBuffer(req.body) || !req.body.length) {
+    return res.status(400).json({ message: "请选择一份有效的图片或视频文件" });
+  }
+  const mime = mediaType(req.body);
+  if (!mime) return res.status(415).json({ message: "支持 PNG、JPEG、WebP、MP4 和 WebM" });
+  const kind = req.query.kind;
+  if ((kind !== "image" && kind !== "video") || !mime.startsWith(`${kind}/`)) {
+    return res.status(415).json({ message: "文件类型与选中的节点不匹配" });
+  }
+  const asset = db.transaction(() => {
+    const usage = db.query<{ bytes: number; count: number }, [string]>("SELECT COALESCE(SUM(length(bytes)), 0) AS bytes, COUNT(*) AS count FROM assets WHERE project = ?").get(projectId)!;
+    if (usage.count >= 200 || usage.bytes + req.body.length > 100 * 1024 * 1024) return;
+    const id = crypto.randomUUID();
+    const path = `uploads/${id}/${name.data}`;
+    db.query("INSERT INTO assets VALUES (?, ?, ?, ?, ?)").run(id, projectId, path, mime, req.body);
+    return { id, path, mime };
+  })();
+  if (!asset) return res.status(409).json({ message: "画布素材已达到 100 MB 或 200 份的上限" });
+  res.status(201).json(asset);
 });
 
 app.get("/api/assets/:id", (req, res) => {
@@ -242,7 +305,7 @@ app.use("/api", (_req, res) => res.sendStatus(404));
 app.use(express.static(root));
 const handleError: ErrorRequestHandler = (cause, _req, res, _next) => {
   if (res.headersSent) return _next(cause);
-  if (cause?.status === 413) res.status(413).json({ message: "导入文件超过体积限制" });
+  if (cause?.status === 413) res.status(413).json({ message: "文件或画布超过体积限制" });
   else if (cause?.status === 400) res.status(400).json({ message: "请求格式无效" });
   else {
     console.error("预发布请求处理失败");
