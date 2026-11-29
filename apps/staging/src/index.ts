@@ -7,7 +7,7 @@ import { mkdir, stat } from "@toonflow/file";
 import { z } from "zod";
 import { canvasSchema, mediaType } from "./pilotCanvas";
 import type { CanvasDocument, JobKind, JobView, ProjectView } from "./pilotCanvas";
-import { downloadResult, queryJob, studioReady, submitJob } from "./modelStudio";
+import { agnesReady, downloadResult, queryVideo, submitJob } from "./agnes";
 
 const port = Number(process.env.PORT ?? 5181);
 const origin = new URL(process.env.ZEROMU_STAGING_ORIGIN ?? process.env.RENDER_EXTERNAL_URL ?? `http://127.0.0.1:${port}`);
@@ -33,6 +33,7 @@ db.exec(`
     id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id), kind TEXT NOT NULL, state TEXT NOT NULL, prompt TEXT NOT NULL,
     message TEXT, assetId TEXT REFERENCES assets(id), providerId TEXT, created INTEGER NOT NULL, UNIQUE(project, kind)
   );
+  CREATE TABLE IF NOT EXISTS providerImages (job TEXT PRIMARY KEY REFERENCES jobs(id), url TEXT NOT NULL);
 `);
 
 const passwordHash = await Bun.password.hash(passphrase);
@@ -112,7 +113,7 @@ app.post("/api/logout", (req, res) => {
   res.clearCookie(cookieName, cookieOptions).json({ ok: true });
 });
 app.get("/api/projects", (_req, res) => {
-  res.json({ projects: db.query("SELECT id, name FROM projects ORDER BY created DESC").all(), studioReady });
+  res.json({ projects: db.query("SELECT id, name FROM projects ORDER BY created DESC").all(), agnesReady });
 });
 
 app.post("/api/projects", express.json({ limit: "30mb", inflate: false }), (req, res) => {
@@ -163,7 +164,7 @@ app.get("/api/assets/:id", (req, res) => {
 app.post("/api/projects/:id/jobs", express.json({ limit: "8kb" }), (req, res) => {
   const input = z.object({ kind: z.enum(["image", "video"]), prompt: z.string().trim().min(1).max(1800) }).safeParse(req.body);
   if (!input.success) return res.status(400).json({ message: "请输入 1–1800 字的提示词" });
-  if (!studioReady) return res.status(503).json({ message: "服务器尚未配置百炼业务空间和 API Key" });
+  if (!agnesReady) return res.status(503).json({ message: "服务器尚未配置 Agnes API 密钥" });
   const id = req.params.id;
   if (!db.query("SELECT 1 FROM projects WHERE id = ?").get(id)) return res.status(404).json({ message: "找不到画布" });
   const { kind, prompt } = input.data;
@@ -182,8 +183,8 @@ db.query("UPDATE jobs SET state = 'unknown', message = '服务在提交时重启
 
 async function advance(job: WorkerJob) {
   if (job.state === "queued") {
-    const reference = job.kind === "video" ? db.query<{ bytes: Uint8Array }, [string]>(`
-      SELECT assets.bytes FROM jobs JOIN assets ON assets.id = jobs.assetId
+    const reference = job.kind === "video" ? db.query<{ url: string }, [string]>(`
+      SELECT providerImages.url FROM jobs JOIN providerImages ON providerImages.job = jobs.id
       WHERE jobs.project = ? AND jobs.kind = 'image' AND jobs.state = 'complete'`).get(job.project) : undefined;
     if (job.kind === "video" && !reference) {
       setState.run("failed", "找不到已保存的首帧图片", job.id);
@@ -191,26 +192,35 @@ async function advance(job: WorkerJob) {
     }
     setState.run("submitting", null, job.id);
     try {
-      const result = await submitJob(job.kind, job.prompt, reference ? Buffer.from(reference.bytes) : undefined);
+      const result = await submitJob(job.kind, job.prompt, reference?.url);
       if (result.id) db.query("UPDATE jobs SET state = 'running', providerId = ? WHERE id = ?").run(result.id, job.id);
-      else setState.run("failed", result.message ?? "百炼拒绝任务", job.id);
+      else if (result.url) {
+        const url = result.url;
+        db.transaction(() => {
+          db.query("INSERT INTO providerImages (job, url) VALUES (?, ?)").run(job.id, url);
+          setState.run("running", null, job.id);
+        })();
+      } else setState.run("failed", result.message ?? "Agnes 拒绝任务", job.id);
     } catch {
-      setState.run("unknown", "未能确认百炼是否接单，请先核对账单和任务记录", job.id);
+      setState.run("unknown", "未能确认 Agnes 是否接单，请先核对账单和任务记录", job.id);
     }
     return;
   }
-  if (!job.providerId || Date.now() - job.created > 2 * 60 * 60 * 1000) {
+  if ((job.kind === "video" && !job.providerId) || Date.now() - job.created > 2 * 60 * 60 * 1000) {
     setState.run("unknown", "超过预发布查询时限，请按原任务核对", job.id);
     return;
   }
   try {
-    const result = await queryJob(job.providerId, job.kind);
+    const result: { url?: string; message?: string } = job.kind === "image"
+      ? { url: db.query<{ url: string }, [string]>("SELECT url FROM providerImages WHERE job = ?").get(job.id)?.url }
+      : await queryVideo(job.providerId!);
     if (result.message) setState.run("failed", result.message, job.id);
     if (!result.url) return;
     const { bytes, mime } = await downloadResult(result.url, job.kind);
     db.transaction(() => {
       const assetId = crypto.randomUUID();
-      db.query("INSERT INTO assets VALUES (?, ?, ?, ?, ?)").run(assetId, job.project, job.kind === "image" ? "生成图片.png" : "生成视频.mp4", mime, bytes);
+      const suffix = mime.split("/")[1];
+      db.query("INSERT INTO assets VALUES (?, ?, ?, ?, ?)").run(assetId, job.project, `${job.kind === "image" ? "生成图片" : "生成视频"}.${suffix}`, mime, bytes);
       db.query("UPDATE jobs SET state = 'complete', message = NULL, assetId = ? WHERE id = ?").run(assetId, job.id);
     })();
   } catch {
@@ -220,7 +230,7 @@ async function advance(job: WorkerJob) {
 
 let working = false;
 async function work() {
-  if (working || !studioReady) return;
+  if (working || !agnesReady) return;
   working = true;
   try {
     const jobs = db.query<WorkerJob, []>("SELECT * FROM jobs WHERE state IN ('queued', 'running') ORDER BY created").all();

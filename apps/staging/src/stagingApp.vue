@@ -42,12 +42,12 @@
         />
       </section>
       <aside class="workflow">
-        <p v-if="!studioReady" class="notice">待配置百炼业务空间和 API Key，配置后即可提交真实任务。</p>
+        <p v-if="!agnesReady" class="notice">待配置 Agnes API 密钥，配置后即可提交真实任务。</p>
         <form class="step" @submit.prevent="generate('image')">
           <h2>1. 文生图</h2>
           <label for="imagePrompt">图片提示词</label>
           <textarea id="imagePrompt" v-model="imagePrompt" rows="3" maxlength="1800" :disabled="!!imageJob" required />
-          <button :disabled="busy || !studioReady || !!imageJob || !imagePrompt.trim()" type="submit">生成图片</button>
+          <button :disabled="busy || !agnesReady || !!imageJob || !imagePrompt.trim()" type="submit">生成图片</button>
           <p v-if="imageJob" role="status">{{ stateLabels[imageJob.state] }}{{ imageJob.message ? `。 ${imageJob.message}` : "" }}</p>
           <img v-if="imageJob?.assetId" :src="assetUrl(imageJob.assetId)" alt="已保存的生成图，也是下一步的视频首帧" />
         </form>
@@ -55,7 +55,7 @@
           <h2>2. 用这张图生成视频</h2>
           <label for="videoPrompt">视频动作提示词</label>
           <textarea id="videoPrompt" v-model="videoPrompt" rows="3" maxlength="1800" :disabled="!!videoJob" required />
-          <button :disabled="busy || !studioReady || imageJob?.state !== 'complete' || !!videoJob || !videoPrompt.trim()" type="submit">生成 5 秒视频</button>
+          <button :disabled="busy || !agnesReady || imageJob?.state !== 'complete' || !!videoJob || !videoPrompt.trim()" type="submit">生成 5 秒视频</button>
           <p v-if="videoJob" role="status">{{ stateLabels[videoJob.state] }}{{ videoJob.message ? `。 ${videoJob.message}` : "" }}</p>
           <video v-if="videoJob?.assetId" :src="assetUrl(videoJob.assetId)" controls playsinline preload="metadata" />
         </form>
@@ -82,7 +82,7 @@ import { VueFlow } from "@vue-flow/core";
 import type { JobKind, JobState, ProjectView } from "./pilotCanvas";
 
 const signedIn = ref(false);
-const studioReady = ref(false);
+const agnesReady = ref(false);
 const busy = ref(false);
 const notice = ref("");
 const password = ref("");
@@ -128,9 +128,9 @@ async function run(action: () => Promise<void>) {
 }
 
 async function loadProjects() {
-  const result = await request<{ projects: typeof projects.value; studioReady: boolean }>("/projects");
+  const result = await request<{ projects: typeof projects.value; agnesReady: boolean }>("/projects");
   projects.value = result.projects;
-  studioReady.value = result.studioReady;
+  agnesReady.value = result.agnesReady;
   signedIn.value = true;
   const selected = new URLSearchParams(location.search).get("canvas");
   const id = result.projects.find(item => item.id === selected)?.id ?? result.projects[0]?.id;
