@@ -12,6 +12,8 @@ import { createGeneration, generationRequest, reviewRequest } from "./generation
 import { shareSelection } from "./shareSnapshot";
 import { createShares } from "./shares";
 import { createOperations } from "./operations";
+import { initializeProjectLifecycle } from "../ops/projectData";
+import { createProjectLifecycle } from "./projectLifecycle";
 
 const port = Number(process.env.PORT ?? 5181);
 const origin = new URL(process.env.ZEROMU_STAGING_ORIGIN ?? process.env.RENDER_EXTERNAL_URL ?? `http://127.0.0.1:${port}`);
@@ -29,6 +31,7 @@ const db = new Database(dataPath, { strict: true });
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
+  PRAGMA secure_delete = ON;
   CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, canvas TEXT NOT NULL, created INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS assets (id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id), path TEXT NOT NULL, mime TEXT NOT NULL, bytes BLOB NOT NULL);
@@ -39,15 +42,19 @@ db.exec(`
 `);
 
 const accounts = await createAccounts(db, secure, process.env.ZEROMU_STAGING_PASSWORD);
+initializeProjectLifecycle(db);
 const operations = createOperations(db, dirname(dataPath));
 const generation = createGeneration(db, origin, operations.paused);
 const shares = createShares(db);
+const lifecycle = createProjectLifecycle(db, shares.revoke);
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 
 type StoredProject = Pick<ProjectView, "id" | "name" | "revision"> & { canvas: string; ownerId: string };
-const ownedProject = db.query<StoredProject, [string, string]>("SELECT id, name, revision, canvas, ownerId FROM projects WHERE id = ? AND ownerId = ?");
+const ownedProject = db.query<StoredProject, [string, string]>(
+  "SELECT id, name, revision, canvas, ownerId FROM projects WHERE id = ? AND ownerId = ? AND deletedAt IS NULL",
+);
 const projectAssets = db.query<ProjectView["assets"][number], [string]>("SELECT id, path, mime FROM assets WHERE project = ? ORDER BY rowid");
 
 function projectView(project: StoredProject): ProjectView {
@@ -120,7 +127,7 @@ app.use("/api", (req, res, next) => {
 app.use("/api", accounts);
 
 app.get("/api/projects", (_req, res) => {
-  const projects = db.query("SELECT id, name FROM projects WHERE ownerId = ? ORDER BY created DESC").all(res.locals.accountId);
+  const projects = db.query("SELECT id, name FROM projects WHERE ownerId = ? AND deletedAt IS NULL ORDER BY created DESC").all(res.locals.accountId);
   res.json({ projects, agnesReady, generationPaused: operations.paused(), account: res.locals.account });
 });
 
@@ -142,16 +149,15 @@ app.post("/api/projects", express.json({ limit: "30mb", inflate: false }), (req,
     return res.status(413).json({ message: "预发布每张画布最多导入 20 MB 媒体" });
   }
   const accountId = res.locals.accountId;
-  const imported = db.transaction(() => {
-    const count = db.query<{ count: number }, [string]>("SELECT COUNT(*) AS count FROM projects WHERE ownerId = ?").get(accountId)!.count;
-    if (count >= 5) return false;
+  const blocked = db.transaction(() => {
+    const limit = lifecycle.createLimit(accountId);
+    if (limit) return limit;
     db.query("INSERT INTO projects (id, name, canvas, created, ownerId) VALUES (?, ?, ?, ?, ?)").run(id, name, JSON.stringify(canvas), Date.now(), accountId);
     for (const asset of assets) {
       db.query("INSERT INTO assets VALUES (?, ?, ?, ?, ?)").run(crypto.randomUUID(), id, asset.path, asset.mime ?? "application/octet-stream", asset.bytes);
     }
-    return true;
   })();
-  if (!imported) return res.status(409).json({ message: "当前预发布工作台已达到 5 张画布上限" });
+  if (blocked) return res.status(409).json({ message: blocked });
   res.status(201).json(projectView(ownedProject.get(id, accountId)!));
 });
 
@@ -159,6 +165,31 @@ app.get("/api/projects/:id", (req, res) => {
   const project = ownedProject.get(req.params.id, res.locals.accountId);
   if (!project) return res.status(404).json({ message: "找不到画布" });
   res.json(projectView(project));
+});
+
+app.delete("/api/projects/:id", (req, res) => {
+  const blocked = lifecycle.trash(req.params.id, res.locals.accountId);
+  if (blocked === "missing") return res.sendStatus(404);
+  if (blocked) return res.status(409).json({ message: blocked });
+  res.json({ ok: true });
+});
+
+app.get("/api/projectTrash", (_req, res) => {
+  res.json({ projects: lifecycle.trashList(res.locals.accountId) });
+});
+
+app.post("/api/projectTrash/:id/restore", (req, res) => {
+  const blocked = lifecycle.restore(req.params.id, res.locals.accountId);
+  if (blocked === "missing") return res.sendStatus(404);
+  if (blocked) return res.status(409).json({ message: blocked });
+  res.json({ ok: true });
+});
+
+app.delete("/api/projectTrash/:id", (req, res) => {
+  const blocked = lifecycle.purge(req.params.id, res.locals.accountId);
+  if (blocked === "missing") return res.sendStatus(404);
+  if (blocked) return res.status(409).json({ message: blocked });
+  res.json({ ok: true });
 });
 
 app.get("/api/projects/:id/share", (req, res) => {
@@ -234,6 +265,7 @@ app.post("/api/projects/:id/assets", (req, res, next) => {
   next();
 }, express.raw({ type: "application/octet-stream", limit: maxUploadBytes, inflate: false }), (req, res) => {
   const projectId = req.params.id;
+  if (!ownedProject.get(projectId, res.locals.accountId)) return res.sendStatus(404);
   const name = uploadName.safeParse(req.query.name);
   if (!name.success || !Buffer.isBuffer(req.body) || !req.body.length) {
     return res.status(400).json({ message: "请选择一份有效的图片或视频文件" });
@@ -271,7 +303,7 @@ function sendAsset(req: Request, res: Response, asset: { mime: string; bytes: Ui
 app.get("/api/assets/:id", (req, res) => {
   const asset = db.query<{ mime: string; bytes: Uint8Array }, [string, string]>(`
     SELECT assets.mime, assets.bytes FROM assets JOIN projects ON assets.project = projects.id
-    WHERE assets.id = ? AND projects.ownerId = ?
+    WHERE assets.id = ? AND projects.ownerId = ? AND projects.deletedAt IS NULL
   `).get(req.params.id, res.locals.accountId);
   if (!asset || asset.mime === "application/octet-stream") return res.sendStatus(404);
   sendAsset(req, res, asset);

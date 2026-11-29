@@ -47,9 +47,21 @@
       <div class="projectActions">
         <button :disabled="busy" type="button" @click="createCanvas">新建画布</button>
         <button :disabled="busy" type="button" @click="importInput?.click()">导入零幕画布</button>
+        <button v-if="project" class="secondary" :disabled="busy" type="button" @click="trashProject">移入回收站</button>
       </div>
       <input ref="importInput" hidden type="file" accept=".json,application/json" @change="importCanvas" />
     </div>
+    <details class="trashPanel" @toggle="openTrash">
+      <summary>画布回收站</summary>
+      <p v-if="trashItems?.length === 0">回收站为空。</p>
+      <ul v-else-if="trashItems?.length">
+        <li v-for="item in trashItems" :key="item.id">
+          <span>{{ item.name }}</span>
+          <button class="secondary" :disabled="busy" type="button" @click="restoreProject(item.id)">恢复</button>
+          <button class="danger" :disabled="busy" type="button" @click="purgeProject(item)">永久删除</button>
+        </li>
+      </ul>
+    </details>
     <details v-if="account.canInvite || account.canGetRecoveryCode" class="accountTools">
       <summary>账户管理</summary>
       <div class="accountActions">
@@ -122,6 +134,14 @@
       <p>新建画布，或从桌面零幕的画布库导入已导出的 JSON。</p>
     </section>
   </main>
+  <footer class="dataNotice">
+    <details>
+      <summary>画布与素材的数据说明</summary>
+      <p>画布和素材默认仅账号内可见。发布分享时，持有链接的人可查看你选择公开的内容。画布移入回收站后，已有分享链接立即失效。</p>
+      <p>发起 AI 生成时，节点提示词和连到生成节点的文本会发送给 Agnes。图生视频还会向 Agnes 提供所选首帧的临时访问链接。</p>
+      <p>永久删除会清除预发布数据库中的画布内容和素材。站内备份滚动保留 30 天，已生成的站外加密备份由运维保管。站点会保留删除记录和用于核对账单的任务记录。</p>
+    </details>
+  </footer>
 </template>
 
 <script setup lang="ts">
@@ -133,6 +153,7 @@ import { activeJobStates, canvasSchema, generationLabels, inspectCanvas, quotaUs
 import type { CanvasDocument, GenerationQuota, JobRequest, JobReview, ProjectUpdate, ProjectView } from "./pilotCanvas";
 import type { ShareSelection, ShareView } from "./shareSnapshot";
 import type { OperationsSummary } from "./operations";
+import type { TrashedProject } from "./projectLifecycle";
 
 type AuthMode = "login" | "register" | "recover";
 type AccountView = { username: string; canInvite: boolean; canGetRecoveryCode: boolean };
@@ -150,6 +171,8 @@ const recoveryCode = ref("");
 const inviteCode = ref("");
 const projects = ref<Pick<ProjectView, "id" | "name">[]>([]);
 const project = ref<ProjectView>();
+const trashItems = ref<TrashedProject[]>();
+const trashOpen = ref(false);
 const editor = ref<InstanceType<typeof canvasEditor>>();
 const importInput = ref<HTMLInputElement>();
 const pendingImport = ref<{ name: string; canvas: CanvasDocument; report: ReturnType<typeof inspectCanvas> }>();
@@ -159,6 +182,7 @@ const mediaAssets = computed(() => project.value?.assets.filter(asset => (asset.
   !project.value?.jobs.some(job => job.assetId === asset.id)) ?? []);
 let refreshTimer: ReturnType<typeof setInterval>;
 let refreshing = false;
+let trashRequest = 0;
 
 function assetUrl(id: string) { return `/api/assets/${encodeURIComponent(id)}`; }
 
@@ -166,6 +190,9 @@ function clearWorkspace() {
   account.value = undefined;
   project.value = undefined;
   projects.value = [];
+  trashItems.value = undefined;
+  trashOpen.value = false;
+  trashRequest++;
   agnesReady.value = false;
   generationPaused.value = false;
   pendingImport.value = undefined;
@@ -195,21 +222,23 @@ async function run(action: () => Promise<void>) {
   finally { busy.value = false; }
 }
 
-async function loadProjects() {
+async function loadProjects(preserveOpen = false) {
   const result = await request<{ projects: typeof projects.value; agnesReady: boolean; generationPaused: boolean; account: AccountView }>("/projects");
   projects.value = result.projects;
   agnesReady.value = result.agnesReady;
   generationPaused.value = result.generationPaused;
   account.value = result.account;
+  if (preserveOpen && project.value && result.projects.some(item => item.id === project.value?.id)) return;
   const selected = new URLSearchParams(location.search).get("canvas");
   const id = result.projects.find(item => item.id === selected)?.id ?? result.projects[0]?.id;
-  if (id) showProject(await request<ProjectView>(`/projects/${id}`));
+  showProject(id ? await request<ProjectView>(`/projects/${id}`) : undefined);
 }
 
-function showProject(value: ProjectView) {
+function showProject(value: ProjectView | undefined) {
   project.value = value;
   const url = new URL(location.href);
-  url.searchParams.set("canvas", value.id);
+  if (value) url.searchParams.set("canvas", value.id);
+  else url.searchParams.delete("canvas");
   history.replaceState(null, "", url);
 }
 
@@ -281,6 +310,47 @@ async function openProject(event: Event) {
   select.value = project.value?.id ?? "";
   if (!canLeave()) return;
   await run(async () => showProject(await request<ProjectView>(`/projects/${encodeURIComponent(id)}`)));
+}
+
+async function loadTrash() {
+  const current = ++trashRequest;
+  const result = await request<{ projects: TrashedProject[] }>("/projectTrash");
+  if (current === trashRequest) trashItems.value = result.projects;
+}
+
+async function openTrash(event: Event) {
+  trashOpen.value = (event.currentTarget as HTMLDetailsElement).open;
+  if (!trashOpen.value || !account.value) return;
+  try { await loadTrash(); }
+  catch (error) { notice.value = error instanceof Error ? error.message : "无法打开回收站"; }
+}
+
+function trashProject() {
+  const current = project.value;
+  if (!current || !canLeave() || !window.confirm(`将「${current.name}」移入回收站？你可以恢复画布，已有的分享链接会立即失效。`)) return;
+  return run(async () => {
+    await request(`/projects/${current.id}`, undefined, "DELETE");
+    projects.value = projects.value.filter(item => item.id !== current.id);
+    showProject(undefined);
+    if (trashOpen.value) await loadTrash();
+    await loadProjects();
+  });
+}
+
+function restoreProject(id: string) {
+  return run(async () => {
+    await request(`/projectTrash/${id}/restore`, {}, "POST");
+    await loadTrash();
+    await loadProjects(true);
+  });
+}
+
+function purgeProject(item: TrashedProject) {
+  if (!window.confirm(`永久删除「${item.name}」及其素材？完成后无法从回收站恢复。`)) return;
+  return run(async () => {
+    await request(`/projectTrash/${item.id}`, undefined, "DELETE");
+    await loadTrash();
+  });
 }
 
 async function addProject(name: string, canvas: object) {
@@ -451,6 +521,7 @@ button {
   padding: 7px 14px;
 }
 button:disabled { opacity: .5; cursor: default; }
+button.secondary { color: var(--primary); border-color: var(--line); background: var(--paper); }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible {
   outline: 2px solid #08796c;
   outline-offset: 3px;
@@ -464,6 +535,15 @@ input, textarea, select {
   min-width: 0;
 }
 p, h1, h2, figure { margin: 0; }
+.dataNotice {
+  margin: 0 auto;
+  max-width: 1700px;
+  padding: 4px clamp(12px, 3.2vw, 48px) 24px;
+  font-size: .88rem;
+
+  summary { cursor: pointer; }
+  p { margin-top: 6px; max-width: 72ch; }
+}
 .topBar {
   display: flex;
   align-items: center;
@@ -521,7 +601,7 @@ p, h1, h2, figure { margin: 0; }
     }
     .projectActions { display: flex; flex-wrap: wrap; gap: 8px; }
   }
-  .accountTools {
+  .accountTools, .trashPanel {
     margin-top: 12px;
     width: min(100%, 520px);
     padding: 8px 12px;
@@ -531,6 +611,20 @@ p, h1, h2, figure { margin: 0; }
     summary { cursor: pointer; }
     .accountActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .codeField { display: grid; gap: 4px; margin-top: 8px; }
+  }
+  .trashPanel {
+    p, ul { margin: 8px 0 0; }
+    ul { list-style: none; padding: 0; }
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 0;
+
+      span { flex: 1 1 160px; overflow-wrap: anywhere; }
+    }
+    .danger { color: #842c22; border-color: #d4a89f; background: var(--paper); }
   }
   .importReview {
     display: grid;

@@ -22,17 +22,20 @@ export function createShares(db: Database) {
   `);
   const byProject = db.query<ShareRow, [string]>("SELECT token, published, sourceRevision, snapshot FROM canvasShares WHERE project = ?");
   const byToken = db.query<ShareRow, [string]>(`
-    SELECT token, published, sourceRevision, snapshot FROM canvasShares WHERE token = ?
+    SELECT token, published, sourceRevision, snapshot FROM canvasShares JOIN projects ON projects.id = canvasShares.project
+    WHERE token = ? AND projects.deletedAt IS NULL
       AND NOT EXISTS (SELECT 1 FROM shareRevocations WHERE shareRevocations.token = canvasShares.token)
   `);
   const active = db.query<{ active: number }, [string]>(`
-    SELECT 1 AS active FROM canvasShares WHERE token = ?
+    SELECT 1 AS active FROM canvasShares JOIN projects ON projects.id = canvasShares.project
+    WHERE token = ? AND projects.deletedAt IS NULL
       AND NOT EXISTS (SELECT 1 FROM shareRevocations WHERE shareRevocations.token = canvasShares.token)
   `);
   const selectedAssets = db.query(`SELECT assets.mime, assets.bytes
     FROM canvasShares JOIN sharedAssets ON sharedAssets.project = canvasShares.project
     JOIN assets ON assets.id = sharedAssets.asset AND assets.project = canvasShares.project
-    WHERE canvasShares.token = ? AND assets.id = ?
+    JOIN projects ON projects.id = canvasShares.project
+    WHERE canvasShares.token = ? AND assets.id = ? AND projects.deletedAt IS NULL
       AND NOT EXISTS (SELECT 1 FROM shareRevocations WHERE shareRevocations.token = canvasShares.token)
   `);
 

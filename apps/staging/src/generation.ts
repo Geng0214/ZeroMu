@@ -167,6 +167,7 @@ export function createGeneration(db: Database, origin: URL, paused: () => boolea
     if (!/^[a-f0-9]{64}$/.test(token)) return;
     return db.query<{ mime: string; bytes: Uint8Array }, [string, number]>(`
       SELECT assets.mime, assets.bytes FROM jobs JOIN assets ON assets.id = jobs.sourceAssetId AND assets.project = jobs.project
+      JOIN projects ON projects.id = jobs.project AND projects.deletedAt IS NULL
       WHERE jobs.frameToken = ? AND jobs.frameExpires > ? AND ${frameMime}
         AND jobs.state IN ('submitting','running','saving','unknown')
     `).get(token, Date.now());
@@ -176,7 +177,7 @@ export function createGeneration(db: Database, origin: URL, paused: () => boolea
     return db.query<Omit<JobReview, "canResume"> & { canResume: number }, []>(`
       SELECT ${jobFields.split(", ").map(field => "jobs." + field).join(", ")}, projects.name AS projectName,
         accounts.username, jobs.providerId,
-        EXISTS(SELECT 1 FROM jobResults WHERE job = jobs.id) AS canResume
+        projects.deletedAt IS NULL AND EXISTS(SELECT 1 FROM jobResults WHERE job = jobs.id) AS canResume
       FROM jobs JOIN projects ON projects.id = jobs.project JOIN accounts ON accounts.id = projects.ownerId
       WHERE jobs.state = 'unknown' OR (jobs.state IN ('complete','failed','cancelled') AND jobs.chargeState IN ('held','estimated'))
       ORDER BY (jobs.state = 'unknown') DESC, jobs.updated DESC LIMIT 100
@@ -186,6 +187,10 @@ export function createGeneration(db: Database, origin: URL, paused: () => boolea
   const review = db.transaction((id: string, reviewer: string, input: ReviewInput): Outcome => {
     const job = jobById.get(id);
     if (!job) return { status: 404, message: "找不到任务" };
+    if ((input.action === "retryResult" || input.action === "resumeVideo") &&
+      db.query("SELECT 1 FROM projects WHERE id = ? AND deletedAt IS NOT NULL").get(job.project)) {
+      return { status: 409, message: "请先将画布从回收站恢复，再取回生成结果" };
+    }
     if (input.action === "retryResult") {
       if (job.state !== "unknown" || !resultUrl.get(id)) return { status: 409, message: "当前没有可重取的结果地址" };
       db.query("UPDATE jobs SET retries = 0 WHERE id = ?").run(id);
@@ -302,8 +307,9 @@ export function createGeneration(db: Database, origin: URL, paused: () => boolea
     if (working || !agnesReady) return;
     working = true;
     try {
-      const job = db.query<JobRow, [number]>(`SELECT * FROM jobs WHERE state IN ('queued','running','saving')
-        AND nextRun <= ? ORDER BY nextRun, rowid LIMIT 1`).get(Date.now());
+      const job = db.query<JobRow, [number]>(`SELECT jobs.* FROM jobs JOIN projects ON projects.id = jobs.project
+        WHERE jobs.state IN ('queued','running','saving') AND projects.deletedAt IS NULL
+          AND nextRun <= ? ORDER BY nextRun, jobs.rowid LIMIT 1`).get(Date.now());
       if (job) await advance(job);
     } catch { console.error("预发布任务处理失败"); }
     finally { working = false; }

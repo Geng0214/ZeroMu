@@ -1,6 +1,8 @@
 import { Database } from "bun:sqlite";
 import { constants, copyFile, link, mkdir, mkdtemp, readdir, rm, stat, unlink } from "@toonflow/file";
 import { dirname, join, resolve } from "node:path";
+import { initializeProjectLifecycle, purgeProjectContent } from "./projectData";
+import type { ProjectDeletion } from "./projectData";
 
 const retentionMs = 30 * 24 * 60 * 60_000;
 const snapshotPattern = /^stage-\d{8}T\d{6}Z-[a-f0-9]{8}\.sqlite$/;
@@ -49,16 +51,21 @@ async function backup(source: string, directory: string) {
 async function restore(source: string, target: string, currentPath?: string) {
   if (source === target || target === currentPath) throw new Error("恢复只允许写入新的隔离数据库文件");
   withDb(source, true, check);
-  const latest = currentPath ? withDb(currentPath, true, db => {
-    if (!hasTable(db, "canvasShares")) return;
-    return new Map(db.query<{ token: string; published: number }, []>("SELECT token, published FROM canvasShares").all()
-      .map(row => [row.token, row.published]));
-  }) : undefined;
+  const latest = currentPath ? withDb(currentPath, true, db => db.transaction(() => {
+    const knownShares = hasTable(db, "canvasShares")
+      ? new Map(db.query<{ token: string; published: number }, []>("SELECT token, published FROM canvasShares").all()
+        .map(row => [row.token, row.published]))
+      : new Map<string, number>();
+    const deletionColumns = new Set(db.query<{ name: string }, []>("PRAGMA table_info(projects)").all().map(column => column.name));
+    const projects = deletionColumns.has("deletedAt") && deletionColumns.has("purgedAt")
+      ? db.query<ProjectDeletion, []>("SELECT id, ownerId, deletedAt, purgedAt FROM projects").all() : [];
+    return { knownShares, projects };
+  })()) : undefined;
   await mkdir(dirname(target), { recursive: true, mode: 0o700 });
   await copyFile(source, target, constants.COPYFILE_EXCL);
   try {
     withDb(target, false, db => {
-      db.exec("PRAGMA foreign_keys = ON");
+      db.exec("PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON");
       db.transaction(() => {
         if (hasTable(db, "sessions")) db.exec("DELETE FROM sessions");
         if (hasTable(db, "accountSessions")) db.exec("DELETE FROM accountSessions");
@@ -71,15 +78,33 @@ async function restore(source: string, target: string, currentPath?: string) {
         if (hasTable(db, "canvasShares")) {
           const active = db.query<{ token: string; project: string; published: number }, []>("SELECT token, project, published FROM canvasShares").all();
           for (const row of active) {
-            if (latest?.get(row.token) === row.published) continue;
+            if (latest?.knownShares.get(row.token) === row.published) continue;
             db.query("INSERT OR IGNORE INTO shareRevocations VALUES (?, ?)").run(row.token, Date.now());
             db.query("DELETE FROM sharedAssets WHERE project = ?").run(row.project);
             db.query("DELETE FROM canvasShares WHERE project = ?").run(row.project);
           }
         }
+        if (latest?.projects.length) {
+          initializeProjectLifecycle(db);
+          const columns = new Set(db.query<{ name: string }, []>("PRAGMA table_info(projects)").all().map(column => column.name));
+          const ownerColumn = columns.has("ownerId") ? "ownerId" : "'owner' AS ownerId";
+          const backupProject = db.query<ProjectDeletion, [string]>(`SELECT id, ${ownerColumn}, deletedAt, purgedAt FROM projects WHERE id = ?`);
+          for (const current of latest.projects) {
+            const prior = backupProject.get(current.id);
+            if (!prior || prior.ownerId !== current.ownerId || prior.purgedAt !== null) continue;
+            if (current.purgedAt !== null && current.deletedAt !== null) {
+              purgeProjectContent(db, current.id, current.deletedAt, current.purgedAt);
+            } else if (prior.deletedAt !== current.deletedAt) {
+              const revision = columns.has("revision") ? ", revision = revision + 1" : "";
+              db.query(`UPDATE projects SET deletedAt = ?${revision} WHERE id = ?`).run(current.deletedAt, current.id);
+            }
+          }
+        }
         check(db);
       })();
     });
+    // 重写恢复文件，使旧快照的空闲页同样不携带已永久删除的内容。
+    withDb(target, false, db => db.exec("VACUUM"));
     return target;
   } catch (error) {
     await unlink(target);

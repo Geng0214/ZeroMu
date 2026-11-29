@@ -13,7 +13,7 @@ systemctl is-active zeromu-staging caddy zeromu-staging-backup.timer zeromu-stag
 journalctl -u zeromu-staging -u zeromu-staging-health -n 25 --no-pager
 ```
 
-AI 任务表迁移完成后，至少回滚到支持新任务表的版本。排队中、提交中和已获得供应商结果的任务使用不同状态。提交过程中发生中断的任务进入「待核对」。
+AI 任务表迁移完成后，只能回滚到支持新任务表的版本。已有画布删除记录时，发布脚本仅允许切换到支持回收站的版本。排队中、提交中和已获得供应商结果的任务使用不同状态。提交过程中发生中断的任务进入「待核对」。
 
 ## 监控与账单
 
@@ -32,7 +32,7 @@ sudo -u zeromu /usr/local/bin/bun /opt/zeromu-releases/ops/backupDb.ts verify "$
 sudo -u zeromu /usr/local/bin/bun /opt/zeromu-releases/ops/backupDb.ts restore "$snapshot" "$newDatabase" /var/lib/zeromu-staging/staging.sqlite
 ```
 
-恢复命令写入新文件，可在不同端口启动隔离实例验证。演练时移除独立进程的 Agnes 密钥，检查登录、画布、私有媒体和分享撤回。恢复旧快照时，仅保留能与当前数据库核对一致的分享版本。旧队列中可能已提交的任务移入「待核对」，恢复后需要重新登录。
+恢复命令写入新文件，可在不同端口启动隔离实例验证。演练时移除独立进程的 Agnes 密钥，检查登录、画布、私有媒体和分享撤回。使用当前数据库核对分享版本并重放画布的回收、恢复和永久删除状态。旧队列中可能已提交的任务移入「待核对」，恢复后需要重新登录。启用恢复库前应先停止旧服务，再用停机后的当前数据库生成最终恢复文件。
 
 Windows 站外副本保存在当前用户的 `%LOCALAPPDATA%\ZeroMuStaging\offsite`，通过 SSH 接收内容并以 AES-256-GCM 加密。加密密钥由当前 Windows 用户的 DPAPI 保护。请从同一 Windows 用户会话执行验证或恢复。下载用的临时 SSH 密钥可在备份后清理。
 
@@ -42,7 +42,7 @@ bun run --cwd apps/staging ops/offsiteBackup.ts verify $stageEncryptedArchive
 bun run --cwd apps/staging ops/offsiteBackup.ts restore $stageEncryptedArchive
 ```
 
-该副本包含数据库和媒体，独立服务配置仍由运维方保存。Windows 还原会在受限目录产生一个可启动的 SQLite 文件，完成验收后可清理该演练文件。
+该副本包含数据库和媒体，独立服务配置仍由运维方保存。Windows 还原会在受限目录产生一个用于隔离验收的 SQLite 文件，完成后可清理。如果只能找到旧快照，先保持恢复环境隔离，核对快照之后的回收与永久删除记录再开放访问。仅凭单个旧快照无法重放其创建之后的删除。
 
 ## 切换正式域名和试用
 
