@@ -1,0 +1,728 @@
+diff --git a/apps/web/src/pages/workspace/components/floatingAgent.vue b/apps/web/src/pages/workspace/components/floatingAgent.vue
+index 1b98ed6..72ac763 100644
+--- a/apps/web/src/pages/workspace/components/floatingAgent.vue
++++ b/apps/web/src/pages/workspace/components/floatingAgent.vue
+@@ -40,8 +40,13 @@ const emit = defineEmits<{ resize: [width: number] }>();
+ const docked = ref(true);
+ const viewport = reactive({ width: window.innerWidth, height: window.innerHeight });
+ const gap = computed(() => Math.min(15, viewport.width / 2, viewport.height / 2));
+-const overlay = computed(() => viewport.width < 960);
+-const maxWidth = computed(() => Math.max(0, docked.value && !overlay.value ? viewport.width - 480 : viewport.width - (docked.value ? 0 : gap.value * 2)));
++// 窄窗优先保留一列可操作的画布，手机尺寸继续使用覆盖式侧栏。
++const overlay = computed(() => viewport.width < 640);
++const maxWidth = computed(() => {
++  if (!docked.value) return viewport.width - gap.value * 2;
++  if (overlay.value) return viewport.width;
++  return viewport.width - (viewport.width < 960 ? 320 : 480);
++});
+ const preferredWidth = ref(460);
+ const width = computed(() => Math.min(preferredWidth.value, maxWidth.value));
+ const preferredHeight = ref<number>();
+diff --git a/apps/web/src/pages/workspace/index.vue b/apps/web/src/pages/workspace/index.vue
+index 7d36dec..0a1506c 100644
+--- a/apps/web/src/pages/workspace/index.vue
++++ b/apps/web/src/pages/workspace/index.vue
+@@ -248,7 +248,6 @@ onBeforeRouteLeave(async () => {
+   @media (prefers-reduced-motion: reduce) { :deep(.canvasTopButton) { transition: none; } }
+ 
+   @media (max-width: 640px) {
+-    .canvasPanel { width: 100%; }
+     .workspaceActions {
+       right: 12px;
+       .agentButton.canvasTopButton { width: var(--canvasTopButtonSize); padding: 0; :deep(> span > span) { display: none; } }
+diff --git a/apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue b/apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue
+index afb19f1..8c361c5 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue
++++ b/apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue
+@@ -19,25 +19,38 @@
+   </panel>
+   <panel position="bottom-center" class="creationToolsPanel" :style="{ bottom: `${stackTools ? controlsSize.height + 28 : 15}px` }">
+     <div ref="creationToolsRef" class="creationTools" role="toolbar" aria-label="画布工具栏">
+-      <button aria-label="选择工具" title="选择工具" :aria-pressed="selectedTool === 'move'" :class="{ active: selectedTool === 'move' }" @click="selectedTool = 'move'"><icon-pointer :size="18" /></button>
+-      <button aria-label="拖动画布" title="拖动画布（空格）" :aria-pressed="selectedTool === 'hand'" :class="{ active: selectedTool === 'hand' }" @click="selectedTool = 'hand'"><icon-hand-stop :size="18" /></button>
+-      <button aria-label="撤销" title="撤销" :disabled="!canUndo" @click="emit('undo')"><icon-arrow-back-up :size="18" /></button>
+-      <button aria-label="重做" title="重做" :disabled="!canRedo" @click="emit('redo')"><icon-arrow-forward-up :size="18" /></button>
+-      <span class="toolDivider"></span>
+-      <button v-for="item in quickNodes" :key="item.type" :aria-label="item.label" :title="item.label" :disabled="!canvasId || !remoteNodes.some(node => node.type === item.type)" @click="emit('addNode', item.type)"><component :is="item.icon" :size="18" /></button>
+-      <button aria-label="导演台" title="添加导演台" :disabled="!canvasId || !remoteNodes.some(node => node.type === 'remote-director3dNode')" @click="emit('addNode', 'remote-director3dNode')"><component :is="IconCube3dSphere" :size="18" /></button>
+-      <button aria-label="拆分图片" :title="canSplitImage ? '拆分选中的图片' : '选中一张图片后拆分'" :disabled="!canSplitImage" @click="emit('splitImage')"><icon-scissors :size="18" /></button>
+-      <span class="toolDivider"></span>
+-      <el-popover :visible="assetsVisible" trigger="click" placement="top-end" :width="340" :showArrow="false" :persistent="true" popperClass="canvasLibraryPopover"
+-        :popperOptions="{ strategy: 'fixed', modifiers: [{ name: 'preventOverflow', options: { rootBoundary: 'viewport', tether: false, altAxis: true, padding: 12 } }] }"
+-        @update:visible="updateAssetsVisibility">
+-        <template #reference><button aria-label="资产库" title="资产库" :aria-expanded="assetsVisible" :class="{ active: assetsVisible }" aria-haspopup="dialog" @keydown.esc.stop="assetsVisible = false"><icon-folders :size="18" /></button></template>
+-        <section class="libraryPanel" role="dialog" aria-label="资产库" @dblclick.stop @keydown.esc.capture.stop="assetsVisible = false">
+-          <header><h3>资产库</h3><el-button text :icon="IconX" aria-label="关闭资产库" @click="assetsVisible = false" /></header>
+-          <slot name="assets" />
+-        </section>
+-      </el-popover>
+-      <canvasAppearance />
++      <div class="toolGroup" role="group" aria-label="选择和历史">
++        <button aria-label="选择工具" title="选择工具" :aria-pressed="selectedTool === 'move'" :class="{ active: selectedTool === 'move' }" @click="selectedTool = 'move'"><icon-pointer :size="18" /></button>
++        <button aria-label="拖动画布" title="拖动画布（空格）" :aria-pressed="selectedTool === 'hand'" :class="{ active: selectedTool === 'hand' }" @click="selectedTool = 'hand'"><icon-hand-stop :size="18" /></button>
++        <button aria-label="撤销" title="撤销" :disabled="!canUndo" @click="emit('undo')"><icon-arrow-back-up :size="18" /></button>
++        <button aria-label="重做" title="重做" :disabled="!canRedo" @click="emit('redo')"><icon-arrow-forward-up :size="18" /></button>
++      </div>
++      <div class="toolGroup" role="group" aria-label="添加内容">
++        <button class="labeledTool primaryTool" aria-haspopup="menu" :aria-expanded="nodePickerVisible" :disabled="!canvasId" @click="emit('openNodePicker', $event.currentTarget as HTMLButtonElement)">
++          <icon-plus :size="18" aria-hidden="true" /><span>添加节点</span>
++        </button>
++        <el-popover :visible="assetsVisible" trigger="click" placement="top-end" :width="340" :showArrow="false" :persistent="true" popperClass="canvasLibraryPopover"
++          :popperOptions="{ strategy: 'fixed', modifiers: [{ name: 'preventOverflow', options: { rootBoundary: 'viewport', tether: false, altAxis: true, padding: 12 } }] }"
++          @update:visible="updateAssetsVisibility">
++          <template #reference>
++            <button class="labeledTool" :aria-expanded="assetsVisible" :class="{ active: assetsVisible }" aria-haspopup="dialog" @keydown.esc.stop="assetsVisible = false">
++              <icon-folders :size="18" aria-hidden="true" /><span>素材库</span>
++            </button>
++          </template>
++          <section class="libraryPanel" role="dialog" aria-label="素材库" @dblclick.stop @keydown.esc.capture.stop="assetsVisible = false">
++            <header><h3>素材库</h3><el-button text :icon="IconX" aria-label="关闭素材库" @click="assetsVisible = false" /></header>
++            <slot name="assets" />
++          </section>
++        </el-popover>
++      </div>
++      <div class="toolGroup quickTools" role="group" aria-label="常用节点">
++        <button v-for="item in quickNodes" :key="item.type" :aria-label="item.label" :title="item.label" :disabled="!canvasId || !remoteNodes.some(node => node.type === item.type)" @click="emit('addNode', item.type)"><component :is="item.icon" :size="18" /></button>
++      </div>
++      <div class="toolGroup" role="group" aria-label="画布操作">
++        <button aria-label="查找画布节点" title="查找画布节点" aria-haspopup="dialog" :disabled="!canvasId" @click="emit('findNode')"><icon-search :size="18" /></button>
++        <button aria-label="拆分图片" :aria-description="canSplitImage ? undefined : splitImageHint" :title="canSplitImage ? '拆分选中的图片' : splitImageHint" :aria-disabled="!canSplitImage" @click="canSplitImage && emit('splitImage')"><icon-scissors :size="18" /></button>
++        <canvasAppearance />
++      </div>
+     </div>
+   </panel>
+ </template>
+@@ -47,7 +60,7 @@ import { textNodeIcon, imageNodeIcon, videoNodeIcon, audioNodeIcon } from "@toon
+ import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
+ import { Panel, useVueFlow } from "@vue-flow/core";
+ import { MiniMap } from "@vue-flow/minimap";
+-import { IconMap2, IconMagnet, IconLayoutGrid, IconPointer, IconHandStop, IconArrowBackUp, IconArrowForwardUp, IconCube3dSphere, IconRoute, IconFolders, IconX, IconScissors } from "@tabler/icons-vue";
++import { IconMap2, IconMagnet, IconLayoutGrid, IconPointer, IconHandStop, IconArrowBackUp, IconArrowForwardUp, IconCube3dSphere, IconRoute, IconFolders, IconX, IconScissors, IconPlus, IconSearch } from "@tabler/icons-vue";
+ import { ElMessage } from "element-plus";
+ import { arrangeCanvas } from "../arrangeCanvas";
+ import canvasAppearance from "./canvasAppearance.vue";
+@@ -58,11 +71,13 @@ const props = defineProps<{
+   canUndo: boolean;
+   canRedo: boolean;
+   canSplitImage?: boolean;
++  nodePickerVisible?: boolean;
+   assetsInteractionActive?: boolean;
+   directory: string | undefined;
+   batchHistory: (action: () => Promise<void>) => Promise<void>;
+ }>();
+-const emit = defineEmits<{ undo: []; redo: []; addNode: [type: string]; splitImage: [] }>();
++const emit = defineEmits<{ undo: []; redo: []; addNode: [type: string]; openNodePicker: [trigger: HTMLButtonElement]; findNode: []; splitImage: [] }>();
++const splitImageHint = "选中一张有图片内容的节点后可拆分";
+ const selectedTool = defineModel<'move' | 'hand'>('selectedTool', { default: 'move' });
+ const assetsVisible = defineModel<boolean>("assetsVisible", { default: false });
+ function updateAssetsVisibility(visible: boolean) {
+@@ -74,6 +89,7 @@ const quickNodes = [
+   { type: 'remote-imageNode', label: '添加图片节点', icon: imageNodeIcon },
+   { type: 'remote-videoNode', label: '添加视频节点', icon: videoNodeIcon },
+   { type: 'remote-audioNode', label: '添加音频节点', icon: audioNodeIcon },
++  { type: 'remote-director3dNode', label: '添加导演台', icon: IconCube3dSphere },
+ ];
+ const snapEnabled = defineModel<boolean>("snapEnabled", { required: true });
+ const showEdges = defineModel<boolean>("showEdges", { required: true });
+@@ -85,9 +101,9 @@ const controlsSize = reactive({ width: 356, height: 44, toolsWidth: 456, toolsHe
+ watch([viewControlsRef, creationToolsRef], ([controls, tools], _, onCleanup) => {
+   if (!controls || !tools) return;
+   const observer = new ResizeObserver(() => {
+-    controlsSize.width = controls.scrollWidth;
++    controlsSize.width = controls.offsetWidth;
+     controlsSize.height = controls.offsetHeight;
+-    controlsSize.toolsWidth = tools.scrollWidth;
++    controlsSize.toolsWidth = tools.offsetWidth;
+     controlsSize.toolsHeight = tools.offsetHeight;
+   });
+   observer.observe(controls);
+@@ -112,7 +128,7 @@ const canArrange = computed(() => {
+     nodes.every((node) => node.dimensions.width > 0 && node.dimensions.height > 0)
+   );
+ });
+-defineExpose({ arrangeNodes });
++defineExpose({ arrangeNodes, dockHeight });
+ 
+ watch(
+   () => [props.canvasId, props.directory],
+@@ -161,8 +177,8 @@ async function arrangeNodes() {
+ 
+ <style lang="scss" scoped>
+ .viewControls, .creationTools {
+-  display: flex; align-items: center;
+-  button { display: inline-flex; justify-content: center; align-items: center; width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; border-radius: calc(var(--ui-radius, 8px) * 0.75); background: none; color: var(--el-text-color-regular); cursor: pointer; font: inherit; &:hover, &.active { background: var(--el-fill-color); color: var(--el-text-color-primary); } &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; } &:disabled { opacity: .35; cursor: not-allowed; } }
++  display: flex; align-items: center; flex-wrap: wrap;
++  button { display: inline-flex; justify-content: center; align-items: center; width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; border-radius: calc(var(--ui-radius, 8px) * 0.75); background: none; color: var(--el-text-color-regular); cursor: pointer; font: inherit; &:hover, &.active { background: var(--el-fill-color); color: var(--el-text-color-primary); } &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; } &:disabled, &[aria-disabled='true'] { opacity: .35; cursor: not-allowed; } }
+ }
+ .viewControlsPanel.vue-flow__panel { margin: 0; left: 12px; bottom: max(15px, env(safe-area-inset-bottom)); max-width: calc(100% - 24px); }
+ .canvasMiniMap.vue-flow__minimap { max-width: calc(100% - 24px); max-height: min(160px, 25dvh); }
+@@ -180,7 +196,39 @@ async function arrangeNodes() {
+   .zoomValue { width: 60px; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--el-text-color-primary); }
+ }
+ .creationToolsPanel.vue-flow__panel { width: max-content; max-width: calc(100% - 24px); margin: 0; }
+-.creationTools { max-width: 100%; overflow-x: auto; scrollbar-width: thin; gap: 3px; padding: 7px; background: var(--el-bg-color-overlay); border: 1px solid var(--el-border-color); border-radius: var(--ui-radius-large, 12px); .toolDivider { flex-shrink: 0; height: 20px; width: 1px; margin: 0 4px; background: var(--el-border-color); } }
++.creationTools {
++  justify-content: center;
++  gap: 4px 8px;
++  padding: 7px;
++  background: var(--el-bg-color-overlay);
++  border: 1px solid var(--el-border-color);
++  border-radius: var(--ui-radius-large, 12px);
++
++  .toolGroup {
++    display: flex;
++    align-items: center;
++    gap: 2px;
++    max-width: 100%;
++
++    & + .toolGroup {
++      padding-left: 7px;
++      border-left: 1px solid var(--el-border-color-light);
++    }
++    .labeledTool {
++      width: auto;
++      gap: 5px;
++      padding: 0 8px;
++      white-space: nowrap;
++      font-size: 12px;
++      font-weight: 600;
++    }
++    .primaryTool {
++      background: var(--el-color-primary-light-9);
++      color: var(--el-text-color-primary);
++      &:hover, &[aria-expanded='true'] { background: var(--el-color-primary-light-8); }
++    }
++  }
++}
+ .zoomMenu {
+   display: flex; flex-direction: column; gap: 8px;
+   .zoomInput { display: flex; align-items: center; gap: 8px; color: var(--el-text-color-regular); .el-input-number { flex: 1; min-width: 0; } }
+@@ -191,6 +239,15 @@ async function arrangeNodes() {
+   header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--el-text-color-primary); } .el-button { width: 28px; height: 28px; padding: 0; } }
+   :deep(.assetLibrary) { width: 100%; max-height: none; border: 0; background: transparent; .el-card__body { padding: 0 !important; } .libraryToolbar .toolbarButton:last-child { display: none; } }
+ }
++@container (max-width: 680px) {
++  .creationTools {
++    .quickTools { display: none; }
++    .toolGroup + .toolGroup { padding-left: 0; border-left: 0; }
++  }
++}
++@container (max-width: 370px) {
++  .viewControls .zoomSlider { display: none; }
++}
+ @media (pointer: coarse) { .creationTools button, .viewControls button { min-width: 44px; height: 44px; } }
+ </style>
+ 
+diff --git a/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue b/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue
+index 9ce897b..907c802 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue
++++ b/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue
+@@ -16,17 +16,27 @@
+     trigger="contextmenu"
+     virtualTriggering
+     :virtualRef="menuAnchor"
+-    placement="bottom-start"
++    :placement="toolbarTrigger ? 'top-start' : 'bottom-start'"
++    :maxHeight="'min(460px, calc(100dvh - 24px))'"
+     :showArrow="false"
+     :showTimeout="0"
+     :hideTimeout="0"
+     :hideOnClick="false"
+     @command="handleCommand"
+-    @visibleChange="(visible: boolean) => !visible && clearConnection()">
++    @visibleChange="handleMenuVisibility">
+     <template #dropdown>
++      <div v-if="menuLevel === 'nodes'" class="nodeFilter">
++        <icon-search :size="16" aria-hidden="true" />
++        <input ref="nodeFilterInput" v-model="nodeQuery" type="search" aria-label="搜索可添加的节点"
++          placeholder="搜索节点类型" :aria-controls="nodeListId"
++          :aria-activedescendant="shownNodes[activeNodeIndex] ? nodeOptionId(activeNodeIndex) : undefined"
++          autocomplete="off" @keydown.stop="navigateNodeFilter" />
++      </div>
+       <el-dropdown-menu
+         ref="menuList"
++        :id="nodeListId"
+         class="nodeMenu"
++        @focus.self="focusNodeFilter"
+         :aria-label="menuLevel === 'selection' ? '选区操作' : menuLevel === 'arrange' ? '整理选中节点' : menuLevel === 'actions' ? '操作菜单' : '添加节点和资源'">
+         <template v-if="menuLevel === 'selection'">
+           <el-dropdown-item command="duplicateSelection" :icon="IconCopyPlus" :disabled="selectionBusy || deleting || !selectedNodes.length">
+@@ -73,15 +83,16 @@
+         </template>
+         <template v-else>
+           <el-dropdown-item v-if="!directNodes" command="actions" :icon="IconChevronLeft">返回操作菜单</el-dropdown-item>
+-          <el-dropdown-item v-else-if="!showChooserSections" disabled class="sectionTitle">添加节点</el-dropdown-item>
+-          <el-dropdown-item v-if="showChooserSections" disabled class="sectionTitle">添加节点</el-dropdown-item>
+           <el-dropdown-item v-if="preparingNodes" disabled>正在读取可连接节点…</el-dropdown-item>
+-          <el-dropdown-item v-for="node in menuNodes" :key="node.type" :command="node.type">
++          <el-dropdown-item v-for="(node, index) in shownNodes" :id="nodeOptionId(index)" :key="node.type" :command="node.type"
++            :class="{ activeOption: activeNodeIndex === index }" @mouseenter="activeNodeIndex = index">
+             <component :is="node.icon" class="nodeTypeIcon" :size="16" />
+             {{ node.label }}
+           </el-dropdown-item>
+-          <el-dropdown-item v-if="!preparingNodes && (pendingHandle || pendingGroup.length) && !filteredNodes.length" disabled>没有可连接的节点</el-dropdown-item>
+-          <template v-if="showChooserSections">
++          <el-dropdown-item v-if="!preparingNodes && !shownNodes.length" disabled>
++            {{ nodeQuery.trim() ? '没有匹配的节点' : pendingHandle || pendingGroup.length ? '没有可连接的节点' : '没有可添加的节点' }}
++          </el-dropdown-item>
++          <template v-if="showChooserSections && !toolbarTrigger && !nodeQuery.trim()">
+             <el-divider />
+             <el-dropdown-item disabled class="sectionTitle">添加资源</el-dropdown-item>
+             <el-dropdown-item command="upload" :icon="IconUpload" :disabled="!uploadFiles">上传</el-dropdown-item>
+@@ -120,7 +131,7 @@
+ <script setup lang="ts">
+ import { getNodeIcon } from "@toonflow/nodes-scaffold/nodeIcons";
+ import { newGenerationData } from "@/lib/creationPreferences";
+-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from "vue";
++import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch, type Component } from "vue";
+ import { useProductionStore } from "@/stores/production";
+ import { generalSettings } from "@/stores/settings";
+ import type { CanvasContext } from "@toonflow/tool-canvas/runtime";
+@@ -151,12 +162,14 @@ import {
+   IconLayoutColumns,
+   IconLayoutRows,
+   IconLayoutGrid,
++  IconSearch,
+ } from "@tabler/icons-vue";
+ 
+-const { remoteNodes = [], directory, loadNodes, pasteNode, uploadFiles, canUndo = false, canRedo = false, selectionBusy = false, batchHistory } = defineProps<{
++const { remoteNodes = [], directory, loadNodes, pasteNode, uploadFiles, canUndo = false, canRedo = false, selectionBusy = false, batchHistory, getDefaultPosition } = defineProps<{
+   remoteNodes?: { type: string; label: string }[];
+   directory?: string;
+   loadNodes: (types: string[]) => Promise<void>;
++  getDefaultPosition: () => { x: number; y: number };
+   pasteNode?: (position: { x: number; y: number }) => Promise<boolean>;
+   uploadFiles?: (position: { x: number; y: number }) => void;
+   canUndo?: boolean;
+@@ -175,6 +188,14 @@ function boundShot(nodeId: string) { return production.project?.shots.find(shot
+ const deleting = ref(false);
+ const pasting = ref(false);
+ const directNodes = ref(false);
++const nodeFilterInput = ref<HTMLInputElement>();
++const nodeQuery = ref("");
++const activeNodeIndex = ref(0);
++const nodeListId = useId();
++const toolbarTrigger = shallowRef<HTMLButtonElement>();
++const menuVisible = ref(false);
++const toolbarPickerVisible = computed(() => menuVisible.value && !!toolbarTrigger.value);
++let runningNodeCommand = false;
+ const menuAnchor = shallowRef({ getBoundingClientRect: () => new DOMRect() });
+ const flow = useVueFlow();
+ const { addNodes, screenToFlowCoordinate, onSelectionContextMenu, onPaneClick, onMoveStart } = flow;
+@@ -251,6 +272,53 @@ const menuNodes = computed(() => {
+   const index = nodes.findIndex((node) => node.type === "remote-director3dNode");
+   return index < 0 ? [...nodes, smartEdit] : [...nodes.slice(0, index), smartEdit, ...nodes.slice(index)];
+ });
++const shownNodes = computed(() => {
++  if (preparingNodes.value) return [];
++  const keyword = nodeQuery.value.trim().toLocaleLowerCase();
++  return menuNodes.value.filter(node => `${node.label} ${node.type}`.toLocaleLowerCase().includes(keyword));
++});
++watch(nodeQuery, () => { activeNodeIndex.value = 0; }, { flush: "sync" });
++watch(() => shownNodes.value.length, length => {
++  activeNodeIndex.value = Math.max(0, Math.min(activeNodeIndex.value, length - 1));
++});
++
++function nodeOptionId(index: number) {
++  return `${nodeListId}-${index}`;
++}
++
++function focusNodeFilter() {
++  if (menuLevel.value === "nodes") nodeFilterInput.value?.focus({ preventScroll: true });
++}
++
++function handleMenuVisibility(visible: boolean) {
++  menuVisible.value = visible;
++  if (visible) {
++    void nextTick(focusNodeFilter);
++    return;
++  }
++  const target = toolbarTrigger.value ?? flow.vueFlowRef.value;
++  toolbarTrigger.value = undefined;
++  clearConnection();
++  if (document.activeElement === document.body || nodeFilterInput.value === document.activeElement || menuList.value?.$el.contains(document.activeElement)) {
++    target?.focus({ preventScroll: true });
++  }
++}
++
++function navigateNodeFilter(event: KeyboardEvent) {
++  if (event.isComposing || !["ArrowUp", "ArrowDown", "Enter", "Escape"].includes(event.key)) return;
++  event.preventDefault();
++  if (event.key === "Escape") return menu.value?.handleClose();
++  if (!shownNodes.value.length) return;
++  if (event.key === "Enter") {
++    const choice = shownNodes.value[activeNodeIndex.value];
++    if (choice && !event.repeat) void handleCommand(choice.type);
++    return;
++  }
++  const step = event.key === "ArrowDown" ? 1 : -1;
++  activeNodeIndex.value = Math.max(0, Math.min(activeNodeIndex.value + step, shownNodes.value.length - 1));
++  document.getElementById(nodeOptionId(activeNodeIndex.value))?.scrollIntoView({ block: "nearest" });
++}
++
+ watch(historyVisible, visible => {
+   if (visible) void loadGenerationHistory();
+   else { historyController?.abort(); historyImportController?.abort(); historyRequest++; historyLoading.value = false; }
+@@ -373,19 +441,34 @@ flow.onConnectEnd((event) => {
+ async function openMenu(event: MouseEvent | TouchEvent, nodesOnly = false, selection: GraphNode[] = [], handle?: DraggedHandle, group: GraphNode[] = []) {
+   event.preventDefault();
+   event.stopPropagation();
++  const point = "changedTouches" in event ? event.changedTouches[0] : event;
++  if (point) await showMenu(point, nodesOnly, { selection, handle, group });
++}
++
++function openToolbarPicker(trigger: HTMLButtonElement) {
++  if (toolbarPickerVisible.value) return menu.value?.handleClose();
++  const { left, top } = trigger.getBoundingClientRect();
++  return showMenu({ clientX: left, clientY: top - 6 }, true, { trigger });
++}
++
++async function showMenu(
++  { clientX, clientY }: { clientX: number; clientY: number },
++  nodesOnly: boolean,
++  { selection = [], handle, group = [], trigger }: { selection?: GraphNode[]; handle?: DraggedHandle; group?: GraphNode[]; trigger?: HTMLButtonElement },
++) {
+   emit("history");
+   menu.value?.handleClose();
+   clearConnection();
+   await nextTick();
+   if (!menu.value || (handle && flow.findNode(handle.node.id) !== handle.node)) return;
++  toolbarTrigger.value = trigger;
++  nodeQuery.value = "";
++  activeNodeIndex.value = 0;
+   pendingHandle.value = handle;
+   pendingGroup.value = group;
+   directNodes.value = nodesOnly;
+   selectedNodes.value = [...selection];
+   menuLevel.value = selection.length ? "selection" : nodesOnly ? "nodes" : "actions";
+-  const point = "changedTouches" in event ? event.changedTouches[0] : event;
+-  if (!point) return;
+-  const { clientX, clientY } = point;
+   nodePosition = screenToFlowCoordinate({ x: clientX, y: clientY });
+   menuAnchor.value = { getBoundingClientRect: () => new DOMRect(clientX, clientY, 0, 0) };
+   if (handle) {
+@@ -452,40 +535,25 @@ flow.onNodeContextMenu(({ event, node }) => {
+   clearConnection();
+   menu.value?.handleClose();
+ });
+-defineExpose({ openMenu, deleteSelection });
++defineExpose({ openMenu, openToolbarPicker, toolbarPickerVisible, deleteSelection });
+ 
+ async function handleCommand(command: unknown) {
+-
+-  if (command === "smartEdit") {
+-    menu.value?.handleClose();
+-    const createNode = async () => {
+-      const id = crypto.randomUUID();
+-      const order = flow.getNodes.value.filter(node => node.type === command).length + 1;
+-      flow.removeSelectedElements();
+-      flow.nodesSelectionActive.value = false;
+-      addNodes({
+-        id,
+-        type: command,
+-        position: { ...nodePosition },
+-        data: {
+-          ...newGenerationData(command),
+-          label: `剪辑器 ${order}`,
+-        },
+-      });
+-      await nextTick();
+-      const created = flow.findNode(id);
+-      if (created) flow.addSelectedNodes([created]);
+-    };
+-    try { if (batchHistory) await batchHistory(createNode); else await createNode(); }
+-    catch (error) { ElMessage.error(error instanceof Error ? error.message : "添加剪辑器节点失败"); }
++  if (shownNodes.value.some(node => node.type === command)) {
++    if (runningNodeCommand) return;
++    runningNodeCommand = true;
++    try { await createNodeFromMenu(command); }
++    finally { runningNodeCommand = false; }
+     return;
+   }
++  if (typeof command !== "string" || menuNodes.value.some(node => node.type === command)) return;
++
+   if (command === "generationHistory") { menu.value?.handleClose(); historyVisible.value = true; return; }
+   if (command === "nodes" || command === "selection" || command === "arrange") {
+     if (command === "arrange" && !canArrangeSelection.value) return;
+     menuLevel.value = command;
+     await nextTick();
+-    menuList.value?.$el.focus();
++    if (command === "nodes") focusNodeFilter();
++    else menuList.value?.$el.focus();
+     return;
+   }
+   if (command === "duplicateSelection") {
+@@ -506,15 +574,48 @@ async function handleCommand(command: unknown) {
+     else emit("redo");
+     return;
+   }
+-  if (batchHistory) {
+-    try {
+-      await batchHistory(() => runCommand(command));
+-    } catch (error) {
+-      ElMessage.error(error instanceof Error ? error.message : "画布操作失败");
+-    }
++  await runInHistory(() => runCommand(command));
++}
++
++async function runInHistory(action: () => Promise<void>) {
++  try { if (batchHistory) await batchHistory(action); else await action(); }
++  catch (error) { ElMessage.error(error instanceof Error ? error.message : "画布操作失败"); }
++}
++
++async function createNodeFromMenu(command: unknown) {
++  const position = toolbarTrigger.value ? getDefaultPosition : () => ({ ...nodePosition });
++  if (command === "smartEdit") {
++    await runInHistory(async () => {
++      const id = crypto.randomUUID();
++      const order = flow.getNodes.value.filter(node => node.type === command).length + 1;
++      flow.removeSelectedElements();
++      flow.nodesSelectionActive.value = false;
++      addNodes({
++        id,
++        type: command,
++        position: position(),
++        data: {
++          ...newGenerationData(command),
++          label: `剪辑器 ${order}`,
++        },
++      });
++      await nextTick();
++      const created = flow.findNode(id);
++      if (created) flow.addSelectedNodes([created]);
++      menu.value?.handleClose();
++    });
+     return;
+   }
+-  await runCommand(command);
++  const node = shownNodes.value.find(option => option.type === command);
++  if (!node) return;
++  const handle = pendingHandle.value;
++  const group = pendingGroup.value;
++  const request = menuRequest;
++  await runInHistory(async () => {
++    await loadNodes([node.type]);
++    if (request !== menuRequest || (handle && flow.findNode(handle.node.id) !== handle.node) || group.some(source => flow.findNode(source.id) !== source)) return;
++    await addChosenNode(node, position(), request, handle, group);
++  });
+ }
+ 
+ async function runCommand(command: unknown) {
+@@ -534,20 +635,13 @@ async function runCommand(command: unknown) {
+     }
+     return;
+   }
+-  if (command === "deleteSelection") {
+-    await deleteSelection();
+-    return;
+-  }
+-  const node = filteredNodes.value.find((option) => option.type === command);
+-  if (!node) return;
+-  const handle = pendingHandle.value;
+-  const group = pendingGroup.value;
+-  const request = menuRequest;
+-  const position = { ...nodePosition };
+-  await loadNodes([node.type]);
+-  if (request !== menuRequest) return;
+-  if (handle && flow.findNode(handle.node.id) !== handle.node) return;
+-  if (group.some(source => flow.findNode(source.id) !== source)) return;
++  if (command === "deleteSelection") await deleteSelection();
++}
++
++async function addChosenNode(
++  node: { type: string; label: string }, position: { x: number; y: number }, request: number,
++  handle: DraggedHandle | undefined, group: GraphNode[],
++) {
+   const id = crypto.randomUUID();
+   addNodes({ id, type: node.type, position, data: { ...newGenerationData(node.type), label: node.label } });
+   if (!handle && !group.length) {
+@@ -560,6 +654,10 @@ async function runCommand(command: unknown) {
+   // ACT: 远端节点挂载后才注册端口，沿用画布工具的 nextTick 等待方式。
+   await nextTick();
+   const created = flow.findNode(id);
++  if (request !== menuRequest) {
++    if (created) flow.removeNodes(id, true);
++    return;
++  }
+   if (group.length) {
+     if (!created) return;
+     const connections = flow.nodesConnectable.value
+@@ -637,6 +735,31 @@ async function deleteSelection(selection = selectedNodes.value) {
+ </script>
+ 
+ <style lang="scss" scoped>
++.nodeFilter {
++  position: sticky;
++  top: 0;
++  z-index: 1;
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  min-width: min(235px, calc(100vw - 32px));
++  padding: 8px 10px;
++  border-bottom: 1px solid var(--el-border-color-light);
++  background: var(--el-bg-color-overlay);
++  color: var(--el-text-color-secondary);
++
++  input {
++    width: 100%;
++    min-width: 0;
++    padding: 4px 0;
++    border: 0;
++    outline: none;
++    background: transparent;
++    color: var(--el-text-color-primary);
++    font: inherit;
++  }
++  &:focus-within { box-shadow: inset 0 -1px var(--el-color-primary); }
++}
+ .nodeMenu {
+   min-width: 180px;
+ 
+@@ -648,6 +771,8 @@ async function deleteSelection(selection = selectedNodes.value) {
+     font-size: 16px;
+   }
+ 
++  .activeOption { background: var(--el-fill-color); color: var(--el-text-color-primary); }
++
+   .nodeTypeIcon {
+     flex: none;
+     width: 16px;
+diff --git a/apps/web/src/pages/workspace/panels/canvas/components/nodeSearch.vue b/apps/web/src/pages/workspace/panels/canvas/components/nodeSearch.vue
+index 0654d62..520e4a6 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/components/nodeSearch.vue
++++ b/apps/web/src/pages/workspace/panels/canvas/components/nodeSearch.vue
+@@ -1,12 +1,12 @@
+ <template>
+-  <el-dialog v-model="visible" title="画布节点搜索" width="min(480px, calc(100vw - 32px))" alignCenter appendToBody @opened="searchInput?.focus()">
++  <el-dialog v-model="visible" title="查找画布节点" width="min(480px, calc(100vw - 32px))" alignCenter appendToBody @opened="searchInput?.focus()">
+     <div class="nodeSearch">
+       <el-input
+         ref="searchInput"
+         v-model="query"
+         :prefixIcon="IconSearch"
+         placeholder="搜索节点名称或类型"
+-        aria-label="搜索画布节点"
++        aria-label="查找画布节点"
+         aria-controls="canvasSearchResults"
+         :aria-activedescendant="results[activeIndex] ? `canvasSearchResult-${activeIndex}` : undefined"
+         clearable
+@@ -68,6 +68,7 @@ function open() {
+ function navigateResults(event: Event | KeyboardEvent) {
+   if (!(event instanceof KeyboardEvent) || event.isComposing || !["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) return;
+   event.preventDefault();
++  if (!results.value.length) return;
+   if (event.key === "ArrowDown") activeIndex.value = Math.min(activeIndex.value + 1, results.value.length - 1);
+   else if (event.key === "ArrowUp") activeIndex.value = Math.max(activeIndex.value - 1, 0);
+   else void selectNode(activeIndex.value);
+diff --git a/apps/web/src/pages/workspace/panels/canvas/index.vue b/apps/web/src/pages/workspace/panels/canvas/index.vue
+index a2659d4..0c3909b 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/index.vue
++++ b/apps/web/src/pages/workspace/panels/canvas/index.vue
+@@ -19,6 +19,7 @@
+     <vue-flow
+       class="canvasFlow"
+       :id="runtimeKey"
++      tabindex="-1"
+       :only-render-visible-elements="false"
+       :nodes-draggable="true"
+       :node-types="nodeTypes"
+@@ -89,9 +90,12 @@
+         :canRedo="canRedo"
+         :canSplitImage="!!splitImageNode && !!imageNodeType && canvasReady"
+         :assetsInteractionActive="assetLibraryRef?.interactionActive"
++        :nodePickerVisible="nodeMenuRef?.toolbarPickerVisible"
+         @undo="changeHistory('undo')"
+         @redo="changeHistory('redo')"
+         @addNode="addQuickNode"
++        @openNodePicker="nodeMenuRef?.openToolbarPicker($event)"
++        @findNode="nodeSearchRef?.open()"
+         @splitImage="openImageSplit"
+         @update:showEdges="edgeDisconnect = undefined">
+         <template #assets><assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" /></template>
+@@ -102,6 +106,7 @@
+         :remoteNodes="nodeChoices"
+         :directory="project?.directory"
+         :loadNodes="loadNodeTypes"
++        :getDefaultPosition="defaultNodePosition"
+         :pasteNode="pasteClipboardNode"
+         :uploadFiles="canvasId && project?.directory ? selectFiles : undefined"
+         :canUndo="canUndo"
+@@ -519,22 +524,62 @@ function selectFiles(position: { x: number; y: number }) {
+   input.click();
+ }
+ 
+-function centerPosition() {
+-  const rect = flow.vueFlowRef.value?.getBoundingClientRect();
+-  return rect ? screenToFlowCoordinate({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }) : { x: 0, y: 0 };
++function defaultNodePosition() {
++  const bounds = flow.vueFlowRef.value?.getBoundingClientRect();
++  if (!bounds) return { x: 0, y: 0 };
++  const { zoom } = viewport.value;
++  const width = 320 * zoom;
++  const height = 240 * zoom;
++  const left = bounds.left + 20;
++  const top = bounds.top + Math.min(100, bounds.height / 4);
++  const visibleBottom = Math.max(top, bounds.bottom - (canvasControlsRef.value?.dockHeight ?? 64) - 20);
++  const right = Math.max(left, bounds.right - 20 - width);
++  const bottom = Math.max(top, visibleBottom - Math.min(height, (visibleBottom - top) * .65));
++  const center = { x: (left + right) / 2, y: (top + bottom) / 2 };
++  const boxes = flow.getNodes.value.filter(node => !node.hidden).map(node => ({
++    ...flow.flowToScreenCoordinate(node.computedPosition),
++    width: (node.dimensions.width || 320) * zoom,
++    height: (node.dimensions.height || 240) * zoom,
++  })).filter(box => box.x < bounds.right && box.x + box.width > left && box.y < visibleBottom && box.y + box.height > top);
++  // ACT: 只比较当前视野内的固定候选位置。视野容不下整张卡片时，优先保留已有节点的标题。
++  const columns = [center.x, left, right];
++  const rows = [center.y, top, bottom, (top + center.y) / 2, (center.y + bottom) / 2];
++  let position = center;
++  let bestScore = Infinity;
++  for (const y of rows) {
++    for (const x of columns) {
++      const score = boxes.reduce((total, box) => {
++        const horizontal = Math.max(0, Math.min(x + width + 8, box.x + box.width + 8) - Math.max(x - 8, box.x - 8));
++        const vertical = Math.max(0, Math.min(y + height + 8, box.y + box.height + 8) - Math.max(y - 8, box.y - 8));
++        const title = Math.max(0, Math.min(y + height, box.y + 30 * zoom) - Math.max(y, box.y));
++        return total + horizontal * (vertical + title * 8);
++      }, 0);
++      if (score === 0) return screenToFlowCoordinate({ x, y });
++      if (score < bestScore) { bestScore = score; position = { x, y }; }
++    }
++  }
++  return screenToFlowCoordinate(position);
+ }
+-async function addQuickNode(type: string) {
+-  const option = availableNodes.value.find(item => item.type === type);
+-  if (!option || !canvasReady.value) return;
+-  await canvasHistory.batch(async () => {
+-    const id = crypto.randomUUID();
+-    flow.removeSelectedElements();
+-    const position = centerPosition();
+-    addNodes({ id, type, position: { x: position.x - 160, y: position.y - 100 }, data: { ...newGenerationData(type), label: option.label } });
+-    await nextTick();
+-    const created = flow.findNode(id);
+-    if (created) flow.addSelectedNodes([created]);
+-  }).catch(error => ElMessage.error(error instanceof Error ? error.message : '添加节点失败'));
++
++let quickNodeQueue = Promise.resolve();
++function addQuickNode(type: string) {
++  const signal = canvasController.signal;
++  quickNodeQueue = quickNodeQueue.then(async () => {
++    const option = nodeChoices.value.find(item => item.type === type);
++    if (!option || !canvasId.value || !props.active || signal.aborted) return;
++    await loadNodeTypes([type]);
++    if (signal.aborted || !props.active) return;
++    await canvasHistory.batch(async () => {
++      const id = crypto.randomUUID();
++      flow.removeSelectedElements();
++      addNodes({ id, type, position: defaultNodePosition(), data: { ...newGenerationData(type), label: option.label } });
++      await nextTick();
++      const created = flow.findNode(id);
++      if (created) flow.addSelectedNodes([created]);
++    });
++  }).catch(error => {
++    if (!signal.aborted) ElMessage.error(error instanceof Error ? error.message : "添加节点失败");
++  });
+ }
+ 
+ function openNodeMenu(event: MouseEvent) {

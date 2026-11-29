@@ -15,6 +15,7 @@
             </div>
           </el-popover>
         </el-dropdown-item>
+        <el-dropdown-item v-if="canRegister && activeEntry.type === 'file'" command="register" :disabled="busy">带入工作空间</el-dropdown-item>
         <el-dropdown-item v-if="activeEntry.type === 'file'" command="download" divided>下载</el-dropdown-item>
         <el-dropdown-item command="rename" :disabled="busy">重命名</el-dropdown-item>
         <el-dropdown-item class="deleteAction" command="delete" :disabled="busy || !!activeEntry.children?.length" :title="activeEntry.children?.length ? '请先删除文件夹内的素材' : undefined">删除</el-dropdown-item>
@@ -33,8 +34,8 @@ import { ElMessage, ElMessageBox, type DropdownInstance } from "element-plus";
 import { IconChevronRight, IconFolder, IconFolderPlus } from "@tabler/icons-vue";
 
 type AssetEntry = { name: string; path: string; type: "file" | "directory"; children?: AssetEntry[] };
-const props = defineProps<{ entries: AssetEntry[]; directory: string }>();
-const emit = defineEmits<{ changed: [path?: string, target?: string] }>();
+const props = defineProps<{ entries: AssetEntry[]; directory: string; canRegister?: boolean }>();
+const emit = defineEmits<{ changed: [path?: string, target?: string]; register: [path: string] }>();
 const menu = ref<DropdownInstance>();
 const menuAnchor = shallowRef({ getBoundingClientRect: () => new DOMRect() });
 const activeEntry = shallowRef<AssetEntry>();
@@ -132,6 +133,10 @@ async function handleCommand(command: string) {
   const entry = activeEntry.value!;
   const parent = parentPath.value;
   closeMenu();
+  if (command === "register" && props.canRegister && entry.type === "file") {
+    emit("register", entry.path);
+    return;
+  }
   try {
     if (command === "download") {
       await saveFile(() => assetClient.get<Blob>("/api/assets/read", { params: { directory, path: entry.path, download: true }, responseType: "blob" }).then(({ data }) => data), entry.name);

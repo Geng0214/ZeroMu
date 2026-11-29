@@ -1,16 +1,21 @@
 <template>
   <el-card v-if="visible" class="assetLibrary" shadow="never" :bodyStyle="{ padding: '8px' }" role="region" aria-label="素材库" @dblclick.stop>
     <div class="libraryToolbar">
-      <el-input v-model="searchQuery" class="searchInput" :prefixIcon="IconSearch" placeholder="搜索素材" aria-label="搜索素材" clearable @keydown.esc.stop="searchQuery = ''" />
+      <el-input ref="searchInput" v-model="searchQuery" class="searchInput" :prefixIcon="IconSearch" placeholder="搜索素材" aria-label="搜索素材" clearable @keydown.esc.stop="searchQuery = ''" />
       <el-button class="toolbarButton" text :icon="IconFolderPlus" title="新建文件夹" aria-label="新建文件夹" :disabled="newFolderParent !== undefined" @click="startFolder" />
       <el-button class="toolbarButton" text :icon="IconX" title="关闭素材库" aria-label="关闭素材库" @click="visible = false" />
+    </div>
+    <div v-if="addFailure" class="assetImportError" role="alert">
+      <strong>{{ addFailure.source.name }}</strong>
+      <span>{{ addFailure.reason }}</span>
+      <el-button text :loading="!!addingAsset" @click="addToCanvas(addFailure.source, addFailure.position)">重试添加</el-button>
     </div>
     <el-scrollbar class="libraryScroll" maxHeight="min(440px, calc(100dvh - 198px))">
       <el-tree ref="assetTree" class="assetTree" :data="displayEntries" nodeKey="path" :props="{ label: 'name' }" :currentNodeKey="folder === '.' ? undefined : folder" :filterNodeMethod="filterEntry" defaultExpandAll highlightCurrent emptyText="暂无素材" @nodeClick="selectFolder">
         <template #default="{ data }">
-          <div class="assetEntry" :title="data.metadata?.title || data.name" :draggable="data.type === 'file'" @dragstart.stop="startAssetDrag($event, data, libraryDirectory)" @dblclick.stop="openPreview(data)" @contextmenu="openItemMenu($event, data)">
+          <div class="assetEntry" :title="data.metadata?.title || data.name" :draggable="data.type === 'file'" @dragstart.stop="startAssetDrag($event, data, libraryDirectory)" @dblclick.stop="openPreview(data, $event)" @contextmenu="openItemMenu($event, data)">
             <icon-folder-filled v-if="data.type === 'directory'" class="folderIcon" :size="30" />
-            <el-image v-else-if="mediaKind(data) === 'image'" class="assetThumbnail" :src="assetUrl(data.path)" fit="cover" loading="lazy" draggable="false" @click.stop="openPreview(data)">
+            <el-image v-else-if="mediaKind(data) === 'image'" class="assetThumbnail" :src="assetUrl(data.path)" fit="cover" loading="lazy" draggable="false" @click.stop="openPreview(data, $event)">
               <template #error><icon-photo :size="22" /></template>
             </el-image>
             <span v-else class="fileIcon">
@@ -20,8 +25,9 @@
             </span>
             <el-input v-if="data.draft" ref="folderInput" v-model="newFolderName" class="folderNameInput" size="small" aria-label="文件夹名称" :disabled="folderSaving" @click.stop @keydown.stop @keydown.enter.prevent="saveFolder" @keydown.esc.prevent="cancelFolder" @blur="saveFolder" />
             <span v-else class="assetName">{{ data.metadata?.title || data.name }}</span>
-            <el-button v-if="data.type === 'file'" class="importButton" text :aria-label="'带入工作空间 ' + data.name" @click.stop="libraryPath = data.path; libraryVisible = true">带入工作空间</el-button>
-            <el-button v-if="mediaKind(data)" class="moreButton" text :icon="IconEye" :aria-label="'预览 ' + data.name" title="预览（也可双击素材）" @click.stop="openPreview(data)" />
+            <el-button v-if="data.type === 'file' && addAsset" class="addButton" text :aria-label="'添加到画布 ' + data.name"
+              :disabled="!!addingAsset || !libraryDirectory" @click.stop="addToCanvas(canvasAssetSource(data.path, libraryDirectory))">添加到画布</el-button>
+            <el-button v-if="mediaKind(data)" class="moreButton previewButton" text :icon="IconEye" :aria-label="'预览 ' + data.name" title="预览（也可双击素材）" @click.stop="openPreview(data, $event)" />
             <el-button v-if="!data.draft" class="moreButton" text :icon="IconDots" :aria-label="'更多 ' + data.name" title="更多" @click.stop="openItemMenu($event, data)" />
           </div>
         </template>
@@ -30,19 +36,20 @@
     <div v-if="previewAsset?.kind === 'audio'" class="audioPreview">
       <div class="audioHeader">
         <span :title="previewAsset.name">{{ previewAsset.name }}</span>
-        <el-button text :icon="IconX" aria-label="关闭音频预览" @click="previewAsset = undefined" />
+        <el-button text :icon="IconX" aria-label="关闭音频预览" @click="closePreview" />
       </div>
       <el-alert v-if="previewError" :title="previewError" type="error" :closable="false" showIcon />
       <audio v-else :key="previewAsset.url" :src="previewAsset.url" :aria-label="previewAsset.name" controls preload="metadata" @error="previewError = '音频无法播放，文件可能已损坏或当前浏览器不支持其编码。'" />
     </div>
   </el-card>
 
-  <libraryImportDialog v-model="libraryVisible" :sourcePath="libraryPath" :initialDirectory="directory" :sourceDirectory="libraryDirectory" />
-  <assetMenu v-if="visible" ref="assetMenuRef" :entries="entries" :directory="libraryDirectory" @changed="refreshAssets" />
+  <libraryImportDialog v-if="!browserMode" v-model="libraryVisible" :sourcePath="libraryPath" :initialDirectory="directory" :sourceDirectory="libraryDirectory" />
+  <assetMenu v-if="visible" ref="assetMenuRef" :entries="entries" :directory="libraryDirectory" :canRegister="!browserMode"
+    @changed="refreshAssets" @register="openRegistration" />
 
-  <el-image-viewer v-if="previewAsset?.kind === 'image'" :urlList="[previewAsset.url]" teleported @close="previewAsset = undefined" />
+  <el-image-viewer v-if="previewAsset?.kind === 'image'" :urlList="[previewAsset.url]" teleported @close="closePreview" />
 
-  <el-dialog :modelValue="previewAsset?.kind === 'video'" :title="previewAsset?.name" width="min(800px, calc(100vw - 32px))" alignCenter appendToBody destroyOnClose @update:modelValue="previewAsset = undefined">
+  <el-dialog :modelValue="previewAsset?.kind === 'video'" :title="previewAsset?.name" width="min(800px, calc(100vw - 32px))" alignCenter appendToBody destroyOnClose @update:modelValue="closePreview">
     <div v-if="previewAsset?.kind === 'video'" class="assetPreview">
       <el-alert v-if="previewError" :title="previewError" type="error" :closable="false" showIcon />
       <video v-else :key="previewAsset.url" class="previewVideo" :src="previewAsset.url" :aria-label="previewAsset.name" controls playsinline preload="metadata" @error="previewError = '视频无法播放，文件可能已损坏或当前浏览器不支持其编码。'" />
@@ -91,18 +98,24 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import axios from "axios";
 import assetClient, { useAssetPreviewUrls } from "@/lib/assetClient";
 import libraryImportDialog from "@/components/libraryImportDialog.vue";
-const libraryVisible = ref(false); const libraryPath = ref("");
 import { ElMessage, ElTree, type InputInstance, type TreeNodeData } from "element-plus";
 import { IconDots, IconEye, IconFile, IconFolderFilled, IconFolderPlus, IconMusic, IconPhoto, IconSearch, IconVideo, IconX } from "@tabler/icons-vue";
 import type { NodeOutput } from "@toonflow/nodes-scaffold/values";
-import { startAssetDrag } from "../canvasDrop";
+import type { XYPosition } from "@vue-flow/core";
+import { canvasAssetSource, canvasImportError, startAssetDrag, type CanvasImportResult, type CanvasImportSource } from "../canvasDrop";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import assetMenu from "./assetMenu.vue";
 
 type AssetEntry = { name: string; path: string; type: "file" | "directory"; children?: AssetEntry[]; draft?: boolean; metadata?: { title?: string; tags?: string[]; category?: string; description?: string } };
 type AssetOutput = { label: string; output: NodeOutput };
 
-const props = defineProps<{ directory?: string }>();
+const props = defineProps<{
+  directory?: string;
+  addAsset?: (source: CanvasImportSource, signal: AbortSignal, position?: XYPosition) => Promise<CanvasImportResult>;
+}>();
+const browserMode = import.meta.env.MODE === "browser";
+const libraryVisible = ref(false);
+const libraryPath = ref("");
 const visible = defineModel<boolean>({ default: false });
 const saveVisible = ref(false);
 const saving = ref(false);
@@ -116,6 +129,7 @@ const saveFolderName = ref<string>();
 const saveFolderInput = ref<InputInstance>();
 const saveLocationLabel = computed(() => saveDirectory.value === "." ? "素材库" : `素材库 / ${saveDirectory.value.split("/").join(" / ")}`);
 const searchQuery = ref("");
+const searchInput = ref<InputInstance>();
 const assetTree = ref<InstanceType<typeof ElTree>>();
 const folderInput = ref<InputInstance>();
 const newFolderParent = ref<string>();
@@ -124,8 +138,11 @@ const folderSaving = ref(false);
 const assetMenuRef = ref<InstanceType<typeof assetMenu>>();
 const previewTarget = ref<{ name: string; path: string; kind: "image" | "audio" | "video" }>();
 const previewError = ref("");
+let previewTrigger: HTMLButtonElement | undefined;
+const addingAsset = ref<AbortController>();
+const addFailure = ref<{ source: CanvasImportSource; reason: string; position?: XYPosition }>();
 let loadRequest = 0;
-onBeforeUnmount(() => { loadRequest++; });
+onBeforeUnmount(() => { loadRequest++; addingAsset.value?.abort(); });
 
 function thumbnailPaths(items: AssetEntry[]): string[] {
   return items.flatMap(item => item.type === "directory" ? thumbnailPaths(item.children ?? []) : mediaKind(item) === "image" ? [item.path] : []);
@@ -142,11 +159,48 @@ function mediaKind(entry: AssetEntry) {
   if (/\.(mp4|m4v|webm|mov|mkv|avi|ogv)$/i.test(entry.name)) return "video";
 }
 
-function openPreview(entry: AssetEntry) {
+function openPreview(entry: AssetEntry, event: MouseEvent) {
   const kind = mediaKind(entry);
   if (!kind) return;
+  previewTrigger = (event.currentTarget as HTMLElement).closest(".assetEntry")?.querySelector<HTMLButtonElement>(".previewButton") ?? undefined;
   previewError.value = "";
   previewTarget.value = { name: entry.metadata?.title || entry.name, path: entry.path, kind };
+}
+
+async function closePreview() {
+  const trigger = previewTrigger;
+  previewTrigger = undefined;
+  previewAsset.value = undefined;
+  await nextTick();
+  if (visible.value) trigger?.focus({ preventScroll: true });
+}
+
+function openRegistration(path: string) {
+  if (browserMode) return;
+  libraryPath.value = path;
+  libraryVisible.value = true;
+}
+
+async function addToCanvas(source: CanvasImportSource, position?: XYPosition) {
+  if (!props.addAsset || addingAsset.value) return;
+  const controller = new AbortController();
+  addingAsset.value = controller;
+  addFailure.value = undefined;
+  try {
+    const result = await props.addAsset(source, controller.signal, position);
+    if (controller.signal.aborted) return;
+    const failure = result.failed[0];
+    if (failure) {
+      addFailure.value = { source, position: failure.entry.position, reason: failure.reason };
+    } else if (result.added) {
+      visible.value = false;
+      ElMessage.success("已添加到画布");
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) addFailure.value = { source, position, reason: canvasImportError(error) };
+  } finally {
+    if (addingAsset.value === controller) addingAsset.value = undefined;
+  }
 }
 
 function openItemMenu(event: MouseEvent, entry: AssetEntry) {
@@ -245,12 +299,19 @@ function showError(error: unknown) {
 }
 
 watch(visible, opened => {
-  if (opened) loadEntries().catch(showError);
-  else {
+  if (opened) {
+    loadEntries().catch(showError);
+    void nextTick(() => searchInput.value?.focus());
+  } else {
+    loadRequest++;
     cancelFolder();
+    addingAsset.value?.abort();
+    addingAsset.value = undefined;
+    addFailure.value = undefined;
     previewAsset.value = undefined;
+    previewTrigger = undefined;
   }
-});
+}, { immediate: true });
 
 function selectFolder(entry: AssetEntry) {
   if (entry.draft) return;
@@ -326,7 +387,7 @@ async function saveAsset() {
   }
 }
 
-const interactionActive = computed(() => !!previewAsset.value || saveVisible.value || !!assetMenuRef.value?.visible);
+const interactionActive = computed(() => !!previewAsset.value || !!addingAsset.value || saveVisible.value || libraryVisible.value || !!assetMenuRef.value?.visible);
 defineExpose({ openSave, interactionActive });
 </script>
 
@@ -363,6 +424,19 @@ defineExpose({ openSave, interactionActive });
       flex: 1;
       min-width: 0;
     }
+  }
+
+  .assetImportError {
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+    margin-bottom: 8px;
+    padding: 8px;
+    border-radius: var(--ui-radius, 8px);
+    background: var(--el-color-danger-light-9);
+    color: var(--el-color-danger);
+    font-size: 12px;
+    overflow-wrap: anywhere;
   }
 
   .libraryScroll {
@@ -428,7 +502,13 @@ defineExpose({ openSave, interactionActive });
         background: var(--el-fill-color-light);
       }
 
-      .importButton { flex-shrink: 0; padding: 4px; margin: 0; font-size: 12px; }
+      .addButton {
+        flex-shrink: 0;
+        padding: 4px;
+        margin: 0;
+        color: var(--el-color-primary);
+        font-size: 12px;
+      }
 
       .moreButton {
         flex-shrink: 0;

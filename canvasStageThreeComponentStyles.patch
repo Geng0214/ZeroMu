@@ -1,0 +1,27 @@
+diff --git a/apps/web/src/App.vue b/apps/web/src/App.vue
+index 043a9c5..3625e1c 100644
+--- a/apps/web/src/App.vue
++++ b/apps/web/src/App.vue
+@@ -36,7 +36,7 @@
+ 
+ <script setup lang="ts">
+ import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from "vue";
+-import { ElConfigProvider, ElMessage, useZIndex } from "element-plus";
++import { ElMessage, useZIndex } from "element-plus";
+ import { elementLocales } from "@toonflow/i18n/elementPlus";
+ import { ConfigProvider, type GlobalConfigProvider } from "tdesign-vue-next";
+ import tdesignZhCn from "tdesign-vue-next/es/locale/zh_CN";
+diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
+index 5a3843a..b5805d7 100644
+--- a/apps/web/vite.config.ts
++++ b/apps/web/vite.config.ts
+@@ -109,7 +109,8 @@ export default defineConfig(({ mode }) => ({
+       globsExclude: ["src/components/settings/panels/**/*Dialog.vue"],
+       dts: "src/types/components.d.ts",
+       resolvers: [
+-        ElementPlusResolver(),
++        // 这些组件没有独立样式文件。菜单和标签页样式由父组件提供，提示框复用 Popper 样式。
++        ElementPlusResolver({ noStylesComponents: ["ElConfigProvider", "ElDropdownItem", "ElDropdownMenu", "ElTabPane", "ElTooltip"] }),
+         (name) => {
+           if (name.startsWith("Icon")) return { name, from: "@tabler/icons-vue" };
+         },

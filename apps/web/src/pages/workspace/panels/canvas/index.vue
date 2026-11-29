@@ -99,7 +99,9 @@
         @findNode="nodeSearchRef?.open()"
         @splitImage="openImageSplit"
         @update:showEdges="edgeDisconnect = undefined">
-        <template #assets><assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" /></template>
+        <template #assets>
+          <assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" :addAsset="canvasId ? addLibraryAsset : undefined" />
+        </template>
       </canvasControls>
       <nodeMenu
         :key="JSON.stringify(['nodeMenu', project?.directory, canvasId])"
@@ -111,6 +113,8 @@
         :nodeListLoading="nodeListLoading"
         :pasteNode="pasteClipboardNode"
         :uploadFiles="canvasId && project?.directory ? selectFiles : undefined"
+        :openLibrary="canvasId && project?.directory ? openLibraryAt : undefined"
+        :importFiles="runCanvasImport"
         :canUndo="canUndo"
         :canRedo="canRedo"
         :selectionBusy="selectionToolbarRef?.busy"
@@ -128,6 +132,23 @@
       <nodeSearch ref="nodeSearchRef" :disabled="!active || settingsVisible || !canvasId || !project?.directory" />
       <imageSplitDialog v-if="splitRequest" :key="JSON.stringify([splitRequest.directory, splitRequest.canvasId, splitRequest.nodeId])" v-bind="splitRequest" :loadNodes="loadNodeTypes" :batchHistory="canvasHistory.batch" @close="splitRequest = undefined" />
     </vue-flow>
+    <el-dialog :modelValue="!!importFeedback" title="导入文件结果" width="min(520px, calc(100vw - 32px))" appendToBody alignCenter
+      :closeOnClickModal="false" :closeOnPressEscape="!importingFiles" :showClose="!importingFiles"
+      @update:modelValue="!$event && (importFeedback = undefined)">
+      <div v-if="importFeedback" class="importFeedback">
+        <p role="status">已添加 {{ importFeedback.added }} 项，{{ importFeedback.failed.length }} 项失败</p>
+        <ul>
+          <li v-for="(item, index) in importFeedback.failed" :key="index">
+            <strong>{{ item.entry.source.name }}</strong>
+            <span>{{ item.reason }}</span>
+          </li>
+        </ul>
+      </div>
+      <template #footer>
+        <el-button :disabled="importingFiles" @click="importFeedback = undefined">关闭</el-button>
+        <el-button type="primary" :loading="importingFiles" @click="retryFailedImports">仅重试失败项</el-button>
+      </template>
+    </el-dialog>
     <teleport to="body">
       <el-button
         v-if="edgeDisconnect && findEdge(edgeDisconnect.id)"
@@ -209,7 +230,8 @@ import type { DirectorCapture, DirectorCaptureJob, DirectorProductionBridge, Dir
 import { saveCanvasDraft, clearCanvasDraft } from "@/lib/canvasDraft";
 import { isFolderCanvasId, writeCanvasInfo, canvasCoverPath } from "@/pages/workspace/canvasFile";
 import { renderCanvasCover } from "./canvasCover";
-import { dropCanvasFiles, importCanvasFiles, isCanvasFileDrag } from "./canvasDrop";
+import { canvasFileSources, canvasImportEntries, canvasImportError, droppedCanvasSources, importCanvasFiles, isCanvasFileDrag,
+  type CanvasImportEntry, type CanvasImportResult, type CanvasImportSource } from "./canvasDrop";
 import "@vue-flow/core/dist/style.css";
 import "@vue-flow/core/dist/theme-default.css";
 import "@vue-flow/minimap/dist/style.css";
@@ -287,6 +309,18 @@ const isDesktop = new URLSearchParams(window.location.search).get("desktop") ===
 let copyingNodes = false;
 const showEdges = ref(true);
 const assetsVisible = ref(false);
+const libraryPosition = shallowRef<XYPosition>();
+const importFeedback = shallowRef<CanvasImportResult>();
+const importingFiles = ref(false);
+let importLifetime = new AbortController();
+watch(assetsVisible, opened => { if (!opened) libraryPosition.value = undefined; }, { flush: "sync" });
+watch([canvasId, () => project.value?.directory, () => props.active], () => {
+  importLifetime.abort();
+  importLifetime = new AbortController();
+  importFeedback.value = undefined;
+  importingFiles.value = false;
+  assetsVisible.value = false;
+}, { flush: "sync" });
 const assetLibraryRef = ref<InstanceType<typeof assetLibrary>>();
 const edgeDisconnect = ref<{ id: string; x: number; y: number }>();
 const selectedEdgeId = ref("");
@@ -489,41 +523,94 @@ function clearBackgroundSelection(event: PointerEvent) {
   flow.removeSelectedElements();
 }
 
+function openLibraryAt(position: XYPosition) {
+  if (!canvasId.value || !props.active || props.settingsVisible) return;
+  libraryPosition.value = position;
+  assetsVisible.value = true;
+}
+
+async function runCanvasImport(entries: CanvasImportEntry[], requestSignal?: AbortSignal) {
+  const directory = project.value?.directory;
+  const id = canvasId.value;
+  if (!props.active || props.settingsVisible || !id || !directory) throw new Error("请先打开要添加素材的画布");
+  if (importingFiles.value) throw new Error("正在添加素材，请稍后重试");
+  const lifetime = importLifetime.signal;
+  const signal = requestSignal ? AbortSignal.any([lifetime, requestSignal]) : lifetime;
+  signal.throwIfAborted();
+  importingFiles.value = true;
+  let result: CanvasImportResult = { added: 0, failed: [] };
+  try {
+    await canvasHistory.batch(async () => {
+      result = await importCanvasFiles(entries, { directory, canvasId: id, availableNodes: availableNodes.value, signal, flow });
+    });
+    signal.throwIfAborted();
+    return result;
+  } finally {
+    if (lifetime === importLifetime.signal) importingFiles.value = false;
+  }
+}
+
+function addLibraryAsset(source: CanvasImportSource, signal: AbortSignal, position = libraryPosition.value ?? defaultNodePosition()) {
+  return runCanvasImport([{ source, position }], signal);
+}
+
+async function importFileBatch(entries: CanvasImportEntry[], previous = 0) {
+  if (!entries.length || importingFiles.value) return;
+  const lifetime = importLifetime.signal;
+  let result: CanvasImportResult;
+  try {
+    result = await runCanvasImport(entries);
+  } catch (error) {
+    if (lifetime.aborted) return;
+    const reason = canvasImportError(error);
+    result = { added: 0, failed: entries.map(entry => ({ entry, reason })) };
+  }
+  if (lifetime.aborted) return;
+  const added = previous + result.added;
+  if (result.failed.length) {
+    importFeedback.value = { added, failed: result.failed };
+  } else {
+    importFeedback.value = undefined;
+    ElMessage.success(`已添加 ${added} 项到画布`);
+  }
+}
+
 function dragFilesOver(event: DragEvent) {
   if (!props.active || props.settingsVisible || !canvasId.value || !project.value?.directory || !isCanvasFileDrag(event)) return;
   if (!(event.target instanceof Element) || !event.target.closest(".vue-flow__pane")) return;
   event.preventDefault();
-  event.dataTransfer!.dropEffect = "copy";
+  event.dataTransfer!.dropEffect = importingFiles.value || importFeedback.value ? "none" : "copy";
   return true;
 }
 
-async function dropFiles(event: DragEvent) {
-  const directory = project.value?.directory;
-  if (!directory || !dragFilesOver(event)) return;
+function dropFiles(event: DragEvent) {
+  if (!event.dataTransfer || !dragFilesOver(event) || importingFiles.value || importFeedback.value) return;
   try {
-    await canvasHistory.batch(() => dropCanvasFiles(event, { directory, canvasId: canvasId.value, availableNodes: availableNodes.value, signal: canvasController.signal, flow }));
+    const sources = droppedCanvasSources(event.dataTransfer);
+    const position = screenToFlowCoordinate({ x: event.clientX, y: event.clientY });
+    void importFileBatch(canvasImportEntries(sources, position));
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : "文件导入失败");
+    ElMessage.error(canvasImportError(error));
   }
 }
 
-function selectFiles(position: { x: number; y: number }) {
-  const directory = project.value?.directory;
-  if (!props.active || props.settingsVisible || !canvasId.value || !directory) return;
-  const context = { directory, canvasId: canvasId.value, availableNodes: availableNodes.value, signal: canvasController.signal, flow };
+function selectFiles(position: XYPosition) {
+  if (!props.active || props.settingsVisible || !canvasId.value || !project.value?.directory || importingFiles.value || importFeedback.value) return;
+  const signal = importLifetime.signal;
   const input = document.createElement("input");
   input.type = "file";
   input.multiple = true;
-  input.onchange = async () => {
-    const files = Array.from(input.files ?? []);
-    if (!files.length || context.signal.aborted) return;
-    try {
-      await canvasHistory.batch(() => importCanvasFiles(files, position, context));
-    } catch (error) {
-      ElMessage.error(error instanceof Error ? error.message : "文件导入失败");
-    }
+  input.onchange = () => {
+    if (signal.aborted) return;
+    const sources = canvasFileSources(Array.from(input.files ?? []));
+    void importFileBatch(canvasImportEntries(sources, position));
   };
   input.click();
+}
+
+function retryFailedImports() {
+  const feedback = importFeedback.value;
+  if (feedback) void importFileBatch(feedback.failed.map(item => item.entry), feedback.added);
 }
 
 function defaultNodePosition() {
@@ -1168,6 +1255,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("copy", copyNode);
   document.removeEventListener("beforecopy", beforeClipboard);
   document.removeEventListener("beforepaste", beforeClipboard);
+  importLifetime.abort();
   workspaceController.abort(new Error("工作区已关闭"));
   canvasController.abort(new Error("画布已关闭"));
   saveCanvas.flush();
@@ -1322,6 +1410,20 @@ const defaultEdgeOptions = markRaw({
 </script>
 
 <style lang="scss" scoped>
+.importFeedback {
+  p { margin-top: 0; }
+  ul { display: grid; gap: 8px; max-height: 45dvh; margin: 0; padding: 0; overflow: auto; list-style: none; }
+  li {
+    display: grid;
+    gap: 4px;
+    padding: 10px;
+    border: 1px solid var(--el-border-color-light);
+    border-radius: var(--ui-radius, 8px);
+    overflow-wrap: anywhere;
+    span { color: var(--el-text-color-secondary); font-size: 12px; }
+  }
+}
+
 .canvas {
   --canvasGridColor: color-mix(in srgb, var(--el-border-color) 35%, transparent);
   width: 100%;

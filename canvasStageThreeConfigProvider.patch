@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/App.vue b/apps/web/src/App.vue
+index 3625e1c..043a9c5 100644
+--- a/apps/web/src/App.vue
++++ b/apps/web/src/App.vue
+@@ -36,7 +36,7 @@
+ 
+ <script setup lang="ts">
+ import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from "vue";
+-import { ElMessage, useZIndex } from "element-plus";
++import { ElConfigProvider, ElMessage, useZIndex } from "element-plus";
+ import { elementLocales } from "@toonflow/i18n/elementPlus";
+ import { ConfigProvider, type GlobalConfigProvider } from "tdesign-vue-next";
+ import tdesignZhCn from "tdesign-vue-next/es/locale/zh_CN";

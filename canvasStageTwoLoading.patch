@@ -1,0 +1,86 @@
+diff --git a/apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue b/apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue
+index 8c361c5..7fbf37b 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue
++++ b/apps/web/src/pages/workspace/panels/canvas/components/canvasControls.vue
+@@ -26,7 +26,7 @@
+         <button aria-label="重做" title="重做" :disabled="!canRedo" @click="emit('redo')"><icon-arrow-forward-up :size="18" /></button>
+       </div>
+       <div class="toolGroup" role="group" aria-label="添加内容">
+-        <button class="labeledTool primaryTool" aria-haspopup="menu" :aria-expanded="nodePickerVisible" :disabled="!canvasId" @click="emit('openNodePicker', $event.currentTarget as HTMLButtonElement)">
++        <button class="labeledTool primaryTool" aria-haspopup="menu" :aria-expanded="nodePickerVisible" :disabled="!canvasId || nodeListLoading" @click="emit('openNodePicker', $event.currentTarget as HTMLButtonElement)">
+           <icon-plus :size="18" aria-hidden="true" /><span>添加节点</span>
+         </button>
+         <el-popover :visible="assetsVisible" trigger="click" placement="top-end" :width="340" :showArrow="false" :persistent="true" popperClass="canvasLibraryPopover"
+@@ -72,6 +72,7 @@ const props = defineProps<{
+   canRedo: boolean;
+   canSplitImage?: boolean;
+   nodePickerVisible?: boolean;
++  nodeListLoading?: boolean;
+   assetsInteractionActive?: boolean;
+   directory: string | undefined;
+   batchHistory: (action: () => Promise<void>) => Promise<void>;
+diff --git a/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue b/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue
+index fa0e822..8a76506 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue
++++ b/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue
+@@ -83,13 +83,15 @@
+         </template>
+         <template v-else>
+           <el-dropdown-item v-if="!directNodes" command="actions" :icon="IconChevronLeft">返回操作菜单</el-dropdown-item>
+-          <el-dropdown-item v-if="preparingNodes" disabled>正在读取可连接节点…</el-dropdown-item>
++          <el-dropdown-item v-if="preparingNodes || nodeListLoading" disabled>
++            {{ preparingNodes ? '正在读取可连接节点…' : '正在读取节点类型…' }}
++          </el-dropdown-item>
+           <el-dropdown-item v-for="(node, index) in shownNodes" :id="nodeOptionId(index)" :key="node.type" :command="node.type"
+             :class="{ activeOption: activeNodeIndex === index }" @mouseenter="activeNodeIndex = index">
+             <component :is="node.icon" class="nodeTypeIcon" :size="16" />
+             {{ node.label }}
+           </el-dropdown-item>
+-          <el-dropdown-item v-if="!preparingNodes && !shownNodes.length" disabled>
++          <el-dropdown-item v-if="!preparingNodes && !nodeListLoading && !shownNodes.length" disabled>
+             {{ nodeQuery.trim() ? '没有匹配的节点' : pendingHandle || pendingGroup.length ? '没有可连接的节点' : '没有可添加的节点' }}
+           </el-dropdown-item>
+           <template v-if="showChooserSections && !toolbarTrigger && !nodeQuery.trim()">
+@@ -165,11 +167,12 @@ import {
+   IconSearch,
+ } from "@tabler/icons-vue";
+ 
+-const { remoteNodes = [], directory, loadNodes, pasteNode, uploadFiles, canUndo = false, canRedo = false, selectionBusy = false, batchHistory, getDefaultPosition } = defineProps<{
++const { remoteNodes = [], directory, loadNodes, pasteNode, uploadFiles, canUndo = false, canRedo = false, selectionBusy = false, batchHistory, getDefaultPosition, nodeListLoading } = defineProps<{
+   remoteNodes?: { type: string; label: string }[];
+   directory?: string;
+   loadNodes: (types: string[]) => Promise<void>;
+   getDefaultPosition: () => { x: number; y: number };
++  nodeListLoading: boolean;
+   pasteNode?: (position: { x: number; y: number }) => Promise<boolean>;
+   uploadFiles?: (position: { x: number; y: number }) => void;
+   canUndo?: boolean;
+@@ -273,7 +276,7 @@ const menuNodes = computed(() => {
+   return index < 0 ? [...nodes, smartEdit] : [...nodes.slice(0, index), smartEdit, ...nodes.slice(index)];
+ });
+ const shownNodes = computed(() => {
+-  if (preparingNodes.value) return [];
++  if (preparingNodes.value || nodeListLoading) return [];
+   const keyword = nodeQuery.value.trim().toLocaleLowerCase();
+   return menuNodes.value.filter(node => `${node.label} ${node.type}`.toLocaleLowerCase().includes(keyword));
+ });
+diff --git a/apps/web/src/pages/workspace/panels/canvas/index.vue b/apps/web/src/pages/workspace/panels/canvas/index.vue
+index 2061dda..30fadcf 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/index.vue
++++ b/apps/web/src/pages/workspace/panels/canvas/index.vue
+@@ -91,6 +91,7 @@
+         :canSplitImage="!!splitImageNode && !!imageNodeType && canvasReady"
+         :assetsInteractionActive="assetLibraryRef?.interactionActive"
+         :nodePickerVisible="nodeMenuRef?.toolbarPickerVisible"
++        :nodeListLoading="nodeListLoading"
+         @undo="changeHistory('undo')"
+         @redo="changeHistory('redo')"
+         @addNode="addQuickNode"
+@@ -107,6 +108,7 @@
+         :directory="project?.directory"
+         :loadNodes="loadNodeTypes"
+         :getDefaultPosition="defaultNodePosition"
++        :nodeListLoading="nodeListLoading"
+         :pasteNode="pasteClipboardNode"
+         :uploadFiles="canvasId && project?.directory ? selectFiles : undefined"
+         :canUndo="canUndo"

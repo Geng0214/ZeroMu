@@ -1,0 +1,34 @@
+diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
+index b5805d7..c57fce2 100644
+--- a/apps/web/vite.config.ts
++++ b/apps/web/vite.config.ts
+@@ -14,6 +14,11 @@ import { i18nPlugin } from "@toonflow/i18n/vite";
+ const apiTarget = `http://127.0.0.1:${Number(process.env.TOONFLOW_PORT) || 3000}`;
+ 
+ const elementPlusDirectory = dirname(createRequire(import.meta.url).resolve("element-plus/package.json"));
++// Element Plus 会声明这些样式入口，但实际规则在基础、弹层和父组件样式中。
++const elementPlusStyleAliases = ["config-provider", "dropdown-item", "dropdown-menu", "tab-pane", "tooltip"]
++  .map(name => `el-${name}.css`)
++  .filter(name => !existsSync(join(elementPlusDirectory, "theme-chalk", name)))
++  .map(name => ({ find: `element-plus/theme-chalk/${name}`, replacement: join(elementPlusDirectory, "theme-chalk/base.css") }));
+ const elementPlusStyles = readdirSync(join(elementPlusDirectory, "es/components"))
+   .filter(name => existsSync(join(elementPlusDirectory, "es/components", name, "style/css.mjs")))
+   .map(name => `element-plus/es/components/${name}/style/css`);
+@@ -76,6 +81,7 @@ export default defineConfig(({ mode }) => ({
+     alias: [
+       { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
+       { find: /^shiki$/, replacement: fileURLToPath(new URL("./src/lib/shiki.ts", import.meta.url)) },
++      ...elementPlusStyleAliases,
+     ],
+   },
+   build: {
+@@ -109,8 +115,7 @@ export default defineConfig(({ mode }) => ({
+       globsExclude: ["src/components/settings/panels/**/*Dialog.vue"],
+       dts: "src/types/components.d.ts",
+       resolvers: [
+-        // 这些组件没有独立样式文件。菜单和标签页样式由父组件提供，提示框复用 Popper 样式。
+-        ElementPlusResolver({ noStylesComponents: ["ElConfigProvider", "ElDropdownItem", "ElDropdownMenu", "ElTabPane", "ElTooltip"] }),
++        ElementPlusResolver(),
+         (name) => {
+           if (name.startsWith("Icon")) return { name, from: "@tabler/icons-vue" };
+         },

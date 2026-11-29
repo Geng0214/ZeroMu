@@ -1,0 +1,902 @@
+diff --git a/apps/web/src/pages/workspace/panels/canvas/canvasDrop.ts b/apps/web/src/pages/workspace/panels/canvas/canvasDrop.ts
+index b0570bc..cf731e9 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/canvasDrop.ts
++++ b/apps/web/src/pages/workspace/panels/canvas/canvasDrop.ts
+@@ -1,21 +1,29 @@
+ import axios from "axios";
+ import assetClient from "@/lib/assetClient";
+-import { ElMessage } from "element-plus";
+-import type { useVueFlow } from "@vue-flow/core";
+-import { nodeFileDirectory, uploadNodeFile } from "@toonflow/nodes-scaffold/workspaceFiles";
++import type { useVueFlow, XYPosition } from "@vue-flow/core";
++import { nodeMediaDirectory, uploadNodeFile } from "@toonflow/nodes-scaffold/workspaceFiles";
+ import type { NodeOutput } from "@toonflow/nodes-scaffold/values";
+ import useWorkspaceFiles from "@/lib/workspaceFiles";
+ 
+ const assetDragType = "application/toonflow-asset";
+ const fileMimeTypes: Record<string, string> = {
+   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
+-  avif: "image/avif", apng: "image/apng", bmp: "image/bmp", svg: "image/svg+xml", ico: "image/x-icon",
+-  mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/quicktime", mkv: "video/x-matroska", avi: "video/x-msvideo",
+-  mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac",
++  avif: "image/avif", apng: "image/apng", bmp: "image/bmp", svg: "image/svg+xml", ico: "image/x-icon", tif: "image/tiff", tiff: "image/tiff",
++  mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/quicktime", mkv: "video/x-matroska", avi: "video/x-msvideo", ogv: "video/ogg",
++  mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/opus", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac",
+   txt: "text/plain", md: "text/markdown", markdown: "text/markdown", csv: "text/csv", log: "text/plain",
+   json: "application/json", xml: "application/xml", html: "text/html", css: "text/css", js: "text/javascript", ndjson: "application/x-ndjson",
+ };
+ 
++export function canvasFileMimeType(name: string) {
++  return fileMimeTypes[name.split(".").at(-1)?.toLowerCase() ?? ""];
++}
++
++export function canvasImportError(error: unknown) {
++  return (axios.isAxiosError<{ message?: string }>(error) && error.response?.data?.message)
++    || (error instanceof Error ? error.message : "文件导入失败");
++}
++
+ export function startAssetDrag(event: DragEvent, entry: { type: string; path: string }, directory: string) {
+   if (entry.type !== "file" || !event.dataTransfer) return;
+   event.dataTransfer.effectAllowed = "copy";
+@@ -26,69 +34,88 @@ export function isCanvasFileDrag(event: DragEvent) {
+   return event.dataTransfer?.types.some(type => type === assetDragType || type === "Files") ?? false;
+ }
+ 
++export type CanvasImportSource = { name: string; read: (signal: AbortSignal) => File | Promise<File> };
++export type CanvasImportEntry = { source: CanvasImportSource; position: XYPosition };
++export type CanvasImportResult = { added: number; failed: { entry: CanvasImportEntry; reason: string }[] };
++
+ type CanvasFileContext = {
+   directory: string;
+   canvasId: string;
+   availableNodes: { type: string }[];
+   signal: AbortSignal;
+-  flow: Pick<ReturnType<typeof useVueFlow>, "addNodes" | "screenToFlowCoordinate">;
++  flow: Pick<ReturnType<typeof useVueFlow>, "addNodes">;
+ };
+ 
+-export async function dropCanvasFiles(event: DragEvent, context: CanvasFileContext) {
+-  const transfer = event.dataTransfer;
+-  if (!transfer) return;
+-  const payload = transfer.getData(assetDragType);
+-  let droppedFiles = Array.from(transfer.files);
+-  const { signal, flow } = context;
+-  const position = flow.screenToFlowCoordinate({ x: event.clientX, y: event.clientY });
+-  try {
+-    signal.throwIfAborted();
+-    if (payload) {
+-      const { path, directory } = JSON.parse(payload);
+-      if (typeof path !== "string" || typeof directory !== "string" || !directory) throw new Error("素材拖拽信息已失效，请重新选择");
++export function canvasAssetSource(path: string, directory: string): CanvasImportSource {
++  const name = path.split("/").at(-1)!;
++  return {
++    name,
++    async read(signal) {
+       const { data } = await assetClient.get<Blob>("/api/assets/read", { params: { directory, path }, responseType: "blob", signal });
+-      droppedFiles = [new File([data], path.split("/").pop()!, { type: data.type })];
+-    }
+-    await importCanvasFiles(droppedFiles, position, context);
+-  } catch (error) {
+-    if (!signal.aborted) showError(error);
++      return new File([data], name, { type: data.type });
++    },
++  };
++}
++
++export function canvasFileSources(files: File[]): CanvasImportSource[] {
++  return files.map(file => ({ name: file.name, read: () => file }));
++}
++
++export function droppedCanvasSources(transfer: DataTransfer) {
++  const payload = transfer.getData(assetDragType);
++  if (!payload) return canvasFileSources(Array.from(transfer.files));
++  const asset = JSON.parse(payload) as { path?: unknown; directory?: unknown } | null;
++  if (typeof asset?.path !== "string" || !asset.path || typeof asset.directory !== "string" || !asset.directory) {
++    throw new Error("素材拖拽信息已失效，请重新选择");
+   }
++  return [canvasAssetSource(asset.path, asset.directory)];
++}
++
++export function canvasImportEntries(sources: CanvasImportSource[], position: XYPosition): CanvasImportEntry[] {
++  return sources.map((source, index) => ({
++    source,
++    position: { x: position.x + index * 32, y: position.y + index * 44 },
++  }));
+ }
+ 
+-export async function importCanvasFiles(droppedFiles: File[], position: { x: number; y: number }, context: CanvasFileContext) {
++export async function importCanvasFiles(entries: CanvasImportEntry[], context: CanvasFileContext): Promise<CanvasImportResult> {
+   const { signal, flow, availableNodes } = context;
+   const files = useWorkspaceFiles(context.directory);
+-  for (const [index, file] of droppedFiles.entries()) {
++  const result: CanvasImportResult = { added: 0, failed: [] };
++  for (const entry of entries) {
+     if (signal.aborted) break;
+     const id = crypto.randomUUID();
+     let copiedPath: string | undefined;
+     try {
++      const file = await entry.source.read(signal);
++      signal.throwIfAborted();
+       const fileType = file.type.split(";")[0]!.trim().toLowerCase();
+-      const extension = file.name.split(".").pop()!.toLowerCase();
+-      const mimeType = !fileType || fileType === "application/octet-stream" ? fileMimeTypes[extension] ?? fileType : fileType;
++      const mimeType = !fileType || fileType === "application/octet-stream" ? canvasFileMimeType(file.name) ?? fileType : fileType;
+       const kind = mimeType.startsWith("image/") ? "image" : mimeType.startsWith("audio/") ? "audio" : mimeType.startsWith("video/") ? "video"
+         : mimeType.startsWith("text/") || /^application\/(json|xml|javascript|x-ndjson)$/.test(mimeType) ? "text" : undefined;
+-      if (!kind) throw new Error(`${file.name}：该文件类型暂不支持导入画布`);
+-      const type = `remote-${kind}Node`;
+-      if (!availableNodes.some(node => node.type === type)) throw new Error(`${file.name}：请先安装并启用对应的基础节点`);
++      if (!kind) throw new Error("该文件类型暂不支持导入画布");
++      const type = "remote-" + kind + "Node";
++      if (!availableNodes.some(node => node.type === type)) throw new Error("请先安装并启用对应的基础节点");
+       let output: NodeOutput | undefined;
+       let textSnapshot: string | undefined;
+       if (kind === "text") {
+         textSnapshot = await file.text();
+       } else {
+-        copiedPath = await uploadNodeFile(files, id, file, await nodeFileDirectory(files, id, context.canvasId));
++        copiedPath = await uploadNodeFile(files, id, file, nodeMediaDirectory(context.canvasId, id));
+         output = { dataType: kind === "image" ? "IMAGE" : kind === "audio" ? "AUDIO" : "VIDEO", value: { url: copiedPath, mimeType } };
+       }
+       signal.throwIfAborted();
+-      flow.addNodes({ id, type, position: { x: position.x + index * 32, y: position.y + index * 32 },
++      flow.addNodes({ id, type, position: entry.position,
+         data: kind === "text" ? { label: file.name, textSnapshot } : { label: file.name, outputs: { [kind]: output } } });
++      result.added++;
+     } catch (error) {
+-      if (copiedPath) await files.remove(copiedPath).catch(showError);
+-      if (!signal.aborted) showError(error);
++      let reason = canvasImportError(error);
++      if (copiedPath) {
++        try { await files.remove(copiedPath); }
++        catch (cleanupError) { reason += " · " + canvasImportError(cleanupError); }
++      }
++      if (!signal.aborted) result.failed.push({ entry, reason });
+     }
+   }
+-}
+-
+-function showError(error: unknown) {
+-  ElMessage.error(axios.isAxiosError<{ message: string }>(error) ? error.response?.data.message || error.message : error instanceof Error ? error.message : "文件导入失败");
++  return result;
+ }
+diff --git a/apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue b/apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue
+index 8a63d34..543d02f 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue
++++ b/apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue
+@@ -1,16 +1,21 @@
+ <template>
+   <el-card v-if="visible" class="assetLibrary" shadow="never" :bodyStyle="{ padding: '8px' }" role="region" aria-label="素材库" @dblclick.stop>
+     <div class="libraryToolbar">
+-      <el-input v-model="searchQuery" class="searchInput" :prefixIcon="IconSearch" placeholder="搜索素材" aria-label="搜索素材" clearable @keydown.esc.stop="searchQuery = ''" />
++      <el-input ref="searchInput" v-model="searchQuery" class="searchInput" :prefixIcon="IconSearch" placeholder="搜索素材" aria-label="搜索素材" clearable @keydown.esc.stop="searchQuery = ''" />
+       <el-button class="toolbarButton" text :icon="IconFolderPlus" title="新建文件夹" aria-label="新建文件夹" :disabled="newFolderParent !== undefined" @click="startFolder" />
+       <el-button class="toolbarButton" text :icon="IconX" title="关闭素材库" aria-label="关闭素材库" @click="visible = false" />
+     </div>
++    <div v-if="addFailure" class="assetImportError" role="alert">
++      <strong>{{ addFailure.source.name }}</strong>
++      <span>{{ addFailure.reason }}</span>
++      <el-button text :loading="!!addingAsset" @click="addToCanvas(addFailure.source, addFailure.position)">重试添加</el-button>
++    </div>
+     <el-scrollbar class="libraryScroll" maxHeight="min(440px, calc(100dvh - 198px))">
+       <el-tree ref="assetTree" class="assetTree" :data="displayEntries" nodeKey="path" :props="{ label: 'name' }" :currentNodeKey="folder === '.' ? undefined : folder" :filterNodeMethod="filterEntry" defaultExpandAll highlightCurrent emptyText="暂无素材" @nodeClick="selectFolder">
+         <template #default="{ data }">
+-          <div class="assetEntry" :title="data.metadata?.title || data.name" :draggable="data.type === 'file'" @dragstart.stop="startAssetDrag($event, data, libraryDirectory)" @dblclick.stop="openPreview(data)" @contextmenu="openItemMenu($event, data)">
++          <div class="assetEntry" :title="data.metadata?.title || data.name" :draggable="data.type === 'file'" @dragstart.stop="startAssetDrag($event, data, libraryDirectory)" @dblclick.stop="openPreview(data, $event)" @contextmenu="openItemMenu($event, data)">
+             <icon-folder-filled v-if="data.type === 'directory'" class="folderIcon" :size="30" />
+-            <el-image v-else-if="mediaKind(data) === 'image'" class="assetThumbnail" :src="assetUrl(data.path)" fit="cover" loading="lazy" draggable="false" @click.stop="openPreview(data)">
++            <el-image v-else-if="mediaKind(data) === 'image'" class="assetThumbnail" :src="assetUrl(data.path)" fit="cover" loading="lazy" draggable="false" @click.stop="openPreview(data, $event)">
+               <template #error><icon-photo :size="22" /></template>
+             </el-image>
+             <span v-else class="fileIcon">
+@@ -20,8 +25,9 @@
+             </span>
+             <el-input v-if="data.draft" ref="folderInput" v-model="newFolderName" class="folderNameInput" size="small" aria-label="文件夹名称" :disabled="folderSaving" @click.stop @keydown.stop @keydown.enter.prevent="saveFolder" @keydown.esc.prevent="cancelFolder" @blur="saveFolder" />
+             <span v-else class="assetName">{{ data.metadata?.title || data.name }}</span>
+-            <el-button v-if="data.type === 'file'" class="importButton" text :aria-label="'带入工作空间 ' + data.name" @click.stop="libraryPath = data.path; libraryVisible = true">带入工作空间</el-button>
+-            <el-button v-if="mediaKind(data)" class="moreButton" text :icon="IconEye" :aria-label="'预览 ' + data.name" title="预览（也可双击素材）" @click.stop="openPreview(data)" />
++            <el-button v-if="data.type === 'file' && addAsset" class="addButton" text :aria-label="'添加到画布 ' + data.name"
++              :disabled="!!addingAsset || !libraryDirectory" @click.stop="addToCanvas(canvasAssetSource(data.path, libraryDirectory))">添加到画布</el-button>
++            <el-button v-if="mediaKind(data)" class="moreButton previewButton" text :icon="IconEye" :aria-label="'预览 ' + data.name" title="预览（也可双击素材）" @click.stop="openPreview(data, $event)" />
+             <el-button v-if="!data.draft" class="moreButton" text :icon="IconDots" :aria-label="'更多 ' + data.name" title="更多" @click.stop="openItemMenu($event, data)" />
+           </div>
+         </template>
+@@ -30,19 +36,20 @@
+     <div v-if="previewAsset?.kind === 'audio'" class="audioPreview">
+       <div class="audioHeader">
+         <span :title="previewAsset.name">{{ previewAsset.name }}</span>
+-        <el-button text :icon="IconX" aria-label="关闭音频预览" @click="previewAsset = undefined" />
++        <el-button text :icon="IconX" aria-label="关闭音频预览" @click="closePreview" />
+       </div>
+       <el-alert v-if="previewError" :title="previewError" type="error" :closable="false" showIcon />
+       <audio v-else :key="previewAsset.url" :src="previewAsset.url" :aria-label="previewAsset.name" controls preload="metadata" @error="previewError = '音频无法播放，文件可能已损坏或当前浏览器不支持其编码。'" />
+     </div>
+   </el-card>
+ 
+-  <libraryImportDialog v-model="libraryVisible" :sourcePath="libraryPath" :initialDirectory="directory" :sourceDirectory="libraryDirectory" />
+-  <assetMenu v-if="visible" ref="assetMenuRef" :entries="entries" :directory="libraryDirectory" @changed="refreshAssets" />
++  <libraryImportDialog v-if="!browserMode" v-model="libraryVisible" :sourcePath="libraryPath" :initialDirectory="directory" :sourceDirectory="libraryDirectory" />
++  <assetMenu v-if="visible" ref="assetMenuRef" :entries="entries" :directory="libraryDirectory" :canRegister="!browserMode"
++    @changed="refreshAssets" @register="openRegistration" />
+ 
+-  <el-image-viewer v-if="previewAsset?.kind === 'image'" :urlList="[previewAsset.url]" teleported @close="previewAsset = undefined" />
++  <el-image-viewer v-if="previewAsset?.kind === 'image'" :urlList="[previewAsset.url]" teleported @close="closePreview" />
+ 
+-  <el-dialog :modelValue="previewAsset?.kind === 'video'" :title="previewAsset?.name" width="min(800px, calc(100vw - 32px))" alignCenter appendToBody destroyOnClose @update:modelValue="previewAsset = undefined">
++  <el-dialog :modelValue="previewAsset?.kind === 'video'" :title="previewAsset?.name" width="min(800px, calc(100vw - 32px))" alignCenter appendToBody destroyOnClose @update:modelValue="closePreview">
+     <div v-if="previewAsset?.kind === 'video'" class="assetPreview">
+       <el-alert v-if="previewError" :title="previewError" type="error" :closable="false" showIcon />
+       <video v-else :key="previewAsset.url" class="previewVideo" :src="previewAsset.url" :aria-label="previewAsset.name" controls playsinline preload="metadata" @error="previewError = '视频无法播放，文件可能已损坏或当前浏览器不支持其编码。'" />
+@@ -91,18 +98,24 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+ import axios from "axios";
+ import assetClient, { useAssetPreviewUrls } from "@/lib/assetClient";
+ import libraryImportDialog from "@/components/libraryImportDialog.vue";
+-const libraryVisible = ref(false); const libraryPath = ref("");
+ import { ElMessage, ElTree, type InputInstance, type TreeNodeData } from "element-plus";
+ import { IconDots, IconEye, IconFile, IconFolderFilled, IconFolderPlus, IconMusic, IconPhoto, IconSearch, IconVideo, IconX } from "@tabler/icons-vue";
+ import type { NodeOutput } from "@toonflow/nodes-scaffold/values";
+-import { startAssetDrag } from "../canvasDrop";
++import type { XYPosition } from "@vue-flow/core";
++import { canvasAssetSource, canvasImportError, startAssetDrag, type CanvasImportResult, type CanvasImportSource } from "../canvasDrop";
+ import useWorkspaceFiles from "@/lib/workspaceFiles";
+ import assetMenu from "./assetMenu.vue";
+ 
+ type AssetEntry = { name: string; path: string; type: "file" | "directory"; children?: AssetEntry[]; draft?: boolean; metadata?: { title?: string; tags?: string[]; category?: string; description?: string } };
+ type AssetOutput = { label: string; output: NodeOutput };
+ 
+-const props = defineProps<{ directory?: string }>();
++const props = defineProps<{
++  directory?: string;
++  addAsset?: (source: CanvasImportSource, signal: AbortSignal, position?: XYPosition) => Promise<CanvasImportResult>;
++}>();
++const browserMode = import.meta.env.MODE === "browser";
++const libraryVisible = ref(false);
++const libraryPath = ref("");
+ const visible = defineModel<boolean>({ default: false });
+ const saveVisible = ref(false);
+ const saving = ref(false);
+@@ -116,6 +129,7 @@ const saveFolderName = ref<string>();
+ const saveFolderInput = ref<InputInstance>();
+ const saveLocationLabel = computed(() => saveDirectory.value === "." ? "素材库" : `素材库 / ${saveDirectory.value.split("/").join(" / ")}`);
+ const searchQuery = ref("");
++const searchInput = ref<InputInstance>();
+ const assetTree = ref<InstanceType<typeof ElTree>>();
+ const folderInput = ref<InputInstance>();
+ const newFolderParent = ref<string>();
+@@ -124,8 +138,11 @@ const folderSaving = ref(false);
+ const assetMenuRef = ref<InstanceType<typeof assetMenu>>();
+ const previewTarget = ref<{ name: string; path: string; kind: "image" | "audio" | "video" }>();
+ const previewError = ref("");
++let previewTrigger: HTMLButtonElement | undefined;
++const addingAsset = ref<AbortController>();
++const addFailure = ref<{ source: CanvasImportSource; reason: string; position?: XYPosition }>();
+ let loadRequest = 0;
+-onBeforeUnmount(() => { loadRequest++; });
++onBeforeUnmount(() => { loadRequest++; addingAsset.value?.abort(); });
+ 
+ function thumbnailPaths(items: AssetEntry[]): string[] {
+   return items.flatMap(item => item.type === "directory" ? thumbnailPaths(item.children ?? []) : mediaKind(item) === "image" ? [item.path] : []);
+@@ -142,13 +159,50 @@ function mediaKind(entry: AssetEntry) {
+   if (/\.(mp4|m4v|webm|mov|mkv|avi|ogv)$/i.test(entry.name)) return "video";
+ }
+ 
+-function openPreview(entry: AssetEntry) {
++function openPreview(entry: AssetEntry, event: MouseEvent) {
+   const kind = mediaKind(entry);
+   if (!kind) return;
++  previewTrigger = (event.currentTarget as HTMLElement).closest(".assetEntry")?.querySelector<HTMLButtonElement>(".previewButton") ?? undefined;
+   previewError.value = "";
+   previewTarget.value = { name: entry.metadata?.title || entry.name, path: entry.path, kind };
+ }
+ 
++async function closePreview() {
++  const trigger = previewTrigger;
++  previewTrigger = undefined;
++  previewAsset.value = undefined;
++  await nextTick();
++  if (visible.value) trigger?.focus({ preventScroll: true });
++}
++
++function openRegistration(path: string) {
++  if (browserMode) return;
++  libraryPath.value = path;
++  libraryVisible.value = true;
++}
++
++async function addToCanvas(source: CanvasImportSource, position?: XYPosition) {
++  if (!props.addAsset || addingAsset.value) return;
++  const controller = new AbortController();
++  addingAsset.value = controller;
++  addFailure.value = undefined;
++  try {
++    const result = await props.addAsset(source, controller.signal, position);
++    if (controller.signal.aborted) return;
++    const failure = result.failed[0];
++    if (failure) {
++      addFailure.value = { source, position: failure.entry.position, reason: failure.reason };
++    } else if (result.added) {
++      visible.value = false;
++      ElMessage.success("已添加到画布");
++    }
++  } catch (error) {
++    if (!controller.signal.aborted) addFailure.value = { source, position, reason: canvasImportError(error) };
++  } finally {
++    if (addingAsset.value === controller) addingAsset.value = undefined;
++  }
++}
++
+ function openItemMenu(event: MouseEvent, entry: AssetEntry) {
+   if (entry.draft) return;
+   event.preventDefault();
+@@ -245,12 +299,19 @@ function showError(error: unknown) {
+ }
+ 
+ watch(visible, opened => {
+-  if (opened) loadEntries().catch(showError);
+-  else {
++  if (opened) {
++    loadEntries().catch(showError);
++    void nextTick(() => searchInput.value?.focus());
++  } else {
++    loadRequest++;
+     cancelFolder();
++    addingAsset.value?.abort();
++    addingAsset.value = undefined;
++    addFailure.value = undefined;
+     previewAsset.value = undefined;
++    previewTrigger = undefined;
+   }
+-});
++}, { immediate: true });
+ 
+ function selectFolder(entry: AssetEntry) {
+   if (entry.draft) return;
+@@ -326,7 +387,7 @@ async function saveAsset() {
+   }
+ }
+ 
+-const interactionActive = computed(() => !!previewAsset.value || saveVisible.value || !!assetMenuRef.value?.visible);
++const interactionActive = computed(() => !!previewAsset.value || !!addingAsset.value || saveVisible.value || libraryVisible.value || !!assetMenuRef.value?.visible);
+ defineExpose({ openSave, interactionActive });
+ </script>
+ 
+@@ -365,6 +426,19 @@ defineExpose({ openSave, interactionActive });
+     }
+   }
+ 
++  .assetImportError {
++    display: grid;
++    justify-items: start;
++    gap: 4px;
++    margin-bottom: 8px;
++    padding: 8px;
++    border-radius: var(--ui-radius, 8px);
++    background: var(--el-color-danger-light-9);
++    color: var(--el-color-danger);
++    font-size: 12px;
++    overflow-wrap: anywhere;
++  }
++
+   .libraryScroll {
+     min-height: 0;
+     max-height: 440px;
+@@ -428,7 +502,13 @@ defineExpose({ openSave, interactionActive });
+         background: var(--el-fill-color-light);
+       }
+ 
+-      .importButton { flex-shrink: 0; padding: 4px; margin: 0; font-size: 12px; }
++      .addButton {
++        flex-shrink: 0;
++        padding: 4px;
++        margin: 0;
++        color: var(--el-color-primary);
++        font-size: 12px;
++      }
+ 
+       .moreButton {
+         flex-shrink: 0;
+diff --git a/apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue b/apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue
+index 23abae7..61ae19d 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue
++++ b/apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue
+@@ -15,6 +15,7 @@
+             </div>
+           </el-popover>
+         </el-dropdown-item>
++        <el-dropdown-item v-if="canRegister && activeEntry.type === 'file'" command="register" :disabled="busy">带入工作空间</el-dropdown-item>
+         <el-dropdown-item v-if="activeEntry.type === 'file'" command="download" divided>下载</el-dropdown-item>
+         <el-dropdown-item command="rename" :disabled="busy">重命名</el-dropdown-item>
+         <el-dropdown-item class="deleteAction" command="delete" :disabled="busy || !!activeEntry.children?.length" :title="activeEntry.children?.length ? '请先删除文件夹内的素材' : undefined">删除</el-dropdown-item>
+@@ -33,8 +34,8 @@ import { ElMessage, ElMessageBox, type DropdownInstance } from "element-plus";
+ import { IconChevronRight, IconFolder, IconFolderPlus } from "@tabler/icons-vue";
+ 
+ type AssetEntry = { name: string; path: string; type: "file" | "directory"; children?: AssetEntry[] };
+-const props = defineProps<{ entries: AssetEntry[]; directory: string }>();
+-const emit = defineEmits<{ changed: [path?: string, target?: string] }>();
++const props = defineProps<{ entries: AssetEntry[]; directory: string; canRegister?: boolean }>();
++const emit = defineEmits<{ changed: [path?: string, target?: string]; register: [path: string] }>();
+ const menu = ref<DropdownInstance>();
+ const menuAnchor = shallowRef({ getBoundingClientRect: () => new DOMRect() });
+ const activeEntry = shallowRef<AssetEntry>();
+@@ -132,6 +133,10 @@ async function handleCommand(command: string) {
+   const entry = activeEntry.value!;
+   const parent = parentPath.value;
+   closeMenu();
++  if (command === "register" && props.canRegister && entry.type === "file") {
++    emit("register", entry.path);
++    return;
++  }
+   try {
+     if (command === "download") {
+       await saveFile(() => assetClient.get<Blob>("/api/assets/read", { params: { directory, path: entry.path, download: true }, responseType: "blob" }).then(({ data }) => data), entry.name);
+diff --git a/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue b/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue
+index 8a76506..6021eb3 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue
++++ b/apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue
+@@ -61,7 +61,9 @@
+           <el-dropdown-item command="grid" :icon="IconLayoutGrid" :disabled="!canArrangeSelection">宫格排列</el-dropdown-item>
+         </template>
+         <template v-else-if="menuLevel === 'actions'">
+-          <el-dropdown-item command="upload" :icon="IconUpload" :disabled="!uploadFiles">上传</el-dropdown-item>
++          <el-dropdown-item command="upload" :icon="IconUpload" :disabled="!uploadFiles">从电脑导入</el-dropdown-item>
++          <el-dropdown-item command="library" :icon="IconFolders" :disabled="!openLibrary">从素材库添加</el-dropdown-item>
++          <el-dropdown-item command="generationHistory" :icon="IconHistory" :disabled="!directory || historyLoading">从生成历史选择</el-dropdown-item>
+           <el-dropdown-item command="nodes" :icon="IconPlus">
+             <span>添加节点</span>
+             <icon-chevron-right class="nextIcon" :size="14" />
+@@ -97,7 +99,8 @@
+           <template v-if="showChooserSections && !toolbarTrigger && !nodeQuery.trim()">
+             <el-divider />
+             <el-dropdown-item disabled class="sectionTitle">添加资源</el-dropdown-item>
+-            <el-dropdown-item command="upload" :icon="IconUpload" :disabled="!uploadFiles">上传</el-dropdown-item>
++            <el-dropdown-item command="upload" :icon="IconUpload" :disabled="!uploadFiles">从电脑导入</el-dropdown-item>
++            <el-dropdown-item command="library" :icon="IconFolders" :disabled="!openLibrary">从素材库添加</el-dropdown-item>
+             <el-dropdown-item command="generationHistory" :icon="IconHistory" :disabled="historyLoading">从生成历史选择</el-dropdown-item>
+           </template>
+         </template>
+@@ -109,8 +112,8 @@
+     <el-alert v-else-if="historyError" :title="historyError" type="error" :closable="false" />
+     <el-empty v-else-if="!historyItems.length" description="当前画布还没有可复用的图片、视频或音频生成结果" />
+     <div v-else class="historyPicker">
+-      <div class="historyList" role="listbox" aria-label="生成历史文件">
+-        <button v-for="item in historyItems" :key="item.path" type="button" class="historyItem" :class="{ selected: selectedHistory?.path === item.path }" :aria-pressed="selectedHistory?.path === item.path" @click="selectedHistory = item">
++      <div class="historyList" role="group" aria-label="生成历史文件">
++        <button v-for="item in historyItems" :key="item.path" type="button" class="historyItem" :class="{ selected: selectedHistory?.path === item.path }" :aria-pressed="selectedHistory?.path === item.path" :disabled="historyAdding" @click="selectedHistory = item">
+           <component :is="historyIcons[item.kind]" :size="18" />
+           <span><strong>{{ item.name }}</strong><small>{{ item.nodeLabel }} · {{ item.kind === 'image' ? '图片' : item.kind === 'video' ? '视频' : '音频' }}</small></span>
+         </button>
+@@ -123,9 +126,13 @@
+         <span v-else>选择一项预览</span>
+       </div>
+     </div>
++    <p v-if="historyImportError && selectedHistory" class="historyImportError" role="alert">{{ selectedHistory.name }}：{{ historyImportError }}</p>
+     <template #footer>
+       <el-button @click="historyVisible = false">取消</el-button>
+-      <el-button type="primary" :loading="historyAdding" :disabled="!selectedHistory || historyLoading" @click="addHistoryAsset">添加到画布</el-button>
++      <el-button v-if="historyError" type="primary" @click="loadGenerationHistory">重试读取</el-button>
++      <el-button v-else type="primary" :loading="historyAdding" :disabled="!selectedHistory || historyLoading" @click="addHistoryAsset">
++        {{ historyImportError ? '重试添加' : '添加到画布' }}
++      </el-button>
+     </template>
+   </el-dialog>
+ </template>
+@@ -142,10 +149,12 @@ import { isTypeCompatible, validateConnection, type NodeHandle } from "@toonflow
+ import { useNodeEvent } from "@toonflow/nodes-scaffold/nodeEvent";
+ import { ElAlert, ElButton, ElDialog, ElEmpty, ElMessage } from "element-plus";
+ import type { DropdownInstance } from "element-plus";
+-import { IconHistory, IconMusic, IconPhoto, IconScissors, IconVideo } from "@tabler/icons-vue";
++import { IconFolders, IconHistory, IconMusic, IconPhoto, IconScissors, IconVideo } from "@tabler/icons-vue";
+ import useWorkspaceFiles from "@/lib/workspaceFiles";
+ import { shortcutLabel } from "@/lib/canvasShortcuts";
+-import { importCanvasFiles } from "../canvasDrop";
++import axios from "axios";
++import { nodeFileDirectory } from "@toonflow/nodes-scaffold/workspaceFiles";
++import { canvasFileMimeType, canvasImportError, type CanvasImportEntry, type CanvasImportResult } from "../canvasDrop";
+ import selectionHandle from "./selectionHandle.vue";
+ import { getSelectionConnections } from "../selectionConnections";
+ import { getSelectionRoots, getSelectionTree } from "../selectionNodes";
+@@ -167,7 +176,7 @@ import {
+   IconSearch,
+ } from "@tabler/icons-vue";
+ 
+-const { remoteNodes = [], directory, loadNodes, pasteNode, uploadFiles, canUndo = false, canRedo = false, selectionBusy = false, batchHistory, getDefaultPosition, nodeListLoading } = defineProps<{
++const { remoteNodes = [], directory, loadNodes, pasteNode, uploadFiles, openLibrary, importFiles, canUndo = false, canRedo = false, selectionBusy = false, batchHistory, getDefaultPosition, nodeListLoading } = defineProps<{
+   remoteNodes?: { type: string; label: string }[];
+   directory?: string;
+   loadNodes: (types: string[]) => Promise<void>;
+@@ -175,6 +184,8 @@ const { remoteNodes = [], directory, loadNodes, pasteNode, uploadFiles, canUndo
+   nodeListLoading: boolean;
+   pasteNode?: (position: { x: number; y: number }) => Promise<boolean>;
+   uploadFiles?: (position: { x: number; y: number }) => void;
++  openLibrary?: (position: { x: number; y: number }) => void;
++  importFiles: (entries: CanvasImportEntry[], signal: AbortSignal) => Promise<CanvasImportResult>;
+   canUndo?: boolean;
+   canRedo?: boolean;
+   selectionBusy?: boolean;
+@@ -221,6 +232,8 @@ const historyVisible = ref(false);
+ const historyLoading = ref(false);
+ const historyAdding = ref(false);
+ const historyError = ref("");
++const historyImportError = ref("");
++let historyPosition: { x: number; y: number } | undefined;
+ const historyPreviewError = ref("");
+ const historyPreviewUrl = ref("");
+ const historyItems = ref<HistoryItem[]>([]);
+@@ -228,11 +241,6 @@ const selectedHistory = ref<HistoryItem>();
+ const historyIcons = { image: IconPhoto, video: IconVideo, audio: IconMusic };
+ type HistoryKind = keyof typeof historyIcons;
+ type HistoryItem = { path: string; name: string; mimeType: string; kind: HistoryKind; nodeId: string; nodeLabel: string };
+-const historyMimeTypes: Record<string, string> = {
+-  avif: "image/avif", apng: "image/apng", bmp: "image/bmp", gif: "image/gif", ico: "image/x-icon", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", svg: "image/svg+xml", tif: "image/tiff", tiff: "image/tiff", webp: "image/webp",
+-  avi: "video/x-msvideo", m4v: "video/mp4", mkv: "video/x-matroska", mov: "video/quicktime", mp4: "video/mp4", ogv: "video/ogg", webm: "video/webm",
+-  aac: "audio/aac", flac: "audio/flac", m4a: "audio/mp4", mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/opus", wav: "audio/wav",
+-};
+ let historyRequest = 0;
+ let historyController: AbortController | undefined;
+ let historyImportController: AbortController | undefined;
+@@ -322,6 +330,7 @@ function navigateNodeFilter(event: KeyboardEvent) {
+   document.getElementById(nodeOptionId(activeNodeIndex.value))?.scrollIntoView({ block: "nearest" });
+ }
+ 
++watch(selectedHistory, () => { historyImportError.value = ""; });
+ watch(historyVisible, visible => {
+   if (visible) void loadGenerationHistory();
+   else { historyController?.abort(); historyImportController?.abort(); historyRequest++; historyLoading.value = false; }
+@@ -342,7 +351,8 @@ watch([historyVisible, selectedHistory, () => directory], async ([visible, item,
+ 
+ async function loadGenerationHistory() {
+   const path = directory;
+-  if (!path) return;
++  const canvasId = getCanvas?.()?.id;
++  if (!path || !canvasId) return;
+   historyController?.abort();
+   const controller = historyController = new AbortController();
+   const request = ++historyRequest;
+@@ -351,21 +361,33 @@ async function loadGenerationHistory() {
+   historyItems.value = [];
+   selectedHistory.value = undefined;
+   const files = useWorkspaceFiles(path);
+-  const sources = flow.getNodes.value.filter(node => ["remote-imageNode", "remote-videoNode", "remote-audioNode"].includes(node.type) && node.id && node.id !== "." && node.id !== ".." && !/[\\/]/.test(node.id));
++  const listings = new Map<string, ReturnType<typeof files.list>>();
++  function list(relative = "") {
++    const cached = listings.get(relative);
++    if (cached) return cached;
++    const pending = files.list(relative, controller.signal).catch(cause => {
++      // 未生成过媒体的节点目录可以不存在，工作区、权限和目录类型错误仍然需要展示。
++      if (relative && axios.isAxiosError<{ data?: { code?: string } }>(cause)
++        && cause.response?.status === 404 && cause.response.data?.data?.code === "ENOENT") {
++        return { directory: path!, empty: true, entries: [] };
++      }
++      throw cause;
++    });
++    listings.set(relative, pending);
++    return pending;
++  }
+   const items: HistoryItem[] = [];
+   try {
+-    for (const node of sources) {
+-      const kind = node.type === "remote-imageNode" ? "image" : node.type === "remote-videoNode" ? "video" : "audio";
+-      let entries: Awaited<ReturnType<typeof files.list>>["entries"];
+-      try { entries = (await files.list(`assets/${node.id}`, controller.signal)).entries; }
+-      catch (error) {
+-        if (controller.signal.aborted) return;
+-        if ((error as { response?: { status?: number } })?.response?.status === 404) continue;
+-        throw error;
+-      }
++    await list();
++    for (const node of flow.getNodes.value) {
++      const match = /^remote-(image|video|audio)(?:Generation)?Node$/.exec(node.type);
++      if (!match || !node.id || node.id === "." || node.id === ".." || /[\\/]/.test(node.id)) continue;
++      const kind = match[1] as HistoryKind;
++      const location = await nodeFileDirectory({ list }, node.id, canvasId);
++      const { entries } = await list(location);
+       for (const entry of entries) {
+-        const mimeType = historyMimeTypes[entry.name.split(".").at(-1)?.toLowerCase() ?? ""];
+-        if (entry.type !== "file" || !mimeType?.startsWith(`${kind}/`)) continue;
++        const mimeType = canvasFileMimeType(entry.name);
++        if (entry.type !== "file" || !mimeType?.startsWith(kind + "/")) continue;
+         items.push({ path: entry.path, name: entry.name, mimeType, kind, nodeId: node.id, nodeLabel: String(node.data.label || node.id) });
+       }
+     }
+@@ -373,27 +395,41 @@ async function loadGenerationHistory() {
+     historyItems.value = items.sort((left, right) => right.path.localeCompare(left.path, "zh-CN", { numeric: true }));
+     selectedHistory.value = historyItems.value[0];
+   } catch (error) {
+-    if (!controller.signal.aborted && request === historyRequest) historyError.value = error instanceof Error ? error.message : "读取生成历史失败";
++    if (!controller.signal.aborted && request === historyRequest) historyError.value = canvasImportError(error);
+   } finally { if (!controller.signal.aborted && request === historyRequest) historyLoading.value = false; }
+ }
+ 
+ async function addHistoryAsset() {
+   const item = selectedHistory.value;
+   const path = directory;
+-  if (!item || !path || historyAdding.value) return;
+-  if (!flow.findNode(item.nodeId)) { historyError.value = "生成来源节点已删除，请重新读取历史"; return; }
++  const position = historyPosition;
++  if (!item || !path || !position || historyAdding.value) return;
+   const controller = historyImportController = new AbortController();
+   historyAdding.value = true;
+-  historyError.value = "";
++  historyImportError.value = "";
+   try {
+-    const content = await useWorkspaceFiles(path).read(item.path, controller.signal);
+-    if (controller.signal.aborted || path !== directory || !flow.findNode(item.nodeId)) throw new Error("画布或生成来源已变化，请重新选择历史文件");
+-    const file = new File([content], item.name, { type: item.mimeType });
+-    const action = () => importCanvasFiles([file], { ...nodePosition }, { directory: path, canvasId: getCanvas?.()?.id ?? "", availableNodes: remoteNodes, signal: controller.signal, flow });
+-    if (batchHistory) await batchHistory(action); else await action();
+-    if (!controller.signal.aborted && path === directory) historyVisible.value = false;
++    const files = useWorkspaceFiles(path);
++    const result = await importFiles([{
++      position,
++      source: {
++        name: item.name,
++        async read(signal) {
++          if (!flow.findNode(item.nodeId)) throw new Error("生成来源节点已删除，请重新读取历史");
++          const data = await files.read(item.path, signal);
++          if (!flow.findNode(item.nodeId)) throw new Error("生成来源节点已删除，请重新读取历史");
++          return new File([data], item.name, { type: item.mimeType });
++        },
++      },
++    }], controller.signal);
++    if (controller.signal.aborted) return;
++    if (result.added) {
++      historyVisible.value = false;
++      ElMessage.success("已添加到画布");
++    } else {
++      historyImportError.value = result.failed[0]?.reason ?? "添加生成结果失败";
++    }
+   } catch (error) {
+-    if (!controller.signal.aborted) { historyError.value = error instanceof Error ? error.message : "添加生成结果失败"; ElMessage.error(historyError.value); }
++    if (!controller.signal.aborted) historyImportError.value = canvasImportError(error);
+   } finally { if (historyImportController === controller) { historyImportController = undefined; historyAdding.value = false; } }
+ }
+ 
+@@ -551,7 +587,17 @@ async function handleCommand(command: unknown) {
+   }
+   if (typeof command !== "string" || menuNodes.value.some(node => node.type === command)) return;
+ 
+-  if (command === "generationHistory") { menu.value?.handleClose(); historyVisible.value = true; return; }
++  if (command === "generationHistory") {
++    historyPosition = { ...nodePosition };
++    menu.value?.handleClose();
++    historyVisible.value = true;
++    return;
++  }
++  if (command === "library") {
++    menu.value?.handleClose();
++    openLibrary?.({ ...nodePosition });
++    return;
++  }
+   if (command === "nodes" || command === "selection" || command === "arrange") {
+     if (command === "arrange" && !canArrangeSelection.value) return;
+     menuLevel.value = command;
+@@ -813,6 +859,8 @@ async function deleteSelection(selection = selectedNodes.value) {
+   }
+ }
+ 
++.historyImportError { color: var(--el-color-danger); overflow-wrap: anywhere; }
++
+ .historyPicker {
+   display: grid;
+   grid-template-columns: minmax(180px, 1fr) minmax(0, 1.6fr);
+diff --git a/apps/web/src/pages/workspace/panels/canvas/index.vue b/apps/web/src/pages/workspace/panels/canvas/index.vue
+index 30fadcf..6f191df 100644
+--- a/apps/web/src/pages/workspace/panels/canvas/index.vue
++++ b/apps/web/src/pages/workspace/panels/canvas/index.vue
+@@ -99,7 +99,9 @@
+         @findNode="nodeSearchRef?.open()"
+         @splitImage="openImageSplit"
+         @update:showEdges="edgeDisconnect = undefined">
+-        <template #assets><assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" /></template>
++        <template #assets>
++          <assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" :addAsset="canvasId ? addLibraryAsset : undefined" />
++        </template>
+       </canvasControls>
+       <nodeMenu
+         :key="JSON.stringify(['nodeMenu', project?.directory, canvasId])"
+@@ -111,6 +113,8 @@
+         :nodeListLoading="nodeListLoading"
+         :pasteNode="pasteClipboardNode"
+         :uploadFiles="canvasId && project?.directory ? selectFiles : undefined"
++        :openLibrary="canvasId && project?.directory ? openLibraryAt : undefined"
++        :importFiles="runCanvasImport"
+         :canUndo="canUndo"
+         :canRedo="canRedo"
+         :selectionBusy="selectionToolbarRef?.busy"
+@@ -128,6 +132,23 @@
+       <nodeSearch ref="nodeSearchRef" :disabled="!active || settingsVisible || !canvasId || !project?.directory" />
+       <imageSplitDialog v-if="splitRequest" :key="JSON.stringify([splitRequest.directory, splitRequest.canvasId, splitRequest.nodeId])" v-bind="splitRequest" :loadNodes="loadNodeTypes" :batchHistory="canvasHistory.batch" @close="splitRequest = undefined" />
+     </vue-flow>
++    <el-dialog :modelValue="!!importFeedback" title="导入文件结果" width="min(520px, calc(100vw - 32px))" appendToBody alignCenter
++      :closeOnClickModal="false" :closeOnPressEscape="!importingFiles" :showClose="!importingFiles"
++      @update:modelValue="!$event && (importFeedback = undefined)">
++      <div v-if="importFeedback" class="importFeedback">
++        <p role="status">已添加 {{ importFeedback.added }} 项，{{ importFeedback.failed.length }} 项失败</p>
++        <ul>
++          <li v-for="(item, index) in importFeedback.failed" :key="index">
++            <strong>{{ item.entry.source.name }}</strong>
++            <span>{{ item.reason }}</span>
++          </li>
++        </ul>
++      </div>
++      <template #footer>
++        <el-button :disabled="importingFiles" @click="importFeedback = undefined">关闭</el-button>
++        <el-button type="primary" :loading="importingFiles" @click="retryFailedImports">仅重试失败项</el-button>
++      </template>
++    </el-dialog>
+     <teleport to="body">
+       <el-button
+         v-if="edgeDisconnect && findEdge(edgeDisconnect.id)"
+@@ -209,7 +230,8 @@ import type { DirectorCapture, DirectorCaptureJob, DirectorProductionBridge, Dir
+ import { saveCanvasDraft, clearCanvasDraft } from "@/lib/canvasDraft";
+ import { isFolderCanvasId, writeCanvasInfo, canvasCoverPath } from "@/pages/workspace/canvasFile";
+ import { renderCanvasCover } from "./canvasCover";
+-import { dropCanvasFiles, importCanvasFiles, isCanvasFileDrag } from "./canvasDrop";
++import { canvasFileSources, canvasImportEntries, canvasImportError, droppedCanvasSources, importCanvasFiles, isCanvasFileDrag,
++  type CanvasImportEntry, type CanvasImportResult, type CanvasImportSource } from "./canvasDrop";
+ import "@vue-flow/core/dist/style.css";
+ import "@vue-flow/core/dist/theme-default.css";
+ import "@vue-flow/minimap/dist/style.css";
+@@ -287,6 +309,18 @@ const isDesktop = new URLSearchParams(window.location.search).get("desktop") ===
+ let copyingNodes = false;
+ const showEdges = ref(true);
+ const assetsVisible = ref(false);
++const libraryPosition = shallowRef<XYPosition>();
++const importFeedback = shallowRef<CanvasImportResult>();
++const importingFiles = ref(false);
++let importLifetime = new AbortController();
++watch(assetsVisible, opened => { if (!opened) libraryPosition.value = undefined; }, { flush: "sync" });
++watch([canvasId, () => project.value?.directory, () => props.active], () => {
++  importLifetime.abort();
++  importLifetime = new AbortController();
++  importFeedback.value = undefined;
++  importingFiles.value = false;
++  assetsVisible.value = false;
++}, { flush: "sync" });
+ const assetLibraryRef = ref<InstanceType<typeof assetLibrary>>();
+ const edgeDisconnect = ref<{ id: string; x: number; y: number }>();
+ const selectedEdgeId = ref("");
+@@ -489,43 +523,96 @@ function clearBackgroundSelection(event: PointerEvent) {
+   flow.removeSelectedElements();
+ }
+ 
++function openLibraryAt(position: XYPosition) {
++  if (!canvasId.value || !props.active || props.settingsVisible) return;
++  libraryPosition.value = position;
++  assetsVisible.value = true;
++}
++
++async function runCanvasImport(entries: CanvasImportEntry[], requestSignal?: AbortSignal) {
++  const directory = project.value?.directory;
++  const id = canvasId.value;
++  if (!props.active || props.settingsVisible || !id || !directory) throw new Error("请先打开要添加素材的画布");
++  if (importingFiles.value) throw new Error("正在添加素材，请稍后重试");
++  const lifetime = importLifetime.signal;
++  const signal = requestSignal ? AbortSignal.any([lifetime, requestSignal]) : lifetime;
++  signal.throwIfAborted();
++  importingFiles.value = true;
++  let result: CanvasImportResult = { added: 0, failed: [] };
++  try {
++    await canvasHistory.batch(async () => {
++      result = await importCanvasFiles(entries, { directory, canvasId: id, availableNodes: availableNodes.value, signal, flow });
++    });
++    signal.throwIfAborted();
++    return result;
++  } finally {
++    if (lifetime === importLifetime.signal) importingFiles.value = false;
++  }
++}
++
++function addLibraryAsset(source: CanvasImportSource, signal: AbortSignal, position = libraryPosition.value ?? defaultNodePosition()) {
++  return runCanvasImport([{ source, position }], signal);
++}
++
++async function importFileBatch(entries: CanvasImportEntry[], previous = 0) {
++  if (!entries.length || importingFiles.value) return;
++  const lifetime = importLifetime.signal;
++  let result: CanvasImportResult;
++  try {
++    result = await runCanvasImport(entries);
++  } catch (error) {
++    if (lifetime.aborted) return;
++    const reason = canvasImportError(error);
++    result = { added: 0, failed: entries.map(entry => ({ entry, reason })) };
++  }
++  if (lifetime.aborted) return;
++  const added = previous + result.added;
++  if (result.failed.length) {
++    importFeedback.value = { added, failed: result.failed };
++  } else {
++    importFeedback.value = undefined;
++    ElMessage.success(`已添加 ${added} 项到画布`);
++  }
++}
++
+ function dragFilesOver(event: DragEvent) {
+   if (!props.active || props.settingsVisible || !canvasId.value || !project.value?.directory || !isCanvasFileDrag(event)) return;
+   if (!(event.target instanceof Element) || !event.target.closest(".vue-flow__pane")) return;
+   event.preventDefault();
+-  event.dataTransfer!.dropEffect = "copy";
++  event.dataTransfer!.dropEffect = importingFiles.value || importFeedback.value ? "none" : "copy";
+   return true;
+ }
+ 
+-async function dropFiles(event: DragEvent) {
+-  const directory = project.value?.directory;
+-  if (!directory || !dragFilesOver(event)) return;
++function dropFiles(event: DragEvent) {
++  if (!event.dataTransfer || !dragFilesOver(event) || importingFiles.value || importFeedback.value) return;
+   try {
+-    await canvasHistory.batch(() => dropCanvasFiles(event, { directory, canvasId: canvasId.value, availableNodes: availableNodes.value, signal: canvasController.signal, flow }));
++    const sources = droppedCanvasSources(event.dataTransfer);
++    const position = screenToFlowCoordinate({ x: event.clientX, y: event.clientY });
++    void importFileBatch(canvasImportEntries(sources, position));
+   } catch (error) {
+-    ElMessage.error(error instanceof Error ? error.message : "文件导入失败");
++    ElMessage.error(canvasImportError(error));
+   }
+ }
+ 
+-function selectFiles(position: { x: number; y: number }) {
+-  const directory = project.value?.directory;
+-  if (!props.active || props.settingsVisible || !canvasId.value || !directory) return;
+-  const context = { directory, canvasId: canvasId.value, availableNodes: availableNodes.value, signal: canvasController.signal, flow };
++function selectFiles(position: XYPosition) {
++  if (!props.active || props.settingsVisible || !canvasId.value || !project.value?.directory || importingFiles.value || importFeedback.value) return;
++  const signal = importLifetime.signal;
+   const input = document.createElement("input");
+   input.type = "file";
+   input.multiple = true;
+-  input.onchange = async () => {
+-    const files = Array.from(input.files ?? []);
+-    if (!files.length || context.signal.aborted) return;
+-    try {
+-      await canvasHistory.batch(() => importCanvasFiles(files, position, context));
+-    } catch (error) {
+-      ElMessage.error(error instanceof Error ? error.message : "文件导入失败");
+-    }
++  input.onchange = () => {
++    if (signal.aborted) return;
++    const sources = canvasFileSources(Array.from(input.files ?? []));
++    void importFileBatch(canvasImportEntries(sources, position));
+   };
+   input.click();
+ }
+ 
++function retryFailedImports() {
++  const feedback = importFeedback.value;
++  if (feedback) void importFileBatch(feedback.failed.map(item => item.entry), feedback.added);
++}
++
+ function defaultNodePosition() {
+   const bounds = flow.vueFlowRef.value?.getBoundingClientRect();
+   if (!bounds) return { x: 0, y: 0 };
+@@ -1168,6 +1255,7 @@ onBeforeUnmount(() => {
+   document.removeEventListener("copy", copyNode);
+   document.removeEventListener("beforecopy", beforeClipboard);
+   document.removeEventListener("beforepaste", beforeClipboard);
++  importLifetime.abort();
+   workspaceController.abort(new Error("工作区已关闭"));
+   canvasController.abort(new Error("画布已关闭"));
+   saveCanvas.flush();
+@@ -1322,6 +1410,20 @@ const defaultEdgeOptions = markRaw({
+ </script>
+ 
+ <style lang="scss" scoped>
++.importFeedback {
++  p { margin-top: 0; }
++  ul { display: grid; gap: 8px; max-height: 45dvh; margin: 0; padding: 0; overflow: auto; list-style: none; }
++  li {
++    display: grid;
++    gap: 4px;
++    padding: 10px;
++    border: 1px solid var(--el-border-color-light);
++    border-radius: var(--ui-radius, 8px);
++    overflow-wrap: anywhere;
++    span { color: var(--el-text-color-secondary); font-size: 12px; }
++  }
++}
++
+ .canvas {
+   --canvasGridColor: color-mix(in srgb, var(--el-border-color) 35%, transparent);
+   width: 100%;
