@@ -19,6 +19,7 @@
     <vue-flow
       class="canvasFlow"
       :id="runtimeKey"
+      tabindex="-1"
       :only-render-visible-elements="false"
       :nodes-draggable="true"
       :node-types="nodeTypes"
@@ -89,9 +90,13 @@
         :canRedo="canRedo"
         :canSplitImage="!!splitImageNode && !!imageNodeType && canvasReady"
         :assetsInteractionActive="assetLibraryRef?.interactionActive"
+        :nodePickerVisible="nodeMenuRef?.toolbarPickerVisible"
+        :nodeListLoading="nodeListLoading"
         @undo="changeHistory('undo')"
         @redo="changeHistory('redo')"
         @addNode="addQuickNode"
+        @openNodePicker="nodeMenuRef?.openToolbarPicker($event)"
+        @findNode="nodeSearchRef?.open()"
         @splitImage="openImageSplit"
         @update:showEdges="edgeDisconnect = undefined">
         <template #assets><assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" /></template>
@@ -102,6 +107,8 @@
         :remoteNodes="nodeChoices"
         :directory="project?.directory"
         :loadNodes="loadNodeTypes"
+        :getDefaultPosition="defaultNodePosition"
+        :nodeListLoading="nodeListLoading"
         :pasteNode="pasteClipboardNode"
         :uploadFiles="canvasId && project?.directory ? selectFiles : undefined"
         :canUndo="canUndo"
@@ -519,22 +526,74 @@ function selectFiles(position: { x: number; y: number }) {
   input.click();
 }
 
-function centerPosition() {
-  const rect = flow.vueFlowRef.value?.getBoundingClientRect();
-  return rect ? screenToFlowCoordinate({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }) : { x: 0, y: 0 };
+function defaultNodePosition() {
+  const bounds = flow.vueFlowRef.value?.getBoundingClientRect();
+  if (!bounds) return { x: 0, y: 0 };
+  const { zoom } = viewport.value;
+  const width = 320 * zoom;
+  const height = 240 * zoom;
+  const left = bounds.left + 20;
+  const top = bounds.top + Math.min(100, bounds.height / 4);
+  const visibleBottom = Math.max(top, bounds.bottom - (canvasControlsRef.value?.dockHeight ?? 64) - 20);
+  const right = Math.max(left, bounds.right - 20 - width);
+  const bottom = Math.max(top, visibleBottom - Math.min(height, (visibleBottom - top) * .65));
+  const center = { x: (left + right) / 2, y: (top + bottom) / 2 };
+  const boxes = flow.getNodes.value.filter(node => !node.hidden).map(node => ({
+    ...flow.flowToScreenCoordinate(node.computedPosition),
+    width: (node.dimensions.width || 320) * zoom,
+    height: (node.dimensions.height || 240) * zoom,
+  })).filter(box => box.x < bounds.right && box.x + box.width > left && box.y < visibleBottom && box.y + box.height > top);
+  // ACT: 优先使用当前视野内的空位，窄窗排不下整张卡片时错开标题。节点填满视野后仍可能部分重叠。
+  const columns = [center.x, left, right];
+  const rows = [center.y, top, bottom, (top + center.y) / 2, (center.y + bottom) / 2];
+  const titleStep = Math.max(44, Math.min(100, 36 * zoom));
+  let position = center;
+  let bestScore = Infinity;
+  for (const y of rows) {
+    for (const x of columns) {
+      if (boxes.some(box => Math.abs(box.x - x) < 12 && Math.abs(box.y - y) < 12)) continue;
+      const score = boxes.reduce((total, box) => {
+        const horizontal = Math.max(0, Math.min(x + width + 8, box.x + box.width + 8) - Math.max(x - 8, box.x - 8));
+        const vertical = Math.max(0, Math.min(y + height + 8, box.y + box.height + 8) - Math.max(y - 8, box.y - 8));
+        const title = Math.max(0, Math.min(y + height, box.y + 30 * zoom) - Math.max(y, box.y));
+        return total + horizontal * (vertical + title * 8);
+      }, 0);
+      if (score === 0) return screenToFlowCoordinate({ x, y });
+      if (score < bestScore) { bestScore = score; position = { x, y }; }
+    }
+  }
+  const byTop = boxes.sort((a, b) => a.y - b.y);
+  for (const x of columns) {
+    let y = center.y;
+    for (const box of byTop) {
+      if (x < box.x + box.width && x + width > box.x && y + height > box.y && y < box.y + titleStep) {
+        y = box.y + titleStep;
+      }
+    }
+    if (y + titleStep <= visibleBottom) return screenToFlowCoordinate({ x, y });
+  }
+  return screenToFlowCoordinate(position);
 }
-async function addQuickNode(type: string) {
-  const option = availableNodes.value.find(item => item.type === type);
-  if (!option || !canvasReady.value) return;
-  await canvasHistory.batch(async () => {
-    const id = crypto.randomUUID();
-    flow.removeSelectedElements();
-    const position = centerPosition();
-    addNodes({ id, type, position: { x: position.x - 160, y: position.y - 100 }, data: { ...newGenerationData(type), label: option.label } });
-    await nextTick();
-    const created = flow.findNode(id);
-    if (created) flow.addSelectedNodes([created]);
-  }).catch(error => ElMessage.error(error instanceof Error ? error.message : '添加节点失败'));
+
+let quickNodeQueue = Promise.resolve();
+function addQuickNode(type: string) {
+  const signal = canvasController.signal;
+  quickNodeQueue = quickNodeQueue.then(async () => {
+    const option = nodeChoices.value.find(item => item.type === type);
+    if (!option || !canvasId.value || !props.active || signal.aborted) return;
+    await loadNodeTypes([type]);
+    if (signal.aborted || !props.active) return;
+    await canvasHistory.batch(async () => {
+      const id = crypto.randomUUID();
+      flow.removeSelectedElements();
+      addNodes({ id, type, position: defaultNodePosition(), data: { ...newGenerationData(type), label: option.label } });
+      await nextTick();
+      const created = flow.findNode(id);
+      if (created) flow.addSelectedNodes([created]);
+    });
+  }).catch(error => {
+    if (!signal.aborted) ElMessage.error(error instanceof Error ? error.message : "添加节点失败");
+  });
 }
 
 function openNodeMenu(event: MouseEvent) {
@@ -1022,13 +1081,16 @@ function updateCanvasKeys(event: KeyboardEvent) {
     !(target instanceof Element) ||
     !!target.closest(canvasControlSelector);
   panKeyPressed.value = !!inCanvas && !editing && !event.isComposing && shortcutPressed(event, shortcuts.pan, pressedCodes);
-  if (event.type === "keyup" || event.defaultPrevented || event.isComposing || !inCanvas || editing) return;
+  if (event.type === "keyup" || event.defaultPrevented || event.isComposing || !inCanvas) return;
+  const toolbarButton = target instanceof Element && target.closest(".creationTools button");
+  if (editing && !toolbarButton) return;
   const action = ([
     "group", "mergeGroup", "ungroup", "addNode", "moveTool", "handTool", "arrange", "search",
     "delete", "copy", "paste", "undo", "redo", "zoomIn", "zoomOut", "fitView",
   ] as const).find((action) =>
     shortcutMatches(event, shortcuts[action])
   );
+  if (editing && action !== "undo" && action !== "redo" && action !== "search") return;
   if (!action) {
     const nativeClipboardKey = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
       && (event.code === "KeyV" || event.code === "KeyC" && flow.getSelectedNodes.value.length && !window.getSelection()?.toString());

@@ -40,8 +40,13 @@ const emit = defineEmits<{ resize: [width: number] }>();
 const docked = ref(true);
 const viewport = reactive({ width: window.innerWidth, height: window.innerHeight });
 const gap = computed(() => Math.min(15, viewport.width / 2, viewport.height / 2));
-const overlay = computed(() => viewport.width < 960);
-const maxWidth = computed(() => Math.max(0, docked.value && !overlay.value ? viewport.width - 480 : viewport.width - (docked.value ? 0 : gap.value * 2)));
+// 窄窗优先保留一列可操作的画布，手机尺寸继续使用覆盖式侧栏。
+const overlay = computed(() => viewport.width < 640);
+const maxWidth = computed(() => {
+  if (!docked.value) return viewport.width - gap.value * 2;
+  if (overlay.value) return viewport.width;
+  return viewport.width - (viewport.width < 960 ? 320 : 480);
+});
 const preferredWidth = ref(460);
 const width = computed(() => Math.min(preferredWidth.value, maxWidth.value));
 const preferredHeight = ref<number>();

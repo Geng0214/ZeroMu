@@ -109,7 +109,8 @@ export default defineConfig(({ mode }) => ({
       globsExclude: ["src/components/settings/panels/**/*Dialog.vue"],
       dts: "src/types/components.d.ts",
       resolvers: [
-        ElementPlusResolver(),
+        // 这些组件没有独立样式文件。菜单和标签页样式由父组件提供，提示框复用 Popper 样式。
+        ElementPlusResolver({ noStylesComponents: ["ElConfigProvider", "ElDropdownItem", "ElDropdownMenu", "ElTabPane", "ElTooltip"] }),
         (name) => {
           if (name.startsWith("Icon")) return { name, from: "@tabler/icons-vue" };
         },

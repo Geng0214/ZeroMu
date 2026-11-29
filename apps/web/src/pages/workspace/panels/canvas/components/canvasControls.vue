@@ -19,25 +19,38 @@
   </panel>
   <panel position="bottom-center" class="creationToolsPanel" :style="{ bottom: `${stackTools ? controlsSize.height + 28 : 15}px` }">
     <div ref="creationToolsRef" class="creationTools" role="toolbar" aria-label="画布工具栏">
-      <button aria-label="选择工具" title="选择工具" :aria-pressed="selectedTool === 'move'" :class="{ active: selectedTool === 'move' }" @click="selectedTool = 'move'"><icon-pointer :size="18" /></button>
-      <button aria-label="拖动画布" title="拖动画布（空格）" :aria-pressed="selectedTool === 'hand'" :class="{ active: selectedTool === 'hand' }" @click="selectedTool = 'hand'"><icon-hand-stop :size="18" /></button>
-      <button aria-label="撤销" title="撤销" :disabled="!canUndo" @click="emit('undo')"><icon-arrow-back-up :size="18" /></button>
-      <button aria-label="重做" title="重做" :disabled="!canRedo" @click="emit('redo')"><icon-arrow-forward-up :size="18" /></button>
-      <span class="toolDivider"></span>
-      <button v-for="item in quickNodes" :key="item.type" :aria-label="item.label" :title="item.label" :disabled="!canvasId || !remoteNodes.some(node => node.type === item.type)" @click="emit('addNode', item.type)"><component :is="item.icon" :size="18" /></button>
-      <button aria-label="导演台" title="添加导演台" :disabled="!canvasId || !remoteNodes.some(node => node.type === 'remote-director3dNode')" @click="emit('addNode', 'remote-director3dNode')"><component :is="IconCube3dSphere" :size="18" /></button>
-      <button aria-label="拆分图片" :title="canSplitImage ? '拆分选中的图片' : '选中一张图片后拆分'" :disabled="!canSplitImage" @click="emit('splitImage')"><icon-scissors :size="18" /></button>
-      <span class="toolDivider"></span>
-      <el-popover :visible="assetsVisible" trigger="click" placement="top-end" :width="340" :showArrow="false" :persistent="true" popperClass="canvasLibraryPopover"
-        :popperOptions="{ strategy: 'fixed', modifiers: [{ name: 'preventOverflow', options: { rootBoundary: 'viewport', tether: false, altAxis: true, padding: 12 } }] }"
-        @update:visible="updateAssetsVisibility">
-        <template #reference><button aria-label="资产库" title="资产库" :aria-expanded="assetsVisible" :class="{ active: assetsVisible }" aria-haspopup="dialog" @keydown.esc.stop="assetsVisible = false"><icon-folders :size="18" /></button></template>
-        <section class="libraryPanel" role="dialog" aria-label="资产库" @dblclick.stop @keydown.esc.capture.stop="assetsVisible = false">
-          <header><h3>资产库</h3><el-button text :icon="IconX" aria-label="关闭资产库" @click="assetsVisible = false" /></header>
-          <slot name="assets" />
-        </section>
-      </el-popover>
-      <canvasAppearance />
+      <div class="toolGroup" role="group" aria-label="选择和历史">
+        <button aria-label="选择工具" title="选择工具" :aria-pressed="selectedTool === 'move'" :class="{ active: selectedTool === 'move' }" @click="selectedTool = 'move'"><icon-pointer :size="18" /></button>
+        <button aria-label="拖动画布" title="拖动画布（空格）" :aria-pressed="selectedTool === 'hand'" :class="{ active: selectedTool === 'hand' }" @click="selectedTool = 'hand'"><icon-hand-stop :size="18" /></button>
+        <button aria-label="撤销" title="撤销" :disabled="!canUndo" @click="emit('undo')"><icon-arrow-back-up :size="18" /></button>
+        <button aria-label="重做" title="重做" :disabled="!canRedo" @click="emit('redo')"><icon-arrow-forward-up :size="18" /></button>
+      </div>
+      <div class="toolGroup" role="group" aria-label="添加内容">
+        <button class="labeledTool primaryTool" aria-haspopup="menu" :aria-expanded="nodePickerVisible" :disabled="!canvasId || nodeListLoading" @click="emit('openNodePicker', $event.currentTarget as HTMLButtonElement)">
+          <icon-plus :size="18" aria-hidden="true" /><span>添加节点</span>
+        </button>
+        <el-popover :visible="assetsVisible" trigger="click" placement="top-end" :width="340" :showArrow="false" :persistent="true" popperClass="canvasLibraryPopover"
+          :popperOptions="{ strategy: 'fixed', modifiers: [{ name: 'preventOverflow', options: { rootBoundary: 'viewport', tether: false, altAxis: true, padding: 12 } }] }"
+          @update:visible="updateAssetsVisibility">
+          <template #reference>
+            <button class="labeledTool" :aria-expanded="assetsVisible" :class="{ active: assetsVisible }" aria-haspopup="dialog" @keydown.esc.stop="assetsVisible = false">
+              <icon-folders :size="18" aria-hidden="true" /><span>素材库</span>
+            </button>
+          </template>
+          <section class="libraryPanel" role="dialog" aria-label="素材库" @dblclick.stop @keydown.esc.capture.stop="assetsVisible = false">
+            <header><h3>素材库</h3><el-button text :icon="IconX" aria-label="关闭素材库" @click="assetsVisible = false" /></header>
+            <slot name="assets" />
+          </section>
+        </el-popover>
+      </div>
+      <div class="toolGroup quickTools" role="group" aria-label="常用节点">
+        <button v-for="item in quickNodes" :key="item.type" :aria-label="item.label" :title="item.label" :disabled="!canvasId || !remoteNodes.some(node => node.type === item.type)" @click="emit('addNode', item.type)"><component :is="item.icon" :size="18" /></button>
+      </div>
+      <div class="toolGroup" role="group" aria-label="画布操作">
+        <button aria-label="查找画布节点" title="查找画布节点" aria-haspopup="dialog" :disabled="!canvasId" @click="emit('findNode')"><icon-search :size="18" /></button>
+        <button aria-label="拆分图片" :aria-description="canSplitImage ? undefined : splitImageHint" :title="canSplitImage ? '拆分选中的图片' : splitImageHint" :aria-disabled="!canSplitImage" @click="canSplitImage && emit('splitImage')"><icon-scissors :size="18" /></button>
+        <canvasAppearance />
+      </div>
     </div>
   </panel>
 </template>
@@ -47,7 +60,7 @@ import { textNodeIcon, imageNodeIcon, videoNodeIcon, audioNodeIcon } from "@toon
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { Panel, useVueFlow } from "@vue-flow/core";
 import { MiniMap } from "@vue-flow/minimap";
-import { IconMap2, IconMagnet, IconLayoutGrid, IconPointer, IconHandStop, IconArrowBackUp, IconArrowForwardUp, IconCube3dSphere, IconRoute, IconFolders, IconX, IconScissors } from "@tabler/icons-vue";
+import { IconMap2, IconMagnet, IconLayoutGrid, IconPointer, IconHandStop, IconArrowBackUp, IconArrowForwardUp, IconCube3dSphere, IconRoute, IconFolders, IconX, IconScissors, IconPlus, IconSearch } from "@tabler/icons-vue";
 import { ElMessage } from "element-plus";
 import { arrangeCanvas } from "../arrangeCanvas";
 import canvasAppearance from "./canvasAppearance.vue";
@@ -58,11 +71,14 @@ const props = defineProps<{
   canUndo: boolean;
   canRedo: boolean;
   canSplitImage?: boolean;
+  nodePickerVisible?: boolean;
+  nodeListLoading?: boolean;
   assetsInteractionActive?: boolean;
   directory: string | undefined;
   batchHistory: (action: () => Promise<void>) => Promise<void>;
 }>();
-const emit = defineEmits<{ undo: []; redo: []; addNode: [type: string]; splitImage: [] }>();
+const emit = defineEmits<{ undo: []; redo: []; addNode: [type: string]; openNodePicker: [trigger: HTMLButtonElement]; findNode: []; splitImage: [] }>();
+const splitImageHint = "选中一张有图片内容的节点后可拆分";
 const selectedTool = defineModel<'move' | 'hand'>('selectedTool', { default: 'move' });
 const assetsVisible = defineModel<boolean>("assetsVisible", { default: false });
 function updateAssetsVisibility(visible: boolean) {
@@ -74,6 +90,7 @@ const quickNodes = [
   { type: 'remote-imageNode', label: '添加图片节点', icon: imageNodeIcon },
   { type: 'remote-videoNode', label: '添加视频节点', icon: videoNodeIcon },
   { type: 'remote-audioNode', label: '添加音频节点', icon: audioNodeIcon },
+  { type: 'remote-director3dNode', label: '添加导演台', icon: IconCube3dSphere },
 ];
 const snapEnabled = defineModel<boolean>("snapEnabled", { required: true });
 const showEdges = defineModel<boolean>("showEdges", { required: true });
@@ -85,9 +102,9 @@ const controlsSize = reactive({ width: 356, height: 44, toolsWidth: 456, toolsHe
 watch([viewControlsRef, creationToolsRef], ([controls, tools], _, onCleanup) => {
   if (!controls || !tools) return;
   const observer = new ResizeObserver(() => {
-    controlsSize.width = controls.scrollWidth;
+    controlsSize.width = controls.offsetWidth;
     controlsSize.height = controls.offsetHeight;
-    controlsSize.toolsWidth = tools.scrollWidth;
+    controlsSize.toolsWidth = tools.offsetWidth;
     controlsSize.toolsHeight = tools.offsetHeight;
   });
   observer.observe(controls);
@@ -112,7 +129,7 @@ const canArrange = computed(() => {
     nodes.every((node) => node.dimensions.width > 0 && node.dimensions.height > 0)
   );
 });
-defineExpose({ arrangeNodes });
+defineExpose({ arrangeNodes, dockHeight });
 
 watch(
   () => [props.canvasId, props.directory],
@@ -161,8 +178,8 @@ async function arrangeNodes() {
 
 <style lang="scss" scoped>
 .viewControls, .creationTools {
-  display: flex; align-items: center;
-  button { display: inline-flex; justify-content: center; align-items: center; width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; border-radius: calc(var(--ui-radius, 8px) * 0.75); background: none; color: var(--el-text-color-regular); cursor: pointer; font: inherit; &:hover, &.active { background: var(--el-fill-color); color: var(--el-text-color-primary); } &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; } &:disabled { opacity: .35; cursor: not-allowed; } }
+  display: flex; align-items: center; flex-wrap: wrap;
+  button { display: inline-flex; justify-content: center; align-items: center; width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; border-radius: calc(var(--ui-radius, 8px) * 0.75); background: none; color: var(--el-text-color-regular); cursor: pointer; font: inherit; &:hover, &.active { background: var(--el-fill-color); color: var(--el-text-color-primary); } &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; } &:disabled, &[aria-disabled='true'] { opacity: .35; cursor: not-allowed; } }
 }
 .viewControlsPanel.vue-flow__panel { margin: 0; left: 12px; bottom: max(15px, env(safe-area-inset-bottom)); max-width: calc(100% - 24px); }
 .canvasMiniMap.vue-flow__minimap { max-width: calc(100% - 24px); max-height: min(160px, 25dvh); }
@@ -180,7 +197,39 @@ async function arrangeNodes() {
   .zoomValue { width: 60px; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--el-text-color-primary); }
 }
 .creationToolsPanel.vue-flow__panel { width: max-content; max-width: calc(100% - 24px); margin: 0; }
-.creationTools { max-width: 100%; overflow-x: auto; scrollbar-width: thin; gap: 3px; padding: 7px; background: var(--el-bg-color-overlay); border: 1px solid var(--el-border-color); border-radius: var(--ui-radius-large, 12px); .toolDivider { flex-shrink: 0; height: 20px; width: 1px; margin: 0 4px; background: var(--el-border-color); } }
+.creationTools {
+  justify-content: center;
+  gap: 4px 8px;
+  padding: 7px;
+  background: var(--el-bg-color-overlay);
+  border: 1px solid var(--el-border-color);
+  border-radius: var(--ui-radius-large, 12px);
+
+  .toolGroup {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+
+    & + .toolGroup {
+      padding-left: 7px;
+      border-left: 1px solid var(--el-border-color-light);
+    }
+    .labeledTool {
+      width: auto;
+      gap: 5px;
+      padding: 0 8px;
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .primaryTool {
+      background: var(--el-color-primary-light-9);
+      color: var(--el-text-color-primary);
+      &:hover, &[aria-expanded='true'] { background: var(--el-color-primary-light-8); }
+    }
+  }
+}
 .zoomMenu {
   display: flex; flex-direction: column; gap: 8px;
   .zoomInput { display: flex; align-items: center; gap: 8px; color: var(--el-text-color-regular); .el-input-number { flex: 1; min-width: 0; } }
@@ -190,6 +239,15 @@ async function arrangeNodes() {
   max-height: calc(100dvh - 180px); overflow: auto; scrollbar-width: thin;
   header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--el-text-color-primary); } .el-button { width: 28px; height: 28px; padding: 0; } }
   :deep(.assetLibrary) { width: 100%; max-height: none; border: 0; background: transparent; .el-card__body { padding: 0 !important; } .libraryToolbar .toolbarButton:last-child { display: none; } }
+}
+@container (max-width: 680px) {
+  .creationTools {
+    .quickTools { display: none; }
+    .toolGroup + .toolGroup { padding-left: 0; border-left: 0; }
+  }
+}
+@container (max-width: 370px) {
+  .viewControls .zoomSlider { display: none; }
 }
 @media (pointer: coarse) { .creationTools button, .viewControls button { min-width: 44px; height: 44px; } }
 </style>

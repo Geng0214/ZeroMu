@@ -1,12 +1,12 @@
 <template>
-  <el-dialog v-model="visible" title="画布节点搜索" width="min(480px, calc(100vw - 32px))" alignCenter appendToBody @opened="searchInput?.focus()">
+  <el-dialog v-model="visible" title="查找画布节点" width="min(480px, calc(100vw - 32px))" alignCenter appendToBody @opened="searchInput?.focus()">
     <div class="nodeSearch">
       <el-input
         ref="searchInput"
         v-model="query"
         :prefixIcon="IconSearch"
         placeholder="搜索节点名称或类型"
-        aria-label="搜索画布节点"
+        aria-label="查找画布节点"
         aria-controls="canvasSearchResults"
         :aria-activedescendant="results[activeIndex] ? `canvasSearchResult-${activeIndex}` : undefined"
         clearable
@@ -68,6 +68,7 @@ function open() {
 function navigateResults(event: Event | KeyboardEvent) {
   if (!(event instanceof KeyboardEvent) || event.isComposing || !["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) return;
   event.preventDefault();
+  if (!results.value.length) return;
   if (event.key === "ArrowDown") activeIndex.value = Math.min(activeIndex.value + 1, results.value.length - 1);
   else if (event.key === "ArrowUp") activeIndex.value = Math.max(activeIndex.value - 1, 0);
   else void selectNode(activeIndex.value);

@@ -248,7 +248,6 @@ onBeforeRouteLeave(async () => {
   @media (prefers-reduced-motion: reduce) { :deep(.canvasTopButton) { transition: none; } }
 
   @media (max-width: 640px) {
-    .canvasPanel { width: 100%; }
     .workspaceActions {
       right: 12px;
       .agentButton.canvasTopButton { width: var(--canvasTopButtonSize); padding: 0; :deep(> span > span) { display: none; } }
