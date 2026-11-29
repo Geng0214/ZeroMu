@@ -3,7 +3,9 @@ import type { JobKind } from "./pilotCanvas";
 
 type AgnesResponse = {
   code?: string;
-  error?: { code?: string };
+  error?: { code?: string; message?: string };
+  message?: string;
+  detail?: string;
   data?: { url?: string }[];
   video_id?: string;
   status?: string;
@@ -40,7 +42,9 @@ export async function submitJob(kind: JobKind, prompt: string, firstFrame?: stri
   if ([400, 401, 402, 403, 404, 422, 429].includes(response.status)) {
     const code = result.code ?? result.error?.code;
     const label = typeof code === "string" && /^[a-z0-9_.-]{1,96}$/i.test(code) ? ` ${code}` : "";
-    return { message: `Agnes 拒绝请求（HTTP ${response.status}${label}）` };
+    const explanation = result.error?.message ?? result.detail ?? result.message;
+    const detail = typeof explanation === "string" ? explanation.replace(/https?:\/\/\S+|\bsk-[a-z0-9_-]+/gi, "[已隐藏]").replace(/\s+/g, " ").trim().slice(0, 180) : "";
+    return { message: `Agnes 拒绝请求（HTTP ${response.status}${label}）${detail ? `，${detail}` : ""}` };
   }
   throw new Error("未确认 Agnes 接单状态");
 }
