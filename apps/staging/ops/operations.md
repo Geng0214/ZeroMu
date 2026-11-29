@@ -52,6 +52,17 @@ bun run --cwd apps/staging ops/offsiteBackup.ts verify $stageEncryptedArchive
 bun run --cwd apps/staging ops/offsiteBackup.ts restore $stageEncryptedArchive
 ```
 
+需要换电脑恢复时，可创建可移植加密备份。备份端使用 X25519 公钥，恢复端使用对应私钥。Windows 默认在 `%LOCALAPPDATA%\ZeroMuStaging\offsite` 存放归档和公钥，在同级 `recovery` 目录存放私钥。Linux 默认用 `$XDG_STATE_HOME` 或 `~/.local/state`。将归档和私钥分别保存在不同故障域，恢复环境也需要与归档格式兼容的脚本。
+
+```powershell
+bun run --cwd apps/staging ops/offsiteBackup.ts createRecoveryKey
+bun run --cwd apps/staging ops/offsiteBackup.ts capturePortable $stageSshTarget $stageTemporaryIdentity $stageKnownHosts $stageBackupPublicKey
+bun run --cwd apps/staging ops/offsiteBackup.ts verify $stagePortableArchive $stageRecoveryPrivateKey
+bun run --cwd apps/staging ops/offsiteBackup.ts restore $stagePortableArchive $stageRecoveryPrivateKey
+```
+
+也可用 `sealPortable <SQLite 快照> <备份公钥>` 加密已验证的一致性快照。创建公钥的命令可重复执行，保留已有恢复私钥。恢复时先校验归档认证标签和 SQLite 完整性，再生成新的隔离数据库。恢复前独立保存服务配置与恢复私钥。
+
 该副本包含数据库和媒体，独立服务配置仍由运维方保存。Windows 还原会在受限目录产生一个用于隔离验收的 SQLite 文件，完成后可清理。如果只能找到旧快照，先保持恢复环境隔离，核对快照之后的回收与永久删除记录再开放访问。仅凭单个旧快照无法重放其创建之后的删除。
 
 ## 切换正式域名和试用
