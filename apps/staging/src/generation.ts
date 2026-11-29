@@ -41,6 +41,7 @@ function prepareTables(db: Database) {
   try {
     db.transaction(() => {
       db.exec(`
+        CREATE TABLE IF NOT EXISTS providerImages (job TEXT PRIMARY KEY REFERENCES jobs(id), url TEXT NOT NULL);
         CREATE TABLE jobsNext (
           id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id), kind TEXT NOT NULL, state TEXT NOT NULL,
           prompt TEXT NOT NULL, message TEXT, assetId TEXT REFERENCES assets(id), providerId TEXT, created INTEGER NOT NULL,
