@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: zeromu-staging
+    runtime: node
+    region: singapore
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    buildCommand: bun install --frozen-lockfile --filter @toonflow/staging && bun run --cwd apps/staging build
+    startCommand: bun run --cwd apps/staging start
+    healthCheckPath: /health
+    disk:
+      name: zeromu-staging-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: BUN_VERSION
+        value: 1.4.3
+      - key: ZEROMU_STAGING_DB
+        value: /var/data/staging.sqlite
+      - key: ZEROMU_STAGING_PASSWORD
+        generateValue: true

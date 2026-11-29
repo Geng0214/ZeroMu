@@ -57,11 +57,18 @@
             <icon-chevron-right class="nextIcon" :size="14" />
           </el-dropdown-item>
           <el-divider />
-          <el-dropdown-item command="undo" :icon="IconArrowBackUp" :disabled="!canUndo">撤销</el-dropdown-item>
-          <el-dropdown-item command="redo" :icon="IconArrowForwardUp" :disabled="!canRedo">重做</el-dropdown-item>
+          <el-dropdown-item command="undo" :icon="IconArrowBackUp" :disabled="!canUndo">
+            <span>撤销</span>
+            <span v-if="undoShortcut" class="shortcut">{{ undoShortcut }}</span>
+          </el-dropdown-item>
+          <el-dropdown-item command="redo" :icon="IconArrowForwardUp" :disabled="!canRedo">
+            <span>重做</span>
+            <span v-if="redoShortcut" class="shortcut">{{ redoShortcut }}</span>
+          </el-dropdown-item>
           <el-divider />
           <el-dropdown-item command="paste" :icon="IconClipboard" :disabled="!pasteNode || pasting">
-            {{ pasting ? "粘贴中…" : "从剪贴板粘贴" }}
+            <span>{{ pasting ? "粘贴中…" : "粘贴" }}</span>
+            <span v-if="pasteShortcut" class="shortcut">{{ pasteShortcut }}</span>
           </el-dropdown-item>
         </template>
         <template v-else>
@@ -113,8 +120,9 @@
 <script setup lang="ts">
 import { getNodeIcon } from "@toonflow/nodes-scaffold/nodeIcons";
 import { newGenerationData } from "@/lib/creationPreferences";
-import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Component } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from "vue";
 import { useProductionStore } from "@/stores/production";
+import { generalSettings } from "@/stores/settings";
 import type { CanvasContext } from "@toonflow/tool-canvas/runtime";
 import { useVueFlow, type ConnectingHandle, type GraphNode, type HandleType } from "@vue-flow/core";
 import { isTypeCompatible, validateConnection, type NodeHandle } from "@toonflow/nodes-scaffold/connection";
@@ -123,6 +131,7 @@ import { ElAlert, ElButton, ElDialog, ElEmpty, ElMessage } from "element-plus";
 import type { DropdownInstance } from "element-plus";
 import { IconHistory, IconMusic, IconPhoto, IconScissors, IconVideo } from "@tabler/icons-vue";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
+import { shortcutLabel } from "@/lib/canvasShortcuts";
 import { importCanvasFiles } from "../canvasDrop";
 import selectionHandle from "./selectionHandle.vue";
 import { getSelectionConnections } from "../selectionConnections";
@@ -168,7 +177,7 @@ const pasting = ref(false);
 const directNodes = ref(false);
 const menuAnchor = shallowRef({ getBoundingClientRect: () => new DOMRect() });
 const flow = useVueFlow();
-const { addNodes, screenToFlowCoordinate, onPaneContextMenu, onSelectionContextMenu, onPaneClick, onMoveStart } = flow;
+const { addNodes, screenToFlowCoordinate, onSelectionContextMenu, onPaneClick, onMoveStart } = flow;
 let nodePosition = { x: 0, y: 0 };
 type DraggedHandle = { node: GraphNode; id: string; type: HandleType; start: ConnectingHandle };
 const pendingHandle = shallowRef<DraggedHandle>();
@@ -180,6 +189,10 @@ const groupHandleRefs = ref<InstanceType<typeof selectionHandle>[]>([]);
 const groups = computed(() => flow.getNodes.value.filter(node => node.type === "canvasGroup" && !node.hidden));
 const singleGroupSelected = computed(() => flow.getSelectedNodes.value.length === 1 && flow.getSelectedNodes.value[0]?.type === "canvasGroup");
 const showChooserSections = computed(() => !!directory && !pendingHandle.value && !pendingGroup.value.length && !selectedNodes.value.length);
+// 菜单右侧的快捷键提示跟随设置里的画布快捷键，用户改键后自动同步。
+const undoShortcut = computed(() => shortcutLabel(generalSettings.value.canvasShortcuts.undo));
+const redoShortcut = computed(() => shortcutLabel(generalSettings.value.canvasShortcuts.redo));
+const pasteShortcut = computed(() => shortcutLabel(generalSettings.value.canvasShortcuts.paste));
 const historyVisible = ref(false);
 const historyLoading = ref(false);
 const historyAdding = ref(false);
@@ -230,11 +243,11 @@ const filteredNodes = computed(() => {
     return handles?.some((item) => item.type !== port.type && isTypeCompatible(port.dataType, item.dataType));
   });
 });
-// 智能剪辑与 3D 导演台相邻，菜单里排在导演台之前；导演台未启用时接在末尾。
+// 剪辑器与 3D 导演台相邻，菜单里排在导演台之前；导演台未启用时接在末尾。
 const menuNodes = computed(() => {
   const nodes = [...filteredNodes.value];
   if (!showChooserSections.value) return nodes;
-  const smartEdit = { type: "smartEdit", label: "智能剪辑", icon: IconScissors as Component };
+  const smartEdit = { type: "smartEdit", label: "剪辑器", icon: IconScissors as Component };
   const index = nodes.findIndex((node) => node.type === "remote-director3dNode");
   return index < 0 ? [...nodes, smartEdit] : [...nodes.slice(0, index), smartEdit, ...nodes.slice(index)];
 });
@@ -305,7 +318,7 @@ async function addHistoryAsset() {
     const content = await useWorkspaceFiles(path).read(item.path, controller.signal);
     if (controller.signal.aborted || path !== directory || !flow.findNode(item.nodeId)) throw new Error("画布或生成来源已变化，请重新选择历史文件");
     const file = new File([content], item.name, { type: item.mimeType });
-    const action = () => importCanvasFiles([file], { ...nodePosition }, { directory: path, availableNodes: remoteNodes, signal: controller.signal, flow });
+    const action = () => importCanvasFiles([file], { ...nodePosition }, { directory: path, canvasId: getCanvas?.()?.id ?? "", availableNodes: remoteNodes, signal: controller.signal, flow });
     if (batchHistory) await batchHistory(action); else await action();
     if (!controller.signal.aborted && path === directory) historyVisible.value = false;
   } catch (error) {
@@ -391,7 +404,46 @@ async function openMenu(event: MouseEvent | TouchEvent, nodesOnly = false, selec
   }
 }
 
-onPaneContextMenu(openMenu);
+// 空白处右键：小幅抖动仍算点击并弹出菜单；按住移动超过阈值即视为拖动画布，不再弹菜单。
+const paneDragThreshold = 5;
+let rightPress: { x: number; y: number; moved: boolean } | undefined;
+
+function isPaneTarget(target: EventTarget | null) {
+  return target instanceof Element && target.classList.contains("vue-flow__pane") && !!flow.vueFlowRef.value?.contains(target);
+}
+
+function onPanePointerDown(event: PointerEvent) {
+  rightPress = event.button === 2 && isPaneTarget(event.target) ? { x: event.clientX, y: event.clientY, moved: false } : undefined;
+}
+
+function onPanePointerMove(event: PointerEvent) {
+  if (!rightPress || rightPress.moved) return;
+  if (Math.abs(event.clientX - rightPress.x) > paneDragThreshold || Math.abs(event.clientY - rightPress.y) > paneDragThreshold) rightPress.moved = true;
+}
+
+function onPanePointerUp(event: PointerEvent) {
+  const press = rightPress;
+  rightPress = undefined;
+  if (press && !press.moved && event.button === 2) void openMenu(event);
+}
+
+function clearRightPress() {
+  rightPress = undefined;
+}
+
+onMounted(() => {
+  window.addEventListener("pointerdown", onPanePointerDown, true);
+  window.addEventListener("pointermove", onPanePointerMove, true);
+  window.addEventListener("pointerup", onPanePointerUp, true);
+  window.addEventListener("pointercancel", clearRightPress, true);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("pointerdown", onPanePointerDown, true);
+  window.removeEventListener("pointermove", onPanePointerMove, true);
+  window.removeEventListener("pointerup", onPanePointerUp, true);
+  window.removeEventListener("pointercancel", clearRightPress, true);
+});
+
 onSelectionContextMenu(({ event, nodes }) => openMenu(event, false, nodes));
 onPaneClick(() => menu.value?.handleClose());
 onMoveStart(() => menu.value?.handleClose());
@@ -417,7 +469,7 @@ async function handleCommand(command: unknown) {
         position: { ...nodePosition },
         data: {
           ...newGenerationData(command),
-          label: `智能剪辑 ${order}`,
+          label: `剪辑器 ${order}`,
         },
       });
       await nextTick();
@@ -425,11 +477,11 @@ async function handleCommand(command: unknown) {
       if (created) flow.addSelectedNodes([created]);
     };
     try { if (batchHistory) await batchHistory(createNode); else await createNode(); }
-    catch (error) { ElMessage.error(error instanceof Error ? error.message : "添加智能剪辑节点失败"); }
+    catch (error) { ElMessage.error(error instanceof Error ? error.message : "添加剪辑器节点失败"); }
     return;
   }
   if (command === "generationHistory") { menu.value?.handleClose(); historyVisible.value = true; return; }
-  if (command === "nodes" || command === "actions" || command === "selection" || command === "arrange") {
+  if (command === "nodes" || command === "selection" || command === "arrange") {
     if (command === "arrange" && !canArrangeSelection.value) return;
     menuLevel.value = command;
     await nextTick();
@@ -617,6 +669,18 @@ async function deleteSelection(selection = selectedNodes.value) {
 
   .nextIcon {
     margin-left: auto;
+  }
+
+  .shortcut {
+    margin-left: auto;
+    padding-left: 24px;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  :deep(.el-dropdown-menu__item.is-disabled) .shortcut {
+    color: var(--el-text-color-disabled);
   }
 }
 

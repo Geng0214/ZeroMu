@@ -56,6 +56,24 @@
         "@types/morgan": "^1.9.10",
       },
     },
+    "apps/staging": {
+      "name": "@toonflow/staging",
+      "dependencies": {
+        "@toonflow/file": "workspace:*",
+        "@vue-flow/core": "^1.48.2",
+        "express": "^5.2.1",
+        "vue": "^3.5.42",
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.2",
+        "@types/express": "^5.0.6",
+        "@vitejs/plugin-vue": "^6.0.8",
+        "typescript": "~6.0.3",
+        "vite": "^8.3.8",
+        "vue-tsc": "^3.3.11",
+      },
+    },
     "apps/updateServer": {
       "name": "@toonflow/updateServer",
       "dependencies": {
@@ -103,6 +121,7 @@
         "vue-router": "^5.3.1",
         "vue-stream-markdown": "1.1.0",
         "x-sender": "^1.4.6",
+        "yaml": "2.9.0",
       },
       "devDependencies": {
         "@types/lodash-es": "^4.17.12",
@@ -1089,6 +1108,8 @@
     "@toonflow/providers": ["@toonflow/providers@workspace:packages/providers"],
 
     "@toonflow/server": ["@toonflow/server@workspace:apps/server"],
+
+    "@toonflow/staging": ["@toonflow/staging@workspace:apps/staging"],
 
     "@toonflow/startup": ["@toonflow/startup@workspace:packages/startup"],
 
@@ -2377,6 +2398,8 @@
     "@toonflow/node-video-generation/typescript": ["typescript@6.0.3", "https://registry.npmmirror.com/typescript/-/typescript-6.0.3.tgz", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "@toonflow/nodes-scaffold/typescript": ["typescript@6.0.3", "https://registry.npmmirror.com/typescript/-/typescript-6.0.3.tgz", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
+
+    "@toonflow/staging/typescript": ["typescript@6.0.3", "https://registry.npmmirror.com/typescript/-/typescript-6.0.3.tgz", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "@toonflow/tool-ask-user/typescript": ["typescript@6.0.3", "https://registry.npmmirror.com/typescript/-/typescript-6.0.3.tgz", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 

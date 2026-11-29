@@ -76,7 +76,6 @@
   "取消": [
     "apps/web/src/components/agent/conversation.vue",
     "apps/web/src/components/agent/menu.vue",
-    "apps/web/src/components/agent/settingsDialog.vue",
     "apps/web/src/components/settings/panels/ffmpeg.vue",
     "apps/web/src/components/settings/panels/localExtensions/index.vue",
     "apps/web/src/components/settings/panels/localExtensions/pluginConfigDialog.vue",
@@ -555,10 +554,6 @@
   "新建对话": [
     "apps/web/src/components/agent/menu.vue"
   ],
-  "Agent 设置": [
-    "apps/web/src/components/agent/menu.vue",
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
   "关闭对话": [
     "apps/web/src/components/agent/menu.vue"
   ],
@@ -620,42 +615,6 @@
   ],
   "提问缺少对应的工具调用": [
     "apps/web/src/components/agent/replyStream.ts"
-  ],
-  "文本接口": [
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
-  "跟随渠道，或为 OpenAI 兼容模型单独选择接口。": [
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
-  "跟随渠道": [
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
-  "流式显示": [
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
-  "边生成边显示回复；关闭后整段显示。": [
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
-  "自动生成图片 / 视频 / 音频": [
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
-  "开启后直接执行生成；关闭后先在对话中确认。": [
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
-  "自动生成图片、视频和音频": [
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
-  "用于后续回复与生成操作，已在进行的任务继续执行。": [
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
-  "保存设置": [
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
-  "Agent 设置已保存": [
-    "apps/web/src/components/agent/settingsDialog.vue"
-  ],
-  "Agent 设置保存失败，请重试": [
-    "apps/web/src/components/agent/settingsDialog.vue"
   ],
   "选择技能": [
     "apps/web/src/components/agent/skillMenu.vue"
@@ -1008,7 +967,6 @@
   "选择模型": [
     "apps/web/src/components/mediaCostPanel.vue",
     "apps/web/src/components/modelPopover.vue",
-    "apps/web/src/pages/workspace/components/filmPanel.vue",
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "单价币种": [
@@ -2541,6 +2499,9 @@
   "秘塔 MiniMax": [
     "apps/web/src/components/settings/panels/mediaChannel/types.ts"
   ],
+  "Muse（muse.ai 桥）": [
+    "apps/web/src/components/settings/panels/mediaChannel/types.ts"
+  ],
   "88API（未接入）": [
     "apps/web/src/components/settings/panels/mediaChannel/types.ts"
   ],
@@ -2565,6 +2526,36 @@
     "apps/desktop/src/index.ts"
   ],
   "保存创作习惯": [
+    "apps/web/src/components/settings/panels/personalization.vue"
+  ],
+  "Agent 对话": [
+    "apps/web/src/components/settings/panels/personalization.vue"
+  ],
+  "对话界面的文本接口与生成行为，修改后自动保存，下一次对话时生效。": [
+    "apps/web/src/components/settings/panels/personalization.vue"
+  ],
+  "文本接口": [
+    "apps/web/src/components/settings/panels/personalization.vue"
+  ],
+  "跟随渠道，或为 OpenAI 兼容模型单独选择接口。": [
+    "apps/web/src/components/settings/panels/personalization.vue"
+  ],
+  "跟随渠道": [
+    "apps/web/src/components/settings/panels/personalization.vue"
+  ],
+  "流式显示": [
+    "apps/web/src/components/settings/panels/personalization.vue"
+  ],
+  "边生成边显示回复；关闭后整段显示。": [
+    "apps/web/src/components/settings/panels/personalization.vue"
+  ],
+  "自动生成图片 / 视频 / 音频": [
+    "apps/web/src/components/settings/panels/personalization.vue"
+  ],
+  "开启后对话直接执行生成；默认关闭，生成前先在对话中确认。": [
+    "apps/web/src/components/settings/panels/personalization.vue"
+  ],
+  "自动生成图片、视频和音频": [
     "apps/web/src/components/settings/panels/personalization.vue"
   ],
   "同时生成数": [
@@ -3882,7 +3873,7 @@
   "画布已复制，素材已独立保存": [
     "apps/web/src/pages/canvasLibrary/index.vue"
   ],
-  "已存在同名文件，请更换画布名称后重新导入": [
+  "已存在同名画布，请更换名称后重新导入": [
     "apps/web/src/pages/canvasLibrary/index.vue"
   ],
   "画布已导入": [
@@ -4024,7 +4015,7 @@
   "剪辑器已就绪": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "先创建制作单元，再把已采用的视频载入片段；AI 智能剪辑会根据片段的镜头文案给出粗剪建议。": [
+  "先创建制作单元，再把已采用的视频载入片段，即可开始粗剪。": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "新建制作单元": [
@@ -4036,7 +4027,7 @@
   "正在读取固定视频与实际时长…": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "剪辑时间轴": [
+  "剪辑预览": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "当前剪辑预览": [
@@ -4045,16 +4036,17 @@
   "选择一个视频片段预览": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "时间轴": [
+  "播放头 {0} / {1}": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "背景音乐": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "旁白": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  "拖动片段可排序，拖动边缘可裁切，分割按钮在播放头处切开片段": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue",
+    "apps/web/src/pages/workspace/components/smartEditDock.vue"
   ],
   "从当前采用载入片段": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "从头播放": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "保存剪辑": [
@@ -4063,52 +4055,58 @@
   "生成预览与 MP4": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "AI 智能剪辑": [
+  "停止": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "生成草案后由你确认": [
+  "下载 MP4": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "文本模型": [
+  "剪辑时间轴": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "AI 剪辑模型": [
+  "时间轴": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "剪辑意图": [
+  "时间轴缩放": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "取消建议": [
+  "缩小时间轴": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "生成剪辑建议": [
+  "时间轴适应窗口": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "模型只接收镜头标题、故事、对白、提示词与剪辑参数，不会上传视频文件。建议只修改下方草稿；保存后才会用于预览和导出。": [
+  "适应": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "先在画布中采用视频，再载入片段。图片候选不会自动转换为视频。": [
+  "放大时间轴": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "成片片段顺序": [
+  "拖动调整入点": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "拖动调整出点": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "从当前采用载入片段，或直接调整已有片段": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "开始于 {0}": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "背景音乐": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "旁白": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "登记音频后可作为旁白或背景音乐": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "选中片段参数": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "{0} 秒素材": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "上移片段 {0}": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "上移": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "下移片段 {0}": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "下移": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "移除片段 {0}": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "入点（秒）": [
@@ -4133,6 +4131,30 @@
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "保留原声": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "在播放头处分割片段": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "分割": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "上移片段 {0}": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "上移": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "下移片段 {0}": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "下移": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "移除片段 {0}": [
+    "apps/web/src/pages/workspace/components/filmPanel.vue"
+  ],
+  "先在画布中采用视频，再载入片段。图片候选不会自动转换为视频。": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "旁白与背景音乐": [
@@ -4171,110 +4193,10 @@
   "移除音轨 {0}": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "输出画面": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "画幅": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue",
-    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
-  ],
-  "宽（像素）": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "高（像素）": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "帧率": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "{0} 帧 · {1} 秒。入点与出点按所选帧率量化，保持素材比例，空白区域填黑。": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "确认字幕": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "导入 SRT 或 JSON 时间与文本。确认后保存；成片带字幕轨，并附 SRT 与 VTT 文件。": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "导入字幕文件": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "字幕清单（JSON）": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "我已确认字幕文本与时间范围": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "成片导出记录": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "成片记录": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "{0} 帧 · {1} 秒": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "导出未完成": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "停止导出": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "此成片使用导出时的固定采用版本与设置。后续剪辑修改需要另建导出。": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "查看成片预览": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "下载 MP4": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "下载素材索引": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "下载字幕": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "成片预览": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
   "为这组镜头命名": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "请输入 1–200 字的名称": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "AI 返回的剪辑清单不完整，请重新生成": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "AI 返回了无效片段": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "AI 返回的片段编号重复或无效": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "AI 返回了无效时间或音量": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "第 {0} 个片段的裁切范围超出素材时长": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "第 {0} 个片段的音量无效": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "AI 未保留全部镜头，请重新生成": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "请选择已配置的文本模型": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "AI 粗剪目前支持 1–64 个片段": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "片段 {0} 的固定素材无法读取": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "剪辑草稿已变化，建议未应用；请基于当前草稿重试": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "当前剪辑有未保存修改。切换单元前可取消并保存。": [
@@ -4298,16 +4220,7 @@
   "载入": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
-  "字幕需为包含 text、startSeconds、endSeconds 的 JSON 数组": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "字幕文件不能超过 1 MB": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "SRT 时间或文本无法读取": [
-    "apps/web/src/pages/workspace/components/filmPanel.vue"
-  ],
-  "请先确认字幕文本与时间范围": [
+  "请先把播放头移到片段中间，再点击分割": [
     "apps/web/src/pages/workspace/components/filmPanel.vue"
   ],
   "AI 对话": [
@@ -4325,8 +4238,9 @@
   "制作记录": [
     "apps/web/src/pages/workspace/components/productionPanel.vue"
   ],
-  "智能剪辑": [
+  "剪辑器": [
     "apps/web/src/pages/workspace/components/productionPanel.vue",
+    "apps/web/src/pages/workspace/components/smartEditDock.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue",
     "apps/web/src/pages/workspace/panels/canvas/useCanvasTools.ts"
@@ -4334,8 +4248,9 @@
   "导出 MP4": [
     "apps/web/src/pages/workspace/components/productionPanel.vue"
   ],
-  "关闭智能剪辑": [
-    "apps/web/src/pages/workspace/components/productionPanel.vue"
+  "关闭剪辑器": [
+    "apps/web/src/pages/workspace/components/productionPanel.vue",
+    "apps/web/src/pages/workspace/components/smartEditDock.vue"
   ],
   "制作记录 · 修订 {0}": [
     "apps/web/src/pages/workspace/components/productionPanel.vue"
@@ -4444,6 +4359,9 @@
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "渠道默认": [
+    "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
+  ],
+  "画幅": [
     "apps/web/src/pages/workspace/components/shotBatchPanel.vue"
   ],
   "质量": [
@@ -5251,8 +5169,9 @@
   "粘贴中…": [
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
   ],
-  "从剪贴板粘贴": [
-    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
+  "粘贴": [
+    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue",
+    "apps/desktop/src/index.ts"
   ],
   "返回操作菜单": [
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
@@ -5302,7 +5221,7 @@
   "添加生成结果失败": [
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
   ],
-  "添加智能剪辑节点失败": [
+  "添加剪辑器节点失败": [
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
   ],
   "该节点的接收规则不允许整组选中节点连接": [
@@ -5401,10 +5320,13 @@
   "选区操作失败": [
     "apps/web/src/pages/workspace/panels/canvas/components/selectionToolbar.vue"
   ],
-  "智能剪辑预览": [
+  "剪辑器预览": [
     "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
   ],
   "正在载入视频…": [
+    "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
+  ],
+  "已连接的视频暂不可剪辑": [
     "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
   ],
   "连接视频节点以开始剪辑": [
@@ -5413,7 +5335,7 @@
   "正在导入视频…": [
     "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
   ],
-  "打开智能剪辑": [
+  "打开剪辑器": [
     "apps/web/src/pages/workspace/panels/canvas/components/smartEditNode.vue"
   ],
   "时间轴预览": [
@@ -9372,6 +9294,15 @@
   "工作空间读取失败": [
     "apps/server/src/utils/workspace/projects.ts"
   ],
+  "画布迁移回滚失败": [
+    "apps/server/src/utils/workspace/projects.ts"
+  ],
+  "媒体迁移清理失败": [
+    "apps/server/src/utils/workspace/projects.ts"
+  ],
+  "无限画布1": [
+    "apps/server/src/utils/workspace/projects.ts"
+  ],
   "工作空间初始化回滚失败": [
     "apps/server/src/utils/workspace/projects.ts"
   ],
@@ -9407,9 +9338,6 @@
     "apps/desktop/src/index.ts"
   ],
   "剪切": [
-    "apps/desktop/src/index.ts"
-  ],
-  "粘贴": [
     "apps/desktop/src/index.ts"
   ],
   "原生启动画面创建失败：": [

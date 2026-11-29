@@ -64,23 +64,20 @@
         </div>
       </el-popover>
       <el-button v-if="!parentFile" text circle :disabled="loading" aria-label="新建对话" title="新建对话" @click="emit('newChat')"><icon-plus :size="17" :strokeWidth="1.6" /></el-button>
-      <el-button v-if="!parentFile" text circle aria-label="Agent 设置" title="Agent 设置" @click="settingsVisible = true"><icon-adjustments-horizontal :size="18" :strokeWidth="1.75" /></el-button>
       <slot name="actions" />
       <el-button text circle aria-label="关闭对话" title="收起右侧栏" @click="emit('close')"><icon-layout-sidebar-right-collapse :size="17" :strokeWidth="1.6" /></el-button>
     </div>
   </header>
-  <settingsDialog v-model="settingsVisible" />
 </template>
 
 <script setup lang="ts">
 import agentIcon from "@/components/agent/agentIcon.vue";
 import { inject, ref, watch } from "vue";
 import { ElMessageBox } from "element-plus";
-import settingsDialog from "./settingsDialog.vue";
 import type { AgentHistory } from "./types";
 import type { AgentSubAgent } from "@toonflow/server/agent/types";
 import {
-  IconArrowsExchange, IconPlus, IconLayoutSidebarRightCollapse, IconAdjustmentsHorizontal, IconHistory,
+  IconArrowsExchange, IconPlus, IconLayoutSidebarRightCollapse, IconHistory,
   IconTrash, IconPencil,
   IconMessageCircle, IconCheck,
   IconArrowLeft, IconUsersGroup, IconSettings,
@@ -96,7 +93,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ history: []; select: [file: string]; rename: [file: string, name: string]; remove: [file: string]; close: []; newChat: []; openSubAgent: [file: string]; back: [] }>();
 const openWorkspaceSettings = inject<() => void>("openWorkspaceSettings");
-const settingsVisible = ref(false);
 const historyVisible = ref(false);
 const subAgentsVisible = ref(false);
 const subAgentStatusLabels: Record<string, string> = {

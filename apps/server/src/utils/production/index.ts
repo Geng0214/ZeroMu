@@ -1,4 +1,4 @@
-import { projectCanvasFolder, projectPath } from "@/utils/workspace/projectLayout";
+import { canvasContentName, canvasDisplayName, projectCanvasFolder, projectPath } from "@/utils/workspace/projectLayout";
 import { mkdir, readFile, readdir, lstat, copyFile, writeAtomic, open } from "@toonflow/file";
 import { basename, dirname, extname, join, relative } from "node:path";
 import { createHash } from "node:crypto";
@@ -55,7 +55,7 @@ export async function renameWorkspaceEntry(directory: string, source: string, ta
       invalid("工作空间仍有媒体任务，请完成或取消任务后再移动画布", 409);
     }
     if (changed && updated && !/^(data\/trash|zeromuTrash)\//.test(to)) {
-      for (const canvas of updated.canvases) if (canvas.canvasId === to) canvas.name = basename(to).replace(/\.json$/i, "");
+      for (const canvas of updated.canvases) if (canvas.canvasId === to || canvas.canvasId.startsWith(`${to}/`)) canvas.name = canvasDisplayName(canvas.canvasId);
     }
     await renameWorkspaceFile(source, target);
     try { if (changed && original && updated) await writeProjectRevision(directory, original, updated); }
@@ -90,15 +90,16 @@ export async function createProject(directory: string, name = basename(directory
     const entries = await readdir(join(directory, folder), { withFileTypes: true });
     const backup = projectPath(directory, `projectBackups/baseline${crypto.randomUUID()}`);
     for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
-      const canvasId = `${folder ? `${folder}/` : ""}${entry.name}`;
+      const folderCanvas = entry.isDirectory() && !!folder;
+      if (!entry.isFile() && !folderCanvas) continue;
+      const canvasId = folderCanvas ? `${folder}/${entry.name}/${canvasContentName}` : `${folder ? `${folder}/` : ""}${entry.name}`;
       const target = await resolveWorkspacePath(directory, canvasId);
       const handle = await open(target.path, "r");
       const header = Buffer.alloc(512);
       try { await handle.read(header, 0, 512, 0); } finally { await handle.close(); }
       if (!/"toonflowCanvas"\s*:\s*true/.test(header.toString("utf8"))) continue;
-      await copyFile(target.path, join(await backupDirectory(directory, backup), entry.name));
-      project.canvases.push({ canvasId, name: entry.name.slice(0, -5) });
+      await copyFile(target.path, join(await backupDirectory(directory, backup), `${canvasDisplayName(canvasId)}.json`));
+      project.canvases.push({ canvasId, name: canvasDisplayName(canvasId) });
     }
     await mkdir(dirname(join(directory, projectPath(directory, projectFileName))), { recursive: true });
     await writeAtomic(join(directory, projectPath(directory, projectFileName)), JSON.stringify(projectSchema.parse(project), null, 2), { exclusive: true });
@@ -287,7 +288,7 @@ export async function updateProject(directory: string, expectedRevision: number,
           if (project.shots.some(shot => !shot.archived && shot.shotId !== operation.shotId && shot.canvasId === canvasId && shot.nodeId === nodeId)) invalid("此节点已绑定另一个活动镜头，请先解除原绑定", 409);
           const canvas = JSON.parse((await readProjectFile(directory, canvasId)).toString("utf8"));
           if (canvas.toonflowCanvas !== true || !Array.isArray(canvas.nodes) || !canvas.nodes.some((node: { id?: string }) => node.id === nodeId)) invalid("绑定节点不存在，请重新选择画布节点", 409);
-          if (!project.canvases.some(item => item.canvasId === canvasId)) project.canvases.push({ canvasId, name: basename(canvasId, ".json") });
+          if (!project.canvases.some(item => item.canvasId === canvasId)) project.canvases.push({ canvasId, name: canvasDisplayName(canvasId) });
         }
         if (operation.shotId) { const shot = findShot(operation.shotId); if (shot.sequenceId !== sequence.sequenceId) invalid("镜头不能改为其他单元的标识"); Object.assign(shot, operation.shot, { canvasId, nodeId }); resultId = shot.shotId; }
         else { resultId = crypto.randomUUID(); project.shots.push({ ...operation.shot, shotId: resultId, sequenceId: sequence.sequenceId, candidateIds: [] }); sequence.shotIds.push(resultId); }

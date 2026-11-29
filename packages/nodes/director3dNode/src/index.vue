@@ -107,13 +107,13 @@ let disposed = false;
 onBeforeUnmount(() => { disposed = true; exportController.abort(new Error("导演节点已关闭，导出已停止")); });
 
 function getModelPath() {
-  if (!node.id || /[\\/]/.test(node.id) || node.id === "." || node.id === "..") throw new Error("节点 ID 不能作为文件夹名称");
-  return `assets/${node.id}/model.json`;
+  return `${files.nodeDirectory(node.id)}/model.json`;
 }
 
 async function writeModel(workspaceFiles: ReturnType<typeof files.getWorkspaceFiles>, value: ModelDocument) {
   const path = getModelPath();
-  for (const directory of ["assets", `assets/${node.id}`]) {
+  const parts = path.split("/");
+  for (const directory of parts.slice(0, -1).map((_part, index) => parts.slice(0, index + 1).join("/"))) {
     await workspaceFiles.mkdir(directory).catch((error: { response?: { data?: { data?: { code?: string } } } }) => {
       if (error.response?.data?.data?.code !== "EEXIST") throw error;
     });
@@ -334,7 +334,7 @@ async function captureProductionReference(input: DirectorCaptureJob) {
           : await renderVideo(document.scene, plan!, snapshot.aspect, exportController.signal, value => { exportProgress.value = value; }, capturedLighting, capturedSettings);
         exportController.signal.throwIfAborted();
         job.mediaHash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()))].map(byte => byte.toString(16).padStart(2, "0")).join("");
-        job.mediaPath = await uploadNodeFile(workspaceFiles, job.captureId, file);
+        job.mediaPath = await uploadNodeFile(workspaceFiles, job.captureId, file, mediaFiles.nodeDirectory(job.captureId));
         productionJobs.value = [...productionJobs.value];
         await productionBridge.flush();
       }

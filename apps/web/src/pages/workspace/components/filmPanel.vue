@@ -2,68 +2,83 @@
   <section class="filmPanel" aria-label="剪辑与导出">
     <div class="filmHeader"><div><h3>剪辑与导出</h3><p>排列已采用视频，裁切片段并设置声音。预览与 MP4 使用同一份保存的剪辑决定。</p></div><span class="saveState" role="status">{{ loading ? '正在载入剪辑' : error && !draft ? '剪辑暂未载入' : dirty ? '有未保存修改' : context?.edit ? '剪辑已保存' : '尚未建立剪辑' }}</span></div>
     <label v-if="sequences.length">制作单元<select :value="sequenceId" :disabled="loading || saving || rendering" @change="changeSequence(($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)"><option value="">选择制作单元</option><option v-for="sequence in sequences" :key="sequence.sequenceId" :value="sequence.sequenceId">{{ sequence.name }}</option></select></label>
-    <section v-else-if="store.project" class="filmSetup"><h4>剪辑器已就绪</h4><p class="filmHint">先创建制作单元，再把已采用的视频载入片段；AI 智能剪辑会根据片段的镜头文案给出粗剪建议。</p><el-button type="primary" :disabled="store.busy" @click="addSequence">新建制作单元</el-button></section>
+    <section v-else-if="store.project" class="filmSetup"><h4>剪辑器已就绪</h4><p class="filmHint">先创建制作单元，再把已采用的视频载入片段，即可开始粗剪。</p><el-button type="primary" :disabled="store.busy" @click="addSequence">新建制作单元</el-button></section>
     <p v-if="error" class="filmError" role="alert">{{ error }}</p>
     <el-button v-if="error && !draft" :loading="loading" @click="load">重新读取剪辑</el-button>
     <p v-if="loading" role="status">正在读取固定视频与实际时长…</p>
     <template v-if="context && draft">
-      <section class="editTimeline" aria-label="剪辑时间轴">
+      <section class="editMonitor" aria-label="剪辑预览">
         <div class="timelinePreviewFrame">
-          <video v-if="selectedPreviewUrl" ref="previewPlayer" :key="selectedClip?.candidateId" :src="selectedPreviewUrl" controls playsinline preload="metadata" aria-label="当前剪辑预览" @loadedmetadata="seekPreview" @timeupdate="updatePlayhead" />
+          <video v-if="selectedPreviewUrl" ref="previewPlayer" :key="selectedClip?.candidateId" :src="selectedPreviewUrl" controls playsinline preload="metadata" aria-label="当前剪辑预览" @loadedmetadata="seekPreview" @timeupdate="updatePlayhead" @play="playing = true" @pause="playing = false" />
           <span v-else>选择一个视频片段预览</span>
         </div>
-        <div class="timelineEditor">
-          <div class="timelineHeader"><strong>时间轴</strong><span>{{ formatTime(timelineDuration) }}</span></div>
-          <div class="timelineRuler"><span v-for="tick in timelineTicks" :key="tick">{{ formatTime(tick) }}</span></div>
-          <div class="timelineTrack">
-            <span class="trackLabel">视频</span>
-            <div class="trackContent" @click="seekTimeline">
-              <div class="timelinePlayhead" :style="{ left: `${playheadPercent}%` }" />
-              <button v-for="(clip, index) in draft.clips" :key="`${clip.candidateId}:${index}`" class="timelineClip" :class="{ active: selectedClipIndex === index }" type="button" :style="{ width: `${clipWidth(clip)}%` }" :aria-pressed="selectedClipIndex === index" :title="clipTitle(clip.candidateId)" @click.stop="selectTimelineClip(index)">
-                <video v-if="timelineUrls[clip.candidateId]" :src="timelineUrls[clip.candidateId]" muted playsinline preload="metadata" tabindex="-1" />
-                <span>{{ clipTitle(clip.candidateId) }}</span>
-              </button>
+        <div class="monitorBar">
+          <span class="playheadReadout" role="status">播放头 {{ formatPlayhead(playheadTime) }} / {{ formatTime(timelineDuration) }}</span>
+          <span class="monitorHint">拖动片段可排序，拖动边缘可裁切，分割按钮在播放头处切开片段</span>
+        </div>
+      </section>
+      <div class="filmToolbar"><el-button :disabled="loading || saving || rendering" @click="loadAdopted">从当前采用载入片段</el-button><el-button :disabled="!draft.clips.length || loading" @click="playFromStart">从头播放</el-button><el-button type="primary" :loading="saving" :disabled="!draft.clips.length || rendering" @click="save">保存剪辑</el-button><el-button :loading="starting" :disabled="dirty || !draft.clips.length || saving || rendering" @click="start">生成预览与 MP4</el-button></div>
+      <p v-if="exportStatusLine" class="exportStatusLine" :class="{ filmError: exportFailed }" role="status">{{ exportStatusLine }}<el-button v-if="activeExport" link size="small" @click="cancel(activeExport.exportId)">停止</el-button><el-button v-if="finishedExport?.status === 'completed' && finishedExport.path" link size="small" type="primary" @click="downloadMp4">下载 MP4</el-button></p>
+      <section class="editTimeline" aria-label="剪辑时间轴">
+        <div class="timelineToolbar">
+          <strong>时间轴</strong>
+          <span class="timelineLength">{{ formatTime(timelineDuration) }}</span>
+          <span class="toolbarSpacer" />
+          <span class="zoomButtons" role="group" aria-label="时间轴缩放">
+            <button type="button" aria-label="缩小时间轴" :disabled="pps <= minPps" @click="zoomOut">−</button>
+            <button type="button" aria-label="时间轴适应窗口" @click="fitTimeline">适应</button>
+            <button type="button" aria-label="放大时间轴" :disabled="pps >= maxPps" @click="zoomIn">＋</button>
+          </span>
+        </div>
+        <div ref="timelineScroll" class="timelineScroll">
+          <div class="timelineContent" :style="{ width: `${trackLabelWidth + Math.max(200, timelineWidth)}px` }" @pointermove="scrubMove" @pointerup="endDrag" @pointercancel="endDrag">
+            <div class="timelineRuler" aria-hidden="true" @pointerdown="startScrub">
+              <span class="rulerCorner" />
+              <span v-for="tick in rulerTicks" :key="tick" :style="{ left: `${trackLabelWidth + tick * pps}px` }">{{ formatPlayhead(tick) }}</span>
             </div>
-          </div>
-          <div class="timelineTrack audioTimelineTrack">
-            <span class="trackLabel">音频</span>
-            <div class="trackContent">
-              <span v-for="(audio, index) in draft.audio" :key="`${audio.versionId}:${audio.fileIndex}:${index}`" class="timelineAudio" :style="{ left: `${audioLeft(audio)}%`, width: `${audioWidth(audio)}%` }">{{ audio.role === 'music' ? '背景音乐' : '旁白' }}</span>
+            <div class="timelineTrack">
+              <span class="trackLabel">视频</span>
+              <div ref="trackSurface" class="trackContent" :style="{ width: `${Math.max(200, timelineWidth)}px` }" @pointerdown.self="startScrub">
+                <div v-for="(clip, index) in draft.clips" :key="`${clip.candidateId}:${index}`" class="timelineClip" :class="{ active: selectedClipIndex === index, dragging: dragState?.kind === 'move' && dragState.index === index }" :style="{ left: `${clipOffsetPx(index)}px`, width: `${clipWidthPx(clip)}px`, transform: dragState?.kind === 'move' && dragState.index === index ? `translateX(${dragState.dx}px)` : undefined }" :title="clipTitle(clip.candidateId)" @pointerdown="startClipMove(index, $event)" @pointermove="onClipPointerMove" @click.stop="selectTimelineClip(index)">
+                  <video v-if="timelineUrls[clip.candidateId]" :src="timelineUrls[clip.candidateId]" muted playsinline preload="metadata" tabindex="-1" draggable="false" />
+                  <span class="clipLabel">{{ index + 1 }} · {{ clipTitle(clip.candidateId) }}</span>
+                  <span class="clipDuration">{{ formatPlayhead(clip.outSeconds - clip.inSeconds) }}</span>
+                  <span class="trimHandle trimIn" aria-hidden="true" title="拖动调整入点" @pointerdown.stop.prevent="startTrim('trimIn', index, $event)" @pointermove="onTrimPointerMove" />
+                  <span class="trimHandle trimOut" aria-hidden="true" title="拖动调整出点" @pointerdown.stop.prevent="startTrim('trimOut', index, $event)" @pointermove="onTrimPointerMove" />
+                </div>
+                <div v-if="!draft.clips.length" class="emptyTrack">从当前采用载入片段，或直接调整已有片段</div>
+              </div>
             </div>
+            <div class="timelineTrack audioTimelineTrack">
+              <span class="trackLabel">音频</span>
+              <div class="trackContent" :style="{ width: `${Math.max(200, timelineWidth)}px` }" @pointerdown.self="startScrub">
+                <span v-for="(audio, index) in draft.audio" :key="`${audio.versionId}:${audio.fileIndex}:${index}`" class="timelineAudio" :style="{ left: `${audioLeftPx(audio)}px`, width: `${audioWidthPx(audio)}px`, transform: dragState?.kind === 'audio' && dragState.index === index ? `translateX(${dragState.dx}px)` : undefined }" :title="`开始于 ${formatPlayhead(audio.offsetSeconds)}`" @pointerdown="startAudioMove(index, $event)" @pointermove="onAudioPointerMove">{{ audio.role === 'music' ? '背景音乐' : '旁白' }}</span>
+                <span v-if="!draft.audio.length" class="emptyTrack">登记音频后可作为旁白或背景音乐</span>
+              </div>
+            </div>
+            <div class="timelinePlayhead" :style="{ left: `${trackLabelWidth + playheadTime * pps}px` }" aria-hidden="true" />
           </div>
         </div>
       </section>
-      <div class="filmToolbar"><el-button :disabled="loading || saving || rendering || suggesting" @click="loadAdopted">从当前采用载入片段</el-button><el-button type="primary" :loading="saving" :disabled="!draft.clips.length || rendering" @click="save">保存剪辑</el-button><el-button :loading="starting" :disabled="dirty || !draft.clips.length || saving || rendering" @click="start">生成预览与 MP4</el-button></div>
-      <section class="smartEdit" aria-label="AI 智能剪辑">
-        <div class="filmSectionHeader"><h4>AI 智能剪辑</h4><span>生成草案后由你确认</span></div>
-        <div class="smartEditFields">
-          <label>文本模型
-            <el-select v-model="smartEditModel" filterable :disabled="suggesting || !modelGroups.length" aria-label="AI 剪辑模型" placeholder="选择模型">
-              <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
-                <el-option v-for="model in provider.models" :key="model.modelId" :label="model.label" :value="JSON.stringify([model.providerId, model.modelId])" />
-              </el-option-group>
-            </el-select>
-          </label>
-          <label class="smartEditBrief">剪辑意图<textarea v-model="smartEditBrief" maxlength="2000" rows="3" :disabled="suggesting || rendering" /></label>
-          <el-button v-if="suggesting" :disabled="rendering" @click="cancelSmartEdit">取消建议</el-button>
-          <el-button v-else type="primary" :disabled="!draft.clips.length || !smartEditModel || !smartEditBrief.trim() || saving || rendering" @click="suggestEdit">生成剪辑建议</el-button>
+      <section v-if="selectedClip" class="selectedClipBar" aria-label="选中片段参数">
+        <strong>{{ selectedClipIndex + 1 }} · {{ clipTitle(selectedClip.candidateId) }}</strong>
+        <span class="clipSourceInfo">{{ sourceDuration(selectedClip.candidateId) }} 秒素材</span>
+        <label>入点（秒）<input v-model.number="selectedClip.inSeconds" type="number" min="0" step="0.01" :aria-label="`片段 ${selectedClipIndex + 1} 入点`" :disabled="saving || rendering" /></label>
+        <label>出点（秒）<input v-model.number="selectedClip.outSeconds" type="number" min="0" step="0.01" :aria-label="`片段 ${selectedClipIndex + 1} 出点`" :disabled="saving || rendering" /></label>
+        <label>原声音量<input v-model.number="selectedClip.originalVolume" type="number" min="0" max="4" step="0.05" :aria-label="`片段 ${selectedClipIndex + 1} 原声音量`" :disabled="saving || rendering" /></label>
+        <label class="originalToggle"><input type="checkbox" :checked="(selectedClip.originalVolume ?? 1) > 0" :aria-label="`片段 ${selectedClipIndex + 1} 原声`" :disabled="saving || rendering" @change="selectedClip.originalVolume = ($event.target as HTMLInputElement).checked ? 1 : 0" />保留原声</label>
+        <div class="clipActions">
+          <el-button size="small" :disabled="saving || rendering" aria-label="在播放头处分割片段" @click="splitSelectedClip">分割</el-button>
+          <el-button size="small" :disabled="selectedClipIndex === 0 || saving || rendering" :aria-label="`上移片段 ${selectedClipIndex + 1}`" @click="moveClip(selectedClipIndex, -1)">上移</el-button>
+          <el-button size="small" :disabled="selectedClipIndex === draft.clips.length - 1 || saving || rendering" :aria-label="`下移片段 ${selectedClipIndex + 1}`" @click="moveClip(selectedClipIndex, 1)">下移</el-button>
+          <el-button size="small" :disabled="saving || rendering" :aria-label="`移除片段 ${selectedClipIndex + 1}`" @click="draft.clips.splice(selectedClipIndex, 1)">移除</el-button>
         </div>
-        <p class="filmHint">模型只接收镜头标题、故事、对白、提示词与剪辑参数，不会上传视频文件。建议只修改下方草稿；保存后才会用于预览和导出。</p>
-        <p v-if="smartEditSummary" class="smartEditSummary" role="status">{{ smartEditSummary }}</p>
-        <p v-if="smartEditError" class="filmError" role="alert">{{ smartEditError }}</p>
       </section>
       <p v-if="context.warnings.length" class="filmHint">{{ context.warnings.join('；') }}</p>
       <p v-if="!draft.clips.length" class="filmHint">先在画布中采用视频，再载入片段。图片候选不会自动转换为视频。</p>
-      <ol class="filmClips" aria-label="成片片段顺序"><li v-for="(clip, index) in draft.clips" :key="`${clip.candidateId}:${index}`"><div class="clipHeader"><strong>{{ index + 1 }} · {{ clipTitle(clip.candidateId) }}</strong><span>{{ sourceDuration(clip.candidateId) }} 秒素材</span><div><el-button :disabled="index === 0 || saving || rendering" :aria-label="`上移片段 ${index + 1}`" @click="moveClip(index, -1)">上移</el-button><el-button :disabled="index === draft.clips.length - 1 || saving || rendering" :aria-label="`下移片段 ${index + 1}`" @click="moveClip(index, 1)">下移</el-button><el-button :disabled="saving || rendering" :aria-label="`移除片段 ${index + 1}`" @click="draft.clips.splice(index, 1)">移除</el-button></div></div>
-        <div class="clipFields"><label>入点（秒）<input v-model.number="clip.inSeconds" type="number" min="0" step="0.01" :aria-label="`片段 ${index + 1} 入点`" :disabled="saving || rendering" /></label><label>出点（秒）<input v-model.number="clip.outSeconds" type="number" min="0" step="0.01" :aria-label="`片段 ${index + 1} 出点`" :disabled="saving || rendering" /></label><label>原声音量<input v-model.number="clip.originalVolume" type="number" min="0" max="4" step="0.05" :aria-label="`片段 ${index + 1} 原声音量`" :disabled="saving || rendering" /></label><label class="originalToggle"><input type="checkbox" :checked="(clip.originalVolume ?? 1) > 0" :aria-label="`片段 ${index + 1} 原声`" :disabled="saving || rendering" @change="clip.originalVolume = ($event.target as HTMLInputElement).checked ? 1 : 0" />保留原声</label></div>
-      </li></ol>
       <div class="filmSectionHeader"><h4>旁白与背景音乐</h4><el-button :disabled="!context.audio.length || saving || rendering || draft.audio.length >= 16" @click="addAudio">添加音轨</el-button></div><p v-if="!context.audio.length" class="filmHint">在素材版本中登记音频后，可以作为旁白或背景音乐。</p>
       <div v-for="(audio, index) in draft.audio" :key="index" class="audioRow"><label>固定音频<select :value="`${audio.versionId}:${audio.fileIndex || 0}`" :aria-label="`音轨 ${index + 1} 素材`" :disabled="saving || rendering" @change="changeAudio(audio, ($event.target as HTMLSelectElement).value)"><option v-for="file in context.audio" :key="`${file.versionId}:${file.fileIndex}`" :value="`${file.versionId}:${file.fileIndex}`">{{ file.name }} · {{ file.versionId.slice(0, 8) }}</option></select></label><label>用途<select v-model="audio.role" :aria-label="`音轨 ${index + 1} 用途`" :disabled="saving || rendering"><option value="narration">旁白</option><option value="music">背景音乐</option></select></label><label>开始（秒）<input v-model.number="audio.offsetSeconds" type="number" min="0" step="0.01" :aria-label="`音轨 ${index + 1} 开始时间`" :disabled="saving || rendering" /></label><label>音量<input v-model.number="audio.volume" type="number" min="0" max="4" step="0.05" :aria-label="`音轨 ${index + 1} 音量`" :disabled="saving || rendering" /></label><el-button :disabled="saving || rendering" :aria-label="`移除音轨 ${index + 1}`" @click="draft.audio.splice(index, 1)">移除</el-button></div>
-      <h4>输出画面</h4><div class="outputFields"><label>画幅<select v-model="aspect" :disabled="saving || rendering" @change="applyAspect"><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option></select></label><label>宽（像素）<input v-model.number="draft.output.width" type="number" min="64" max="8192" step="2" :disabled="saving || rendering" /></label><label>高（像素）<input v-model.number="draft.output.height" type="number" min="64" max="8192" step="2" :disabled="saving || rendering" /></label><label>帧率<input v-model.number="draft.output.frameRate" type="number" min="1" max="120" step="1" :disabled="saving || rendering" /></label></div><p class="filmHint">{{ totalFrames }} 帧 · {{ (totalFrames / (draft.output.frameRate || 1)).toFixed(3) }} 秒。入点与出点按所选帧率量化，保持素材比例，空白区域填黑。</p>
-      <h4>确认字幕</h4><p class="filmHint">导入 SRT 或 JSON 时间与文本。确认后保存；成片带字幕轨，并附 SRT 与 VTT 文件。</p><input ref="subtitleInput" type="file" accept=".srt,.json" aria-label="导入字幕文件" :disabled="saving || rendering" @change="importSubtitles" /><label>字幕清单（JSON）<textarea v-model="subtitleDraft" rows="5" :disabled="saving || rendering" @input="subtitlesConfirmed = false" /></label><label class="subtitleConfirmation"><input v-model="subtitlesConfirmed" type="checkbox" :disabled="saving || rendering" />我已确认字幕文本与时间范围</label>
-      <div class="filmBottomActions"><el-button type="primary" :loading="saving" :disabled="!draft.clips.length || rendering" @click="save">保存剪辑</el-button><el-button :disabled="dirty || !draft.clips.length || saving || rendering" :loading="starting" @click="start">生成预览与 MP4</el-button></div>
     </template>
-    <section v-if="exports.length" class="filmExports" aria-label="成片导出记录"><h4 ref="exportHeading" tabindex="-1">成片记录</h4><article v-for="record in exports.filter(record => record.edit.sequenceId === sequenceId).toReversed()" :key="record.exportId"><div class="exportHeader"><strong>{{ new Date(record.createdAt).toLocaleString() }}</strong><span>{{ record.status === 'pending' ? `${record.phase} · ${record.progress}%` : record.status === 'completed' ? `${record.totalFrames || '—'} 帧 · ${record.actualDuration?.toFixed(3)} 秒` : '导出未完成' }}</span><el-button v-if="record.status === 'pending'" @click="cancel(record.exportId)">停止导出</el-button></div><p v-if="record.error" class="filmError">{{ record.error }}</p><p class="filmHint">此成片使用导出时的固定采用版本与设置。后续剪辑修改需要另建导出。</p><template v-if="record.status === 'completed'"><div class="exportActions"><el-button @click="preview(record)">查看成片预览</el-button><el-button @click="download(record.path!, '成片.mp4')">下载 MP4</el-button><el-button @click="download(record.manifestPath!.replace('editManifest', 'outputManifest'), '采用素材与导出设置.json')">下载素材索引</el-button><el-button @click="download(record.manifestPath!.replace('editManifest.json', 'subtitles.srt'), '字幕.srt')">下载字幕</el-button></div><video v-if="previewId === record.exportId && previewUrl" :key="record.exportId" controls preload="metadata" :src="previewUrl" aria-label="成片预览"><track v-if="subtitleUrl && record.edit.subtitles.length" kind="subtitles" :src="subtitleUrl" srclang="zh" label="确认字幕" default /></video></template></article></section>
   </section>
 </template>
 
@@ -72,33 +87,50 @@ import { computed, nextTick, onScopeDispose, ref, watch } from "vue";
 import axios from "axios";
 import { ElMessage, ElMessageBox } from "element-plus";
 import type { EditRecord, ExportRecord } from "@toonflow/server/production";
-import { groupNodeModels, useNodeAi } from "@toonflow/nodes-scaffold/nodeAi";
 import { productionError, useProductionStore } from "@/stores/production";
-import { customProviders, modelChoices } from "@/stores/settings";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 type ClipSource = { shotId: string; candidateId: string; title: string; path: string; mimeType: string; info: { duration: number } };
 type EditContext = { revision: number; sequence: { output: EditRecord["output"] }; edit: EditRecord | null; clips: ClipSource[]; audio: { versionId: string; fileIndex: number; name: string }[]; warnings: string[] };
+type DragKind = "move" | "trimIn" | "trimOut" | "audio";
+type DragSession = { kind: DragKind; index: number; startX: number; baseline: number };
 const store = useProductionStore(); const headers = { "x-toonflow-workspace": "1" };
 const sequences = computed(() => store.project?.sequences.filter(sequence => !sequence.archived) || []);
-const sequenceId = ref(""); const context = ref<EditContext>(); const draft = ref<EditRecord>(); const saved = ref(""); const subtitleDraft = ref("[]"); const subtitlesConfirmed = ref(false); const aspect = ref("16:9");
+const sequenceId = ref(""); const context = ref<EditContext>(); const draft = ref<EditRecord>(); const saved = ref("");
 const loading = ref(false); const saving = ref(false); const starting = ref(false); const error = ref("");
 const exports = ref<(ExportRecord & { progress: number; phase: string })[]>([]);
-const exportHeading = ref<HTMLElement>();
-const previewId = ref(""); const previewUrl = ref(""); const subtitleUrl = ref(""); const subtitleInput = ref<HTMLInputElement>();
 const previewPlayer = ref<HTMLVideoElement>(); const timelineUrls = ref<Record<string, string>>({}); const selectedClipIndex = ref(0); const playheadTime = ref(0); const pendingPreviewTime = ref<number>();
-const nodeAi = useNodeAi(); const smartEditModel = ref(""); const smartEditBrief = ref(""); const smartEditSummary = ref(""); const smartEditError = ref(""); const suggesting = ref(false);
-const modelGroups = computed(() => groupNodeModels(customProviders.value.filter(provider => provider.hasApiKey && !provider.apiKeyUnavailable).flatMap(provider => provider.models.map(model => ({ providerId: provider.id, providerLabel: provider.label, modelId: model.id, label: model.label })))));
 let timer: ReturnType<typeof setTimeout> | undefined; let epoch = 0; let reader: AbortController | undefined;
-let suggestionController: AbortController | undefined; let suggestionEpoch = 0;
+// 时间轴缩放与交互：pps 为每秒像素，拖拽会话记录起始指针与数值基线。
+const trackLabelWidth = 56; const minPps = 12; const maxPps = 600;
+const pps = ref(60); const autoFit = ref(true);
+const timelineScroll = ref<HTMLElement>(); const trackSurface = ref<HTMLElement>();
+const playing = ref(false); const autoResume = ref(false);
+const dragState = ref<{ kind: DragKind; index: number; dx: number }>(); let dragSession: DragSession | undefined; let scrubbing = false;
 const active = computed(() => store.visible && store.panel === "edit");
 const rendering = computed(() => exports.value.some(record => record.status === "pending"));
-const dirty = computed(() => !!draft.value && (!subtitlesConfirmed.value || JSON.stringify(draft.value) !== saved.value || subtitleDraft.value !== JSON.stringify(draft.value.subtitles, null, 2)));
+const dirty = computed(() => !!draft.value && JSON.stringify(draft.value) !== saved.value);
+const sequenceExports = computed(() => exports.value.filter(record => record.edit.sequenceId === sequenceId.value).toReversed());
+const activeExport = computed(() => sequenceExports.value.find(record => record.status === "pending"));
+const finishedExport = computed(() => sequenceExports.value.find(record => record.status !== "pending"));
+const exportFailed = computed(() => finishedExport.value?.status === "failed");
+const exportStatusLine = computed(() => {
+  if (activeExport.value) return `${activeExport.value.phase} · ${activeExport.value.progress}%`;
+  const record = finishedExport.value;
+  if (!record) return "";
+  if (record.status === "failed") return `导出未完成：${(record.error || "未知原因").slice(0, 160)}`;
+  if (record.status === "completed") return `成片已生成 · ${record.actualDuration?.toFixed(1) ?? "?"} 秒`;
+  return "";
+});
 const totalFrames = computed(() => draft.value?.clips.reduce((sum, clip) => sum + Math.max(0, Math.round(clip.outSeconds * draft.value!.output.frameRate) - Math.round(clip.inSeconds * draft.value!.output.frameRate)), 0) || 0);
 const timelineDuration = computed(() => totalFrames.value / (draft.value?.output.frameRate || 1));
 const selectedClip = computed(() => draft.value?.clips[selectedClipIndex.value]);
 const selectedPreviewUrl = computed(() => selectedClip.value ? timelineUrls.value[selectedClip.value.candidateId] || "" : "");
-const timelineTicks = computed(() => Array.from({ length: 9 }, (_, index) => timelineDuration.value * index / 8));
-const playheadPercent = computed(() => timelineDuration.value ? Math.min(100, Math.max(0, playheadTime.value / timelineDuration.value * 100)) : 0);
+const timelineWidth = computed(() => Math.max(0, timelineDuration.value * pps.value));
+const rulerTicks = computed(() => {
+  const step = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(value => value * pps.value >= 72) ?? 900;
+  const ticks = []; for (let index = 0; index * step <= timelineDuration.value + 1e-6; index++) ticks.push(Number((index * step).toFixed(3)));
+  return ticks;
+});
 watch(() => context.value?.clips, (clips, _previous, onCleanup) => {
   let current = true;
   onCleanup(() => { current = false; });
@@ -118,48 +150,154 @@ watch(() => draft.value?.clips.length, length => {
 });
 function clipTitle(id: string) { return context.value?.clips.find(item => item.candidateId === id)?.title || "固定候选不可读取"; }
 function sourceDuration(id: string) { return context.value?.clips.find(item => item.candidateId === id)?.info.duration.toFixed(3) || "未知"; }
-function clipWidth(clip: EditRecord["clips"][number]) { return timelineDuration.value ? Math.max(1, (clip.outSeconds - clip.inSeconds) / timelineDuration.value * 100) : 0; }
-function audioLeft(audio: EditRecord["audio"][number]) { return timelineDuration.value ? Math.min(100, Math.max(0, audio.offsetSeconds / timelineDuration.value * 100)) : 0; }
-function audioWidth(audio: EditRecord["audio"][number]) { return 100 - audioLeft(audio); }
+function clipSeconds(clip: EditRecord["clips"][number]) { return Math.max(0, clip.outSeconds - clip.inSeconds); }
+function timelineOffset(index: number) { return draft.value?.clips.slice(0, index).reduce((sum, clip) => sum + clipSeconds(clip), 0) || 0; }
+function clipOffsetPx(index: number) { return timelineOffset(index) * pps.value; }
+function clipWidthPx(clip: EditRecord["clips"][number]) { return Math.max(2, clipSeconds(clip) * pps.value); }
+function audioLeftPx(audio: EditRecord["audio"][number]) { return Math.max(0, audio.offsetSeconds) * pps.value; }
+// 音频在编辑上下文中拿不到真实时长，块宽从起点延伸到时间轴末尾。
+function audioWidthPx(audio: EditRecord["audio"][number]) { return Math.max(24, Math.max(0, timelineDuration.value - Math.max(0, audio.offsetSeconds)) * pps.value); }
 function formatTime(seconds: number) { const value = Math.max(0, Math.floor(seconds)); return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`; }
-function timelineOffset(index: number) { return draft.value?.clips.slice(0, index).reduce((sum, clip) => sum + clip.outSeconds - clip.inSeconds, 0) || 0; }
-function setPreviewPosition(index: number, sourceTime: number) {
+function formatPlayhead(seconds: number) { const value = Math.max(0, seconds); const minutes = Math.floor(value / 60); return `${String(minutes).padStart(2, "0")}:${(value - minutes * 60).toFixed(1).padStart(4, "0")}`; }
+function setPreviewPosition(index: number, sourceTime: number, resume = false) {
   selectedClipIndex.value = index;
   const clip = draft.value?.clips[index];
   if (!clip) return;
   const position = Math.max(clip.inSeconds, Math.min(sourceTime, clip.outSeconds));
   playheadTime.value = timelineOffset(index) + position - clip.inSeconds;
   pendingPreviewTime.value = position;
+  autoResume.value = resume;
   void nextTick(() => {
     const player = previewPlayer.value;
-    if (player?.readyState && Number.isFinite(player.duration)) { player.currentTime = position; pendingPreviewTime.value = undefined; }
+    if (!player?.readyState || !Number.isFinite(player.duration)) return;
+    player.currentTime = position;
+    pendingPreviewTime.value = undefined;
+    if (resume && autoResume.value) { autoResume.value = false; void player.play().catch(() => { /* 预览被切换时播放中断可忽略 */ }); }
   });
 }
 function selectTimelineClip(index: number) { const clip = draft.value?.clips[index]; if (clip) setPreviewPosition(index, clip.inSeconds); }
+function playFromStart() { if (!draft.value?.clips.length) return; setPreviewPosition(0, draft.value.clips[0]!.inSeconds, true); }
 function seekPreview() {
   const clip = selectedClip.value;
   const player = previewPlayer.value;
   if (!clip || !player) return;
   player.currentTime = pendingPreviewTime.value ?? clip.inSeconds;
   pendingPreviewTime.value = undefined;
+  if (autoResume.value) { autoResume.value = false; void player.play().catch(() => { /* 预览被切换时播放中断可忽略 */ }); }
   updatePlayhead();
 }
 function updatePlayhead() {
   const clip = selectedClip.value;
   const player = previewPlayer.value;
-  if (clip && player) playheadTime.value = timelineOffset(selectedClipIndex.value) + Math.min(clip.outSeconds, Math.max(clip.inSeconds, player.currentTime)) - clip.inSeconds;
-}
-function seekTimeline(event: MouseEvent) {
-  const draftValue = draft.value;
-  const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  if (!draftValue || !timelineDuration.value || !bounds.width) return;
-  const time = Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)) * timelineDuration.value;
-  let start = 0;
-  for (const [index, clip] of draftValue.clips.entries()) {
-    const duration = clip.outSeconds - clip.inSeconds;
-    if (time <= start + duration || index === draftValue.clips.length - 1) { setPreviewPosition(index, clip.inSeconds + time - start); return; }
-    start += duration;
+  if (!clip || !player) return;
+  const index = selectedClipIndex.value;
+  // 连续播放：当前片段播完自动跳到下一个片段的入点，模拟成片顺序。
+  if (playing.value && player.currentTime >= clip.outSeconds - 0.02) {
+    const clips = draft.value?.clips;
+    if (clips && index + 1 < clips.length) { setPreviewPosition(index + 1, clips[index + 1]!.inSeconds, true); return; }
+    if (player.currentTime > clip.outSeconds + 0.5) player.pause();
+    playheadTime.value = timelineOffset(index) + clipSeconds(clip);
+    return;
   }
+  playheadTime.value = timelineOffset(index) + Math.min(clip.outSeconds, Math.max(clip.inSeconds, player.currentTime)) - clip.inSeconds;
+}
+function fitTimeline() {
+  const element = timelineScroll.value;
+  if (!element) return;
+  pps.value = Math.min(maxPps, Math.max(minPps, (element.clientWidth - trackLabelWidth - 24) / Math.max(timelineDuration.value, 0.5)));
+}
+function zoomIn() { autoFit.value = false; pps.value = Math.min(maxPps, Math.round(pps.value * 1.5)); }
+function zoomOut() { autoFit.value = false; pps.value = Math.max(minPps, Math.round(pps.value / 1.5)); }
+function scrubTo(event: PointerEvent) {
+  const surface = trackSurface.value;
+  const clips = draft.value?.clips;
+  if (!surface || !clips?.length || timelineDuration.value <= 0) return;
+  const time = Math.min(timelineDuration.value, Math.max(0, (event.clientX - surface.getBoundingClientRect().left) / pps.value));
+  let start = 0;
+  for (const [index, clip] of clips.entries()) {
+    const end = start + clipSeconds(clip);
+    if (time <= end || index === clips.length - 1) { setPreviewPosition(index, clip.inSeconds + time - start); return; }
+    start = end;
+  }
+}
+function startScrub(event: PointerEvent) {
+  if (event.button !== 0 || !timelineDuration.value) return;
+  scrubbing = true;
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  scrubTo(event);
+}
+function scrubMove(event: PointerEvent) { if (scrubbing) scrubTo(event); }
+function endDrag() { scrubbing = false; dragSession = undefined; dragState.value = undefined; }
+function startClipMove(index: number, event: PointerEvent) {
+  if (event.button !== 0 || saving.value || rendering.value) return;
+  event.preventDefault();
+  selectTimelineClip(index);
+  dragSession = { kind: "move", index, startX: event.clientX, baseline: 0 };
+  dragState.value = { kind: "move", index, dx: 0 };
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+function onClipPointerMove(event: PointerEvent) {
+  const session = dragSession;
+  if (!session || session.kind !== "move" || !draft.value) return;
+  const clips = draft.value.clips; const index = session.index;
+  const width = clipSeconds(clips[index]!) * pps.value;
+  const dx = event.clientX - session.startX;
+  const next = clips[index + 1]; const prev = clips[index - 1];
+  // 拖过相邻片段中点即交换顺序，交换后重新校准基线，可连续跨多个片段。
+  if (next && dx > (width + clipSeconds(next) * pps.value) / 2) {
+    moveClip(index, 1);
+    dragState.value = { kind: "move", index: index + 1, dx: dx - width - clipSeconds(next) * pps.value };
+    selectedClipIndex.value = index + 1;
+    session.index = index + 1; session.startX += width + clipSeconds(next) * pps.value;
+  } else if (prev && dx < -(width + clipSeconds(prev) * pps.value) / 2) {
+    moveClip(index, -1);
+    dragState.value = { kind: "move", index: index - 1, dx: dx + width + clipSeconds(prev) * pps.value };
+    selectedClipIndex.value = index - 1;
+    session.index = index - 1; session.startX -= width + clipSeconds(prev) * pps.value;
+  } else dragState.value = { kind: "move", index, dx };
+}
+function startTrim(kind: "trimIn" | "trimOut", index: number, event: PointerEvent) {
+  if (event.button !== 0 || saving.value || rendering.value) return;
+  const clip = draft.value?.clips[index];
+  if (!clip) return;
+  selectTimelineClip(index);
+  // 记录拖拽起点的帧数基线；位移按基线累计，避免逐次叠加。
+  dragSession = { kind, index, startX: event.clientX, baseline: Math.round((kind === "trimIn" ? clip.inSeconds : clip.outSeconds) * draft.value!.output.frameRate) };
+  dragState.value = { kind, index, dx: 0 };
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+function onTrimPointerMove(event: PointerEvent) {
+  const session = dragSession;
+  if (!session || (session.kind !== "trimIn" && session.kind !== "trimOut") || !draft.value) return;
+  const clip = draft.value.clips[session.index]; const fps = draft.value.output.frameRate;
+  if (!clip) return;
+  const deltaFrames = Math.round((event.clientX - session.startX) / pps.value * fps);
+  const inFrame = Math.round(clip.inSeconds * fps); const outFrame = Math.round(clip.outSeconds * fps);
+  if (session.kind === "trimIn") {
+    const frame = Math.min(outFrame - 1, Math.max(0, session.baseline + deltaFrames));
+    clip.inSeconds = frame / fps;
+  } else {
+    const source = context.value?.clips.find(item => item.candidateId === clip.candidateId);
+    const maxFrame = Math.round((source?.info.duration ?? clip.outSeconds) * fps);
+    clip.outSeconds = Math.min(maxFrame, Math.max(inFrame + 1, session.baseline + deltaFrames)) / fps;
+  }
+  dragState.value = { kind: session.kind, index: session.index, dx: event.clientX - session.startX };
+}
+function startAudioMove(index: number, event: PointerEvent) {
+  if (event.button !== 0 || saving.value || rendering.value) return;
+  event.preventDefault();
+  const audio = draft.value?.audio[index];
+  if (!audio) return;
+  dragSession = { kind: "audio", index, startX: event.clientX, baseline: audio.offsetSeconds };
+  dragState.value = { kind: "audio", index, dx: 0 };
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+function onAudioPointerMove(event: PointerEvent) {
+  const session = dragSession;
+  const audio = draft.value?.audio[session?.index ?? -1];
+  if (!session || session.kind !== "audio" || !audio) return;
+  audio.offsetSeconds = Math.min(Math.max(0, timelineDuration.value - 1), Math.max(0, session.baseline + (event.clientX - session.startX) / pps.value));
+  dragState.value = { kind: "audio", index: session.index, dx: event.clientX - session.startX };
 }
 async function addSequence() {
   const path = store.directory;
@@ -168,58 +306,11 @@ async function addSequence() {
   try { const result = await store.update({ type: "addSequence", name: answer.value }, path); if (result.resultId && path === store.directory) sequenceId.value = result.resultId; }
   catch (cause) { if (path === store.directory) error.value = productionError(cause); }
 }
-watch(modelChoices, choices => { if (!choices.some(choice => choice.value === smartEditModel.value)) smartEditModel.value = choices[0]?.value ?? ""; }, { immediate: true });
-function cancelSmartEdit() { suggestionEpoch++; suggestionController?.abort(); suggestionController = undefined; suggesting.value = false; }
-function smartEditResult(text: string, original: EditRecord["clips"], sources: ClipSource[], frameRate: number) {
-  const body = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  const result = JSON.parse(body) as { summary?: unknown; clips?: unknown };
-  if (typeof result.summary !== "string" || !Array.isArray(result.clips) || result.clips.length !== original.length) throw new Error("AI 返回的剪辑清单不完整，请重新生成");
-  const seen = new Set<number>(); const clips = result.clips.map((value: unknown) => {
-    if (!value || typeof value !== "object") throw new Error("AI 返回了无效片段");
-    const item = value as { clipNo?: unknown; inSeconds?: unknown; outSeconds?: unknown; originalVolume?: unknown };
-    const index = item.clipNo as number;
-    if (!Number.isInteger(index) || index < 1 || index > original.length || seen.has(index)) throw new Error("AI 返回的片段编号重复或无效");
-    seen.add(index);
-    const clip = original[index - 1]!; const duration = sources.find(source => source.candidateId === clip.candidateId)?.info.duration;
-    if (!Number.isFinite(duration) || !Number.isFinite(item.inSeconds) || !Number.isFinite(item.outSeconds) || !Number.isFinite(item.originalVolume)) throw new Error("AI 返回了无效时间或音量");
-    const inSeconds = item.inSeconds as number; const outSeconds = item.outSeconds as number; const originalVolume = item.originalVolume as number;
-    if (inSeconds < 0 || outSeconds <= inSeconds || outSeconds > duration! + 0.002 || Math.round(outSeconds * frameRate) <= Math.round(inSeconds * frameRate)) throw new Error(`第 ${index} 个片段的裁切范围超出素材时长`);
-    if (originalVolume < 0 || originalVolume > 4) throw new Error(`第 ${index} 个片段的音量无效`);
-    return { ...clip, inSeconds, outSeconds, originalVolume };
-  });
-  if (seen.size !== original.length) throw new Error("AI 未保留全部镜头，请重新生成");
-  return { summary: result.summary.slice(0, 1000), clips };
-}
-async function suggestEdit() {
-  if (!draft.value || !context.value || suggesting.value || !smartEditBrief.value.trim()) return;
-  const choice = modelChoices.value.find(item => item.value === smartEditModel.value);
-  if (!choice) { smartEditError.value = "请选择已配置的文本模型"; return; }
-  const original = structuredClone(draft.value.clips); const baseDraft = JSON.stringify(draft.value); const directory = store.directory; const id = sequenceId.value;
-  if (!original.length || original.length > 64) { smartEditError.value = "AI 粗剪目前支持 1–64 个片段"; return; }
-  cancelSmartEdit(); const token = ++suggestionEpoch; const controller = suggestionController = new AbortController(); suggesting.value = true; smartEditError.value = ""; smartEditSummary.value = "";
-  try {
-    const clips = original.map((clip, index) => {
-      const source = context.value?.clips.find(item => item.candidateId === clip.candidateId);
-      if (!source) throw new Error(`片段 ${index + 1} 的固定素材无法读取`);
-      const shot = store.project?.shots.find(item => item.shotId === clip.shotId);
-      const candidate = store.project?.candidates.find(item => item.candidateId === clip.candidateId);
-      return { clipNo: index + 1, title: source.title, story: shot?.story.slice(0, 2000) ?? "", dialogue: shot?.dialogue.slice(0, 1000) ?? "", generationPrompt: candidate?.basis.request?.prompt.slice(0, 1500) ?? "", sourceDuration: source.info.duration, inSeconds: clip.inSeconds, outSeconds: clip.outSeconds, originalVolume: clip.originalVolume ?? 1 };
-    });
-    const result = await nodeAi.generate({ providerId: choice.providerId, modelId: choice.modelId, signal: controller.signal,
-      systemPrompt: "你是专业视频剪辑师。根据用户意图和片段镜头文案设计可执行的粗剪。只返回 JSON，不要 Markdown、解释或代码围栏。格式：{\"summary\":\"不超过300字的剪辑说明\",\"clips\":[{\"clipNo\":1,\"inSeconds\":0,\"outSeconds\":2,\"originalVolume\":1}]}。clipNo 必须取输入编号且每个编号恰好出现一次；只能调整顺序、入点、出点和原声音量，不得增加或删除片段。入出点须在对应素材时长内，outSeconds 必须大于 inSeconds。",
-      prompt: JSON.stringify({ intent: smartEditBrief.value.trim(), sequence: sequences.value.find(item => item.sequenceId === id)?.name, frameRate: draft.value.output.frameRate, clips }) });
-    if (token !== suggestionEpoch || directory !== store.directory || id !== sequenceId.value || !draft.value) return;
-    if (JSON.stringify(draft.value) !== baseDraft) throw new Error("剪辑草稿已变化，建议未应用；请基于当前草稿重试");
-    const proposal = smartEditResult(result.text, original, context.value?.clips ?? [], draft.value.output.frameRate); draft.value.clips = proposal.clips; smartEditSummary.value = proposal.summary;
-  } catch (cause) { if (token === suggestionEpoch && !controller.signal.aborted && directory === store.directory) smartEditError.value = productionError(cause); }
-  finally { if (token === suggestionEpoch) { suggesting.value = false; suggestionController = undefined; } }
-}
-function resetPreview() { previewId.value = ""; previewUrl.value = ""; subtitleUrl.value = ""; }
 async function load() {
   reader?.abort(); const current = reader = new AbortController(); const token = ++epoch; const directory = store.directory; const id = sequenceId.value;
-  context.value = undefined; draft.value = undefined; resetPreview(); error.value = ""; smartEditError.value = ""; smartEditSummary.value = ""; loading.value = false;
+  context.value = undefined; draft.value = undefined; error.value = ""; loading.value = false;
   if (!active.value || !directory || !id) return; loading.value = true;
-  try { const { data } = await axios.get<{ data: EditContext }>("/api/production/edit/context", { params: { directory, sequenceId: id }, headers, signal: current.signal }); if (token !== epoch || directory !== store.directory) return; context.value = data.data; draft.value = structuredClone(data.data.edit ?? { sequenceId: id, clips: [], audio: [], subtitles: [], output: data.data.sequence.output }); draft.value.clips.forEach(clip => clip.originalVolume ??= 1); draft.value.audio.forEach(audio => { audio.fileIndex ??= 0; audio.role ??= "narration"; }); saved.value = JSON.stringify(draft.value); subtitleDraft.value = JSON.stringify(draft.value.subtitles, null, 2); subtitlesConfirmed.value = true; aspect.value = draft.value.output.width === draft.value.output.height ? "1:1" : draft.value.output.width > draft.value.output.height ? "16:9" : "9:16"; }
+  try { const { data } = await axios.get<{ data: EditContext }>("/api/production/edit/context", { params: { directory, sequenceId: id }, headers, signal: current.signal }); if (token !== epoch || directory !== store.directory) return; context.value = data.data; draft.value = structuredClone(data.data.edit ?? { sequenceId: id, clips: [], audio: [], subtitles: [], output: data.data.sequence.output }); draft.value.clips.forEach(clip => clip.originalVolume ??= 1); draft.value.audio.forEach(audio => { audio.fileIndex ??= 0; audio.role ??= "narration"; }); saved.value = JSON.stringify(draft.value); autoFit.value = true; void nextTick(fitTimeline); }
   catch (cause) { if (!current.signal.aborted && token === epoch) error.value = productionError(cause); }
   finally { if (token === epoch) { loading.value = false; if (directory === store.directory && active.value) void poll(); } }
 }
@@ -231,33 +322,34 @@ async function changeSequence(value: string, select?: HTMLSelectElement) {
 async function loadAdopted() {
   if (!context.value || !draft.value) return;
   if (draft.value.clips.length && !await ElMessageBox.confirm("片段列表将替换为当前采用的视频，原剪辑在保存前保持不变。", "重新载入片段", { confirmButtonText: "载入", cancelButtonText: "取消" }).then(() => true, () => false)) return;
-  cancelSmartEdit(); smartEditSummary.value = ""; smartEditError.value = ""; const directory = store.directory; const id = sequenceId.value; loading.value = true; error.value = "";
-  try { await store.load(); const { data } = await axios.get<{ data: EditContext }>("/api/production/edit/context", { params: { directory, sequenceId: id }, headers }); if (directory !== store.directory || id !== sequenceId.value || !draft.value) return; context.value = data.data; const project = store.project; draft.value.clips = data.data.clips.filter(item => project?.shots.find(shot => shot.shotId === item.shotId)?.adoptedCandidateId === item.candidateId).map(item => ({ shotId: item.shotId, candidateId: item.candidateId, inSeconds: 0, outSeconds: item.info.duration, originalVolume: 1 })); }
+  const directory = store.directory; const id = sequenceId.value; loading.value = true; error.value = "";
+  try { await store.load(); const { data } = await axios.get<{ data: EditContext }>("/api/production/edit/context", { params: { directory, sequenceId: id }, headers }); if (directory !== store.directory || id !== sequenceId.value || !draft.value) return; context.value = data.data; const project = store.project; draft.value.clips = data.data.clips.filter(item => project?.shots.find(shot => shot.shotId === item.shotId)?.adoptedCandidateId === item.candidateId).map(item => ({ shotId: item.shotId, candidateId: item.candidateId, inSeconds: 0, outSeconds: item.info.duration, originalVolume: 1 })); autoFit.value = true; void nextTick(fitTimeline); }
   catch (cause) { if (directory === store.directory) error.value = productionError(cause); } finally { loading.value = false; }
 }
 function moveClip(index: number, direction: number) { const clips = draft.value!.clips; const [clip] = clips.splice(index, 1); clips.splice(index + direction, 0, clip!); }
+// 粗剪分割：在播放头处把选中片段切成两段，两段引用同一固定素材。
+function splitSelectedClip() {
+  const draftValue = draft.value; const clip = selectedClip.value;
+  if (!draftValue || !clip || saving.value || rendering.value) return;
+  const index = selectedClipIndex.value;
+  const fps = draftValue.output.frameRate;
+  const frame = Math.round((playheadTime.value - timelineOffset(index) + clip.inSeconds) * fps);
+  const inFrame = Math.round(clip.inSeconds * fps); const outFrame = Math.round(clip.outSeconds * fps);
+  if (frame <= inFrame || frame >= outFrame) { error.value = "请先把播放头移到片段中间，再点击分割"; return; }
+  draftValue.clips.splice(index, 1, { ...clip, outSeconds: frame / fps }, { ...clip, inSeconds: frame / fps });
+  error.value = "";
+}
 function addAudio() { const file = context.value?.audio[0]; if (file) draft.value?.audio.push({ versionId: file.versionId, fileIndex: file.fileIndex, offsetSeconds: 0, volume: 1, role: "narration" }); }
 function changeAudio(audio: EditRecord["audio"][number], value: string) { const [id, index] = value.split(":"); audio.versionId = id!; audio.fileIndex = Number(index); }
-function applyAspect() { const output = draft.value!.output; const short = Math.min(output.width, output.height); output.width = aspect.value === "9:16" || aspect.value === "1:1" ? short : Math.round(short * 16 / 9 / 2) * 2; output.height = aspect.value === "16:9" || aspect.value === "1:1" ? short : Math.round(short * 16 / 9 / 2) * 2; }
-function parseSubtitles(value: string): EditRecord["subtitles"] { const parsed = JSON.parse(value); if (!Array.isArray(parsed) || parsed.length > 10000 || parsed.some(cue => !cue || typeof cue.text !== "string" || !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds))) throw new Error("字幕需为包含 text、startSeconds、endSeconds 的 JSON 数组"); return parsed.map(cue => ({ text: cue.text, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds })); }
-async function importSubtitles(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return;
-  try { if (file.size > 1024 * 1024) throw new Error("字幕文件不能超过 1 MB"); const text = (await file.text()).replace(/^\uFEFF/, ""); let cues: EditRecord["subtitles"];
-    if (file.name.toLowerCase().endsWith(".srt")) { const seconds = (value: string) => { const [h, m, s] = value.replace(",", ".").split(":").map(Number); return h! * 3600 + m! * 60 + s!; }; cues = text.trim().split(/\r?\n\s*\r?\n/).filter(Boolean).map(block => { const match = block.match(/(?:^|\n)(\d{2}:\d{2}:\d{2}[,.]\d{3})\s+-->\s+(\d{2}:\d{2}:\d{2}[,.]\d{3})[^\n]*\n([\s\S]+)/); if (!match) throw new Error("SRT 时间或文本无法读取"); return { text: match[3]!.trim(), startSeconds: seconds(match[1]!), endSeconds: seconds(match[2]!) }; }); }
-    else cues = parseSubtitles(text);
-    subtitleDraft.value = JSON.stringify(cues, null, 2); subtitlesConfirmed.value = false;
-  } catch (cause) { error.value = productionError(cause); } finally { if (subtitleInput.value) subtitleInput.value.value = ""; }
-}
-async function restoreKeyboardFocus(trigger: HTMLElement | undefined, directory: string, showExport = false) {
+async function restoreKeyboardFocus(trigger: HTMLElement | undefined, directory: string) {
   await nextTick();
   if (!trigger?.isConnected || !active.value || directory !== store.directory || document.activeElement !== document.body) return;
-  const target = showExport ? exportHeading.value ?? trigger : trigger;
-  target.focus({ preventScroll: target === trigger });
+  trigger.focus({ preventScroll: true });
 }
 async function save(event?: MouseEvent) {
   const trigger = event?.detail === 0 && event.currentTarget instanceof HTMLElement && document.activeElement === event.currentTarget ? event.currentTarget : undefined;
   if (!draft.value || saving.value) return; const directory = store.directory; saving.value = true; error.value = "";
-    try { if (!subtitlesConfirmed.value) throw new Error("请先确认字幕文本与时间范围"); const edit = JSON.parse(JSON.stringify(draft.value)) as EditRecord; edit.subtitles = parseSubtitles(subtitleDraft.value); await store.update({ type: "saveEdit", edit }, directory); if (directory !== store.directory) return; draft.value = edit; if (context.value) context.value.edit = edit; saved.value = JSON.stringify(edit); subtitleDraft.value = JSON.stringify(edit.subtitles, null, 2); ElMessage.success("剪辑已保存"); }
+    try { const edit = JSON.parse(JSON.stringify(draft.value)) as EditRecord; await store.update({ type: "saveEdit", edit }, directory); if (directory !== store.directory) return; draft.value = edit; if (context.value) context.value.edit = edit; saved.value = JSON.stringify(edit); ElMessage.success("剪辑已保存"); }
   catch (cause) { if (directory === store.directory) error.value = productionError(cause); }
   finally {
     saving.value = false;
@@ -269,7 +361,7 @@ async function start(event?: MouseEvent) {
   if (dirty.value || !draft.value || !store.project) return; const directory = store.directory; starting.value = true; error.value = "";
   try { await axios.post("/api/production/exports/start", { directory, sequenceId: draft.value.sequenceId, expectedRevision: store.project.revision, exportId: crypto.randomUUID() }, { headers }); if (directory === store.directory) { await store.load(); await poll(); } }
   catch (cause) { if (directory === store.directory) error.value = productionError(cause); }
-  finally { starting.value = false; await restoreKeyboardFocus(trigger, directory, !error.value); }
+  finally { starting.value = false; await restoreKeyboardFocus(trigger, directory); }
 }
 const canExport = computed(() => !dirty.value && !!draft.value?.clips.length && !saving.value && !starting.value && !rendering.value);
 function startExport() { return start(); }
@@ -280,28 +372,32 @@ async function poll() {
   finally { if (directory === store.directory && active.value) timer = setTimeout(poll, 2000); }
 }
 async function cancel(exportId: string) { try { await axios.post("/api/production/exports/cancel", { directory: store.directory, exportId }, { headers }); await poll(); } catch (cause) { error.value = productionError(cause); } }
-async function preview(record: ExportRecord) { const directory = store.directory; try { const files = useWorkspaceFiles(directory); const urls = await Promise.all([files.previewUrl(record.path!), record.edit.subtitles.length && record.manifestPath ? files.previewUrl(record.manifestPath.replace("editManifest.json", "subtitles.vtt")) : Promise.resolve("")]); if (directory !== store.directory || !active.value) return; previewId.value = record.exportId; previewUrl.value = urls[0]!; subtitleUrl.value = urls[1]!; } catch (cause) { error.value = productionError(cause); } }
-async function download(path: string, name: string) { const files = useWorkspaceFiles(store.directory); const source = /\.(json|srt|vtt)$/i.test(path) ? files.acquireUrl(path) : undefined; try { const url = source ? await source.url : await files.previewUrl(path); const link = document.createElement("a"); link.href = url; link.download = name; // 桌面端下载在 document 捕获阶段接管，游离元素的 click 到不了 document，必须先挂进文档。
-  document.body.append(link); link.click(); link.remove(); } catch (cause) { error.value = productionError(cause); } finally { if (source) setTimeout(source.release, 60000); } }
-watch([() => store.directory, sequenceId], () => { cancelSmartEdit(); exports.value = []; void load(); });
+async function downloadMp4() {
+  const record = finishedExport.value;
+  if (record?.status !== "completed" || !record.path) return;
+  try { const url = await useWorkspaceFiles(store.directory).previewUrl(record.path); const link = document.createElement("a"); link.href = url; link.download = "成片.mp4"; // 桌面端下载在 document 捕获阶段接管，游离元素的 click 到不了 document，必须先挂进文档。
+    document.body.append(link); link.click(); link.remove(); } catch (cause) { error.value = productionError(cause); }
+}
+watch([() => store.directory, sequenceId], () => { exports.value = []; void load(); });
 watch(() => store.editSequenceId, value => { if (value && value !== sequenceId.value && sequences.value.some(sequence => sequence.sequenceId === value)) void changeSequence(value); });
-watch(active, value => { if (value) { if (store.editSequenceId && !dirty.value && sequences.value.some(sequence => sequence.sequenceId === store.editSequenceId)) sequenceId.value = store.editSequenceId; if (!sequences.value.some(sequence => sequence.sequenceId === sequenceId.value)) sequenceId.value = sequences.value[0]?.sequenceId || ""; else if (!context.value) void load(); else void poll(); } else { cancelSmartEdit(); clearTimeout(timer); resetPreview(); } }, { immediate: true });
+watch(active, value => { if (value) { if (store.editSequenceId && !dirty.value && sequences.value.some(sequence => sequence.sequenceId === store.editSequenceId)) sequenceId.value = store.editSequenceId; if (!sequences.value.some(sequence => sequence.sequenceId === sequenceId.value)) sequenceId.value = sequences.value[0]?.sequenceId || ""; else if (!context.value) void load(); else void poll(); } else { clearTimeout(timer); endDrag(); } }, { immediate: true });
 watch(sequences, () => { if (active.value && !sequenceId.value) sequenceId.value = sequences.value[0]?.sequenceId || ""; });
-onScopeDispose(() => { ++epoch; reader?.abort(); cancelSmartEdit(); clearTimeout(timer); resetPreview(); });
+onScopeDispose(() => { ++epoch; reader?.abort(); clearTimeout(timer); endDrag(); });
 defineExpose({ startExport, canExport, exporting: rendering });
 </script>
 
 <style scoped lang="scss">
-.filmPanel { font-variant-numeric: tabular-nums; h3 { margin: 0; font-size: 18px; } h4 { margin: 28px 0 12px; font-size: 14px; } p { line-height: 1.7; } .filmHeader { display: flex; align-items: start; gap: 16px; justify-content: space-between; margin-bottom: 20px; p { max-width: 52ch; font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 0; } .saveState { flex-shrink: 0; font-size: 12px; color: var(--el-text-color-secondary); } } .filmToolbar, .filmBottomActions, .exportActions { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; :deep(.el-button + .el-button) { margin-left: 0; } } .filmHint { font-size: 12px; color: var(--el-text-color-secondary); } .filmError { color: var(--el-color-danger); font-size: 13px; overflow-wrap: anywhere; } .smartEdit { border: 1px solid var(--el-border-color-light); border-radius: 8px; padding: 4px 14px 12px; margin: 20px 0; .filmSectionHeader { margin-top: 14px; } .smartEditFields { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(220px, 2fr) auto; gap: 10px; align-items: end; } .smartEditBrief { min-width: 0; } .smartEditSummary { white-space: pre-wrap; color: var(--el-text-color-primary); } } .filmClips { list-style: none; padding: 0; margin: 20px 0; li { padding: 16px 0; border-bottom: 1px solid var(--el-border-color-light); } .clipHeader { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; strong { flex: 1; min-width: 100px; font-size: 14px; overflow-wrap: anywhere; } span { font-size: 12px; color: var(--el-text-color-secondary); } > div { display: flex; gap: 6px; :deep(.el-button + .el-button) { margin-left: 0; } } } .clipFields { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 10px; align-items: end; .originalToggle { display: flex; align-items: center; padding-bottom: 9px; } } } .filmSectionHeader { display: flex; justify-content: space-between; align-items: center; margin-top: 28px; h4 { margin: 0; } } .audioRow { display: grid; grid-template-columns: minmax(140px, 2fr) 1fr 1fr 1fr auto; gap: 8px; align-items: end; margin: 12px 0; } .outputFields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .subtitleConfirmation { display: flex; align-items: center; margin-top: 12px; } textarea { margin-top: 4px; resize: vertical; } input[type='file'] { max-width: 100%; margin-bottom: 12px; } .filmExports { margin-top: 32px; article { padding: 20px 0; border-top: 1px solid var(--el-border-color-light); } .exportHeader { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; strong { font-size: 13px; } span { flex: 1; font-size: 12px; color: var(--el-text-color-secondary); } } video { width: 100%; max-height: 420px; background: #000; border-radius: 5px; } } }
-.editTimeline {
+.filmPanel { font-variant-numeric: tabular-nums; h3 { margin: 0; font-size: 18px; } h4 { margin: 28px 0 12px; font-size: 14px; } p { line-height: 1.7; } .filmHeader { display: flex; align-items: start; gap: 16px; justify-content: space-between; margin-bottom: 20px; p { max-width: 52ch; font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 0; } .saveState { flex-shrink: 0; font-size: 12px; color: var(--el-text-color-secondary); } } .filmToolbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; :deep(.el-button + .el-button) { margin-left: 0; } } .exportStatusLine { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -6px 0 16px; font-size: 12px; color: var(--el-text-color-secondary); } .filmHint { font-size: 12px; color: var(--el-text-color-secondary); } .filmError { color: var(--el-color-danger); font-size: 13px; overflow-wrap: anywhere; } .filmSectionHeader { display: flex; justify-content: space-between; align-items: center; margin-top: 28px; h4 { margin: 0; } } .audioRow { display: grid; grid-template-columns: minmax(140px, 2fr) 1fr 1fr 1fr auto; gap: 8px; align-items: end; margin: 12px 0; } textarea { margin-top: 4px; resize: vertical; } }
+.selectedClipBar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 14px 0; padding: 12px; border: 1px solid var(--el-border-color-light); border-radius: 7px; background: var(--el-bg-color-overlay); strong { font-size: 14px; overflow-wrap: anywhere; } .clipSourceInfo { font-size: 12px; color: var(--el-text-color-secondary); } label { display: grid; gap: 6px; font-size: 12px; } input:not([type='checkbox']) { width: 110px; box-sizing: border-box; border: 1px solid var(--el-border-color); border-radius: 5px; padding: 6px 8px; background: var(--el-bg-color); color: var(--el-text-color-primary); font: inherit; } .originalToggle { display: flex; align-items: center; gap: 6px; padding-bottom: 8px; } .clipActions { display: flex; gap: 6px; margin-left: auto; :deep(.el-button + .el-button) { margin-left: 0; } } }
+.editMonitor {
   display: grid;
-  gap: 14px;
-  margin: 18px 0;
+  gap: 8px;
+  margin: 18px 0 0;
 
   .timelinePreviewFrame {
     display: grid;
     width: min(100%, 1050px);
-    max-height: 52dvh;
+    max-height: 50dvh;
     aspect-ratio: 16 / 9;
     place-items: center;
     overflow: hidden;
@@ -314,25 +410,146 @@ defineExpose({ startExport, canExport, exporting: rendering });
     video { width: 100%; height: 100%; object-fit: contain; }
   }
 
-  .timelineEditor {
-    padding: 12px;
-    border: 1px solid var(--el-border-color-light);
-    border-radius: 7px;
-    background: var(--el-bg-color-overlay);
+  .monitorBar { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; font-size: 12px; color: var(--el-text-color-secondary); .playheadReadout { color: var(--el-text-color-primary); font-variant-numeric: tabular-nums; } }
+}
+.editTimeline {
+  margin: 14px 0 4px;
+  padding: 12px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 7px;
+  background: var(--el-bg-color-overlay);
+
+  .timelineToolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 12px; color: var(--el-text-color-secondary); strong { color: var(--el-text-color-primary); font-size: 13px; } .timelineLength { font-variant-numeric: tabular-nums; } .toolbarSpacer { flex: 1; } }
+
+  .zoomButtons {
+    display: inline-flex;
+    gap: 4px;
+
+    button {
+      min-width: 30px;
+      padding: 3px 8px;
+      border: 1px solid var(--el-border-color);
+      border-radius: 5px;
+      background: var(--el-bg-color);
+      color: var(--el-text-color-primary);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+
+      &:disabled { cursor: default; opacity: .5; }
+      &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 1px; }
+    }
   }
 
-  .timelineHeader { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 12px; color: var(--el-text-color-secondary); strong { color: var(--el-text-color-primary); } }
-  .timelineRuler { display: flex; justify-content: space-between; margin-left: 66px; color: var(--el-text-color-secondary); font-size: 10px; }
-  .timelineTrack { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 36px; margin-top: 5px; }
-  .trackLabel { color: var(--el-text-color-secondary); font-size: 11px; }
-  .trackContent { position: relative; display: flex; min-width: 0; height: 30px; overflow: hidden; border-radius: 3px; background: #292929; cursor: crosshair; }
-  .timelineClip { position: relative; display: flex; flex: 0 0 auto; min-width: 1%; align-items: center; overflow: hidden; padding: 0; border: 0; border-right: 1px solid #171717; background: #343434; color: #fff; cursor: pointer; text-align: left; }
-  .timelineClip video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; pointer-events: none; }
-  .timelineClip span { position: relative; z-index: 1; overflow: hidden; padding: 0 7px; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-  .timelineClip.active { outline: 1px solid var(--el-color-primary); outline-offset: -1px; }
-  .timelineClip:focus-visible { outline: 2px solid var(--el-color-primary-light-3); outline-offset: -2px; }
-  .timelinePlayhead { position: absolute; z-index: 2; top: 0; bottom: 0; border-left: 1px solid #f5f5f5; pointer-events: none; }
-  .timelineAudio { position: absolute; top: 5px; bottom: 5px; overflow: hidden; padding: 2px 6px; border-radius: 3px; background: #176d68; color: #e6fffc; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+  .timelineScroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; touch-action: pan-y; }
+
+  .timelineContent {
+    position: relative;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .timelineRuler {
+    position: relative;
+    height: 22px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    color: var(--el-text-color-secondary);
+    font-size: 10px;
+    cursor: crosshair;
+
+    span { position: absolute; top: 4px; white-space: nowrap; }
+    .rulerCorner { position: sticky; left: 0; z-index: 3; display: inline-block; width: 56px; }
+  }
+
+  .timelineTrack { display: flex; align-items: stretch; min-height: 40px; margin-top: 6px; }
+
+  .trackLabel {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    flex: 0 0 56px;
+    align-self: center;
+    color: var(--el-text-color-secondary);
+    font-size: 11px;
+  }
+
+  .trackContent {
+    position: relative;
+    min-height: 40px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #292929;
+    cursor: crosshair;
+
+    .emptyTrack { display: block; padding: 9px 10px; color: var(--el-text-color-secondary); font-size: 11px; pointer-events: none; }
+  }
+
+  .timelineClip {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    overflow: hidden;
+    border: 1px solid #4a4a4a;
+    border-radius: 4px;
+    background: #3a3a3a;
+    color: #fff;
+    cursor: grab;
+    touch-action: none;
+
+    video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .45; pointer-events: none; }
+
+    .clipLabel { position: absolute; z-index: 1; top: 2px; left: 9px; right: 9px; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .clipDuration { position: absolute; z-index: 1; bottom: 2px; left: 9px; font-size: 9px; opacity: .8; font-variant-numeric: tabular-nums; }
+
+    .trimHandle {
+      position: absolute;
+      z-index: 2;
+      top: 0;
+      bottom: 0;
+      width: 9px;
+      background: rgb(255 255 255 / 12%);
+      cursor: ew-resize;
+
+      &:hover, &:active { background: rgb(255 255 255 / 30%); }
+    }
+    .trimIn { left: 0; border-radius: 3px 0 0 3px; }
+    .trimOut { right: 0; border-radius: 0 3px 3px 0; }
+
+    &.active { border-color: var(--el-color-primary); outline: 1px solid var(--el-color-primary); outline-offset: -1px; }
+    &.dragging { z-index: 4; cursor: grabbing; opacity: .92; box-shadow: 0 4px 14px rgb(0 0 0 / 45%); }
+  }
+
+  .audioTimelineTrack .trackContent { min-height: 32px; }
+
+  .timelineAudio {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    overflow: hidden;
+    padding: 3px 8px 0;
+    border-radius: 3px;
+    background: #176d68;
+    color: #e6fffc;
+    font-size: 10px;
+    cursor: grab;
+    touch-action: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .timelinePlayhead {
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: #f5f5f5;
+    pointer-events: none;
+
+    &::before { content: ""; position: absolute; top: 0; left: -4px; border: 5px solid transparent; border-top-color: #f5f5f5; }
+  }
 }
-@media (max-width: 700px) { .filmPanel { .filmHeader { flex-wrap: wrap; } .smartEdit .smartEditFields { grid-template-columns: 1fr; } .filmClips .clipFields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .audioRow { grid-template-columns: repeat(2, minmax(0, 1fr)); > label:first-child { grid-column: 1 / -1; } } .outputFields { grid-template-columns: repeat(2, minmax(0, 1fr)); } } }
+@media (max-width: 700px) { .filmPanel { .filmHeader { flex-wrap: wrap; } .selectedClipBar { .clipActions { margin-left: 0; } input:not([type='checkbox']) { width: 90px; } } .audioRow { grid-template-columns: repeat(2, minmax(0, 1fr)); > label:first-child { grid-column: 1 / -1; } } } }
 </style>

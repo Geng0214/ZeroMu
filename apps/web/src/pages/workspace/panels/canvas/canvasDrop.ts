@@ -2,7 +2,7 @@ import axios from "axios";
 import assetClient from "@/lib/assetClient";
 import { ElMessage } from "element-plus";
 import type { useVueFlow } from "@vue-flow/core";
-import { uploadNodeFile } from "@toonflow/nodes-scaffold/workspaceFiles";
+import { nodeFileDirectory, uploadNodeFile } from "@toonflow/nodes-scaffold/workspaceFiles";
 import type { NodeOutput } from "@toonflow/nodes-scaffold/values";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 
@@ -28,6 +28,7 @@ export function isCanvasFileDrag(event: DragEvent) {
 
 type CanvasFileContext = {
   directory: string;
+  canvasId: string;
   availableNodes: { type: string }[];
   signal: AbortSignal;
   flow: Pick<ReturnType<typeof useVueFlow>, "addNodes" | "screenToFlowCoordinate">;
@@ -75,7 +76,7 @@ export async function importCanvasFiles(droppedFiles: File[], position: { x: num
       if (kind === "text") {
         textSnapshot = await file.text();
       } else {
-        copiedPath = await uploadNodeFile(files, id, file);
+        copiedPath = await uploadNodeFile(files, id, file, await nodeFileDirectory(files, id, context.canvasId));
         output = { dataType: kind === "image" ? "IMAGE" : kind === "audio" ? "AUDIO" : "VIDEO", value: { url: copiedPath, mimeType } };
       }
       signal.throwIfAborted();

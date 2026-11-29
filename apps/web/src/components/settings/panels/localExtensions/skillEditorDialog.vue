@@ -7,12 +7,12 @@
       </nav>
       <div class="fileContent">
         <el-text v-if="selectedPath === mainPath" size="small" type="info">name 为技能标识，不可修改</el-text>
-        <el-input v-if="selectedFile" v-model="selectedFile.content" class="sourceInput" type="textarea" :rows="20" resize="none" :disabled="saving || loading" :spellcheck="false" :aria-label="`${selectedPath} 源码`" />
+        <el-input v-if="selectedFile" v-model="selectedFile.content" class="sourceInput" type="textarea" :rows="20" resize="none" :readonly="readOnly" :disabled="saving || loading" :spellcheck="false" :aria-label="`${selectedPath} 源码`" />
       </div>
     </div>
     <template #footer>
       <el-button :disabled="saving || confirming" @click="close()">关闭</el-button>
-      <el-button type="primary" :loading="saving" :disabled="loading || confirming || !selectedFile || selectedFile.content === selectedFile.original" @click="save">保存当前文件</el-button>
+      <el-button v-if="!readOnly" type="primary" :loading="saving" :disabled="loading || confirming || !selectedFile || selectedFile.content === selectedFile.original" @click="save">保存当前文件</el-button>
     </template>
   </el-dialog>
 </template>
@@ -23,7 +23,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import type { Plugin } from "./types";
 
-const { skill } = defineProps<{ skill: Plugin }>();
+const { skill, readOnly } = defineProps<{ skill: Plugin; readOnly?: boolean }>();
 const emit = defineEmits<{ saved: []; closed: [] }>();
 const visible = ref(true);
 const files = ref<string[]>([]);

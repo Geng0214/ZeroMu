@@ -68,7 +68,7 @@ export function useImageInpaint(ai: ReturnType<typeof useNodeAi>) {
       const [result] = await ai.generateImage(buildInpaintRequest({
         ...input,
         directory,
-        outputDirectory: `assets/${id}/inpaintGeneration${temporaryId.replaceAll("-", "")}`,
+        outputDirectory: `${files.nodeDirectory(id)}/inpaintGeneration${temporaryId.replaceAll("-", "")}`,
       }, inpaint), signal);
       signal.throwIfAborted();
       if (!result) throw new Error("供应商未返回图片");
@@ -81,7 +81,7 @@ export function useImageInpaint(ai: ReturnType<typeof useNodeAi>) {
       context.drawImage(original, 0, 0);
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("图片编码失败")), "image/png"));
       signal.throwIfAborted();
-      outputPath = await uploadNodeFile(workspace, id, new File([blob], "image.png", { type: "image/png" }));
+      outputPath = await uploadNodeFile(workspace, id, new File([blob], "image.png", { type: "image/png" }), files.nodeDirectory(id));
       signal.throwIfAborted();
       if (findNode(id) !== node) throw new Error("重绘节点已移除");
       // ACT: 后台任务会继续记录供应商原始结果，保留其文件；本节点输出按蒙版合成后的图片。

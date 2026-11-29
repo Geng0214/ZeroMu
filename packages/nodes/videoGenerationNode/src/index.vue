@@ -2,12 +2,7 @@
   <nodeSkeleton class="mediaNode"
     v-bind="nodeProps"
     v-model:bottomVisible="node.selected"
-    :topVisible="node.selected"
-    :downloadUrl="exporting ? '' : previewUrl"
-    :downloadName="outputFile?.url.split(/[\\/]/).at(-1)"
-    @fullscreen="player?.enterFullscreen()"
     :bottomWidth="720">
-    <template #topActions><el-button text :icon="IconScissors" :disabled="!outputFile || generating || deleting || uploading || exporting || mediaProcessing" @click="createFrameAnalysis().catch(error => showNodeError(error, '创建拉片失败'))">逐帧拉片</el-button></template>
     <input ref="fileInput" type="file" accept="video/*" hidden aria-label="选择视频" :disabled="generating || deleting || exporting || uploading || mediaProcessing" @change="replaceOutput" />
     <div v-loading="generating || uploading" class="videoContent nopan" :aria-busy="generating || uploading">
       <div v-if="exporting" class="exportLoading" role="status" aria-label="视频导出中">
@@ -16,7 +11,6 @@
       </div>
       <videoPlayer
         v-else-if="previewUrl"
-        ref="player"
         :src="previewUrl"
         :poster="previewInfo?.thumbnailUrl"
         :initialDuration="previewInfo?.duration"
@@ -97,10 +91,10 @@
 
 <script setup lang="ts">
 import { videoNodeIcon } from "@toonflow/nodes-scaffold/nodeIcons";
-import { computed, inject, nextTick, onMounted, onScopeDispose, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from "vue";
 import { useVueFlow } from "@vue-flow/core";
 import { ElButton, ElSelect, ElOption, ElOptionGroup, ElLoading, ElProgress } from "element-plus";
-import { IconUpload, IconSparkles, IconArrowUp, IconPlayerStop, IconScissors } from "@tabler/icons-vue";
+import { IconUpload, IconSparkles, IconArrowUp, IconPlayerStop } from "@tabler/icons-vue";
 import { appendCameraPrompt, cameraControl, cameraSettingsSchema, readCameraSettings, getMediaCapabilityError, groupNodeModels, nodeSkeleton, nodeComposer, nodeTools, showNodeError, useNode, useNodeGeneration, useNodeReferences, z, type CameraSettings, type NodeMediaModel, type NodeVideoRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import promptInput from "@toonflow/nodes-scaffold/promptInput";
 import videoPlayer from "@toonflow/nodes-scaffold/videoPlayer";
@@ -122,28 +116,6 @@ const { id, node, nodeProps, nodeEvent, outputs, files, ai, updateNodeInternals 
   label: "视频",
 });
 const flow = useVueFlow();
-const loadNodeTypes = inject<(types: string[]) => Promise<void>>("loadNodeTypes", async () => {});
-const batchHistory = inject<(action: () => Promise<void>) => Promise<void>>("batchCanvasHistory", action => action());
-async function createFrameAnalysis(signal?: AbortSignal) {
-  signal?.throwIfAborted();
-  if (!outputFile.value || generating.value || deleting.value || uploading.value || exporting.value || mediaProcessing.value) throw new Error("请先准备好视频并完成当前操作");
-  await loadNodeTypes(["remote-frameAnalysisNode"]);
-  signal?.throwIfAborted();
-  if (disposed || flow.findNode(id) !== node) throw new Error("原视频节点已关闭");
-  if (!flow.nodeTypes?.value?.["remote-frameAnalysisNode"]) throw new Error("请先启用逐帧拉片节点插件");
-  const nodeId = crypto.randomUUID();
-  const edgeId = crypto.randomUUID();
-  await batchHistory(async () => {
-    signal?.throwIfAborted();
-    try {
-      flow.addNodes({ id: nodeId, type: "remote-frameAnalysisNode", position: { x: node.computedPosition.x + (node.dimensions.width || 320) + 96, y: node.computedPosition.y }, data: { label: "逐帧拉片" } });
-      flow.addEdges({ id: edgeId, source: id, sourceHandle: "video", target: nodeId, targetHandle: "in" });
-      await nextTick();
-    } catch (error) { flow.removeNodes(nodeId, true, false); throw error; }
-  });
-  return { nodeId, edgeId };
-}
-nodeTools.register({ name: "createFrameAnalysis", description: "为本视频创建逐帧拉片节点并连接输入，不启动分析。", parameters: z.strictObject({}), execute: (_args, { signal }) => createFrameAnalysis(signal) });
 // ACT: 保留旧类型、节点 ID 和文件引用，只统一内置默认标题。
 if (["视频素材", "视频生成"].includes(String(node.data.label))) node.data.label = "视频";
 type PromptModel = NonNullable<InstanceType<typeof promptInput>["$props"]["modelValue"]>;
@@ -163,7 +135,6 @@ const mediaProcessing = ref(false);
 const fileInput = ref<HTMLInputElement>();
 let disposed = false;
 const deleting = ref(false);
-const player = ref<InstanceType<typeof videoPlayer>>();
 const exportProgress = computed(() => (node.data as typeof node.data & { exportProgress?: number }).exportProgress);
 const exporting = computed(() => typeof exportProgress.value === "number");
 let generationController: AbortController | undefined;
@@ -306,7 +277,7 @@ const generationInput = computed<Omit<NodeVideoRequest, "directory">>(() => {
     resolution: data.value.resolution || undefined,
     ratio: data.value.ratio || undefined,
     generateAudio: choice?.audio === "optional" ? data.value.generateAudio : choice?.audio,
-    outputDirectory: `assets/${id}`,
+    outputDirectory: files.nodeDirectory(id),
     images: frameMode.value ? undefined : images,
     firstFrame: frameMode.value && (selectedMode.value !== "startFrameOptional" || images.length > 1) ? images[0] : undefined,
     lastFrame: frameMode.value ? images[selectedMode.value === "startFrameOptional" && images.length === 1 ? 0 : 1] : undefined,

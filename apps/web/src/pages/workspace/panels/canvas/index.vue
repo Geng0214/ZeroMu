@@ -10,6 +10,7 @@
     @gesturechange.capture="zoomCanvas"
     @gestureend.capture="zoomCanvas"
     @auxclick.capture="preventMiddleClick"
+    @mousedown.capture="preventPaneSelection"
     @pointermove="pointerPosition = { x: $event.clientX, y: $event.clientY }"
     @pointerleave="pointerPosition = undefined"
     @pointerdown.capture="clearBackgroundSelection"
@@ -41,7 +42,7 @@
       :zoomOnPinch="active && !settingsVisible"
       :panOnScroll="false"
       :panOnScrollSpeed="1"
-      :panOnDrag="handMode ? true : [1]"
+      :panOnDrag="handMode ? [0, 1, 2] : [1, 2]"
       :panOnScrollMode="PanOnScrollMode.Free"
       :delete-key-code="null"
       :selectionKeyCode="!handMode"
@@ -199,6 +200,8 @@ import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { useProductionStore } from "@/stores/production";
 import type { DirectorCapture, DirectorCaptureJob, DirectorProductionBridge, DirectorProductionContext } from "@toonflow/nodes-scaffold/directorProduction";
 import { saveCanvasDraft, clearCanvasDraft } from "@/lib/canvasDraft";
+import { isFolderCanvasId, writeCanvasInfo, canvasCoverPath } from "@/pages/workspace/canvasFile";
+import { renderCanvasCover } from "./canvasCover";
 import { dropCanvasFiles, importCanvasFiles, isCanvasFileDrag } from "./canvasDrop";
 import "@vue-flow/core/dist/style.css";
 import "@vue-flow/core/dist/theme-default.css";
@@ -491,7 +494,7 @@ async function dropFiles(event: DragEvent) {
   const directory = project.value?.directory;
   if (!directory || !dragFilesOver(event)) return;
   try {
-    await canvasHistory.batch(() => dropCanvasFiles(event, { directory, availableNodes: availableNodes.value, signal: canvasController.signal, flow }));
+    await canvasHistory.batch(() => dropCanvasFiles(event, { directory, canvasId: canvasId.value, availableNodes: availableNodes.value, signal: canvasController.signal, flow }));
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : "文件导入失败");
   }
@@ -500,7 +503,7 @@ async function dropFiles(event: DragEvent) {
 function selectFiles(position: { x: number; y: number }) {
   const directory = project.value?.directory;
   if (!props.active || props.settingsVisible || !canvasId.value || !directory) return;
-  const context = { directory, availableNodes: availableNodes.value, signal: canvasController.signal, flow };
+  const context = { directory, canvasId: canvasId.value, availableNodes: availableNodes.value, signal: canvasController.signal, flow };
   const input = document.createElement("input");
   input.type = "file";
   input.multiple = true;
@@ -535,7 +538,10 @@ async function addQuickNode(type: string) {
 }
 
 function openNodeMenu(event: MouseEvent) {
-  if (event.target instanceof Element && event.target.classList.contains("vue-flow__pane")) nodeMenuRef.value?.openMenu(event, true);
+  if (!(event.target instanceof Element) || !event.target.classList.contains("vue-flow__pane")) return;
+  // 兜底清掉双击顺带产生的选区，避免左上角「节点 N」保持蓝色选中。
+  window.getSelection()?.removeAllRanges();
+  nodeMenuRef.value?.openMenu(event, true);
 }
 
 function addNodeAtPointer() {
@@ -607,6 +613,19 @@ function protectCanvas(event: BeforeUnloadEvent) {
 }
 window.addEventListener("beforeunload", protectCanvas);
 onScopeDispose(() => { showSavePending.cancel(); window.removeEventListener("beforeunload", protectCanvas); });
+const coverTimes = new Map<string, number>();
+// 封面渲染按画布节流 30 秒；最终态保存跳过节流。失败只记录，不影响画布保存。
+async function refreshCanvasCover(directory: string, canvasId: string, snapshot: ReturnType<typeof toObject>, final = false) {
+  const key = `${directory}:${canvasId}`;
+  if (!final && Date.now() - (coverTimes.get(key) ?? 0) < 30000) return;
+  coverTimes.set(key, Date.now());
+  try {
+    const cover = await renderCanvasCover(snapshot);
+    const files = useWorkspaceFiles(directory);
+    if (cover) await files.write(canvasCoverPath(canvasId), cover);
+    else await files.remove(canvasCoverPath(canvasId)).catch(() => {});
+  } catch (error) { console.warn("画布封面保存失败", error); }
+}
 const saveCanvas = debounce((directory: string, fileName: string) => {
   const snapshot = getCanvasSnapshot();
   const key = JSON.stringify([directory, fileName]);
@@ -621,11 +640,17 @@ const saveCanvas = debounce((directory: string, fileName: string) => {
       const snapshotKey = JSON.stringify(snapshot);
       // ACT: 在串行写队列中比较，保留慢写期间再次编辑或撤回到原内容的保存。
       if (snapshotKey !== savedSnapshotKey) {
+        const files = useWorkspaceFiles(directory);
         const content = `${JSON.stringify({ toonflowCanvas: true, nodes: snapshot.nodes, edges: snapshot.edges, viewport: snapshot.viewport }, null, 2)}\n`;
-        await useWorkspaceFiles(directory).write(fileName, content, false, undefined, savedDiskText);
+        await files.write(fileName, content, false, undefined, savedDiskText);
         savedDiskText = content;
         canvasMenuRef.value?.rememberSavedText(fileName, content);
         savedSnapshotKey = snapshotKey;
+        // v4 文件夹画布：内容落盘后同步信息文件，并按节流刷新封面缩略图。
+        if (isFolderCanvasId(fileName)) {
+          await writeCanvasInfo(files, fileName, { nodeCount: snapshot.nodes.length, edgeCount: snapshot.edges.length });
+          await refreshCanvasCover(directory, fileName, snapshot, revision === saveRevision);
+        }
       }
       saveError = undefined;
       if (revision === saveRevision) { showSavePending.cancel(); canvasDirty.value = false; saveStatus.value = "已保存"; }
@@ -973,6 +998,12 @@ function zoomCanvas(event: WheelEvent | (Event & { scale: number })) {
 function preventMiddleClick(event: MouseEvent) {
   // Linux 下中键会直接粘贴 X 主选择区内容，需在画布范围内拦掉，避免误插入文本节点。
   if (event.button === 1) event.preventDefault();
+}
+
+function preventPaneSelection(event: MouseEvent) {
+  // ACT: 双击空白处的第二次按下会让浏览器在最近的文本上做选区（左上角「节点 N」变蓝），只拦这一次按下，首次按下的失焦行为不变。
+  if (event.button !== 0 || event.detail < 2 || !(event.target instanceof Element) || !event.target.classList.contains("vue-flow__pane")) return;
+  event.preventDefault();
 }
 
 function updateCanvasKeys(event: KeyboardEvent) {

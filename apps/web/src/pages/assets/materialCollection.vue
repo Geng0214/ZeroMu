@@ -5,7 +5,7 @@
       <div class="materialActions">
         <button :disabled="saving || !filtered.length" title="导出当前筛选结果，包含素材文件" @click="exportAssets">导出素材</button>
         <button type="button" :class="{ active: managing }" :aria-pressed="managing" :disabled="saving" @click="toggleManagement"><icon-adjustments-horizontal :size="16" />{{ managing ? '完成管理' : '资产管理' }}</button>
-        <button type="button" class="addMaterial" :disabled="saving" title="上传文件，支持批量选择和导入素材包" @click="importInput?.click()"><icon-plus :size="16" />添加素材</button>
+        <button type="button" class="addMaterial" :disabled="saving || (browserMode && !libraryDirectory)" title="上传文件，支持批量选择和导入素材包" @click="importInput?.click()"><icon-plus :size="16" />添加素材</button>
       </div>
     </header>
     <div class="materialToolbar">
@@ -50,17 +50,18 @@
     </div>
     <p v-if="loading" class="materialState" role="status">正在读取素材…</p>
     <div v-else-if="loadError" class="materialState" role="alert"><p>{{ loadError }}</p><button @click="loadAssets">重新加载</button></div>
+    <p v-else-if="browserMode && !libraryDirectory" class="materialState" role="status">请在顶部「工作空间」选择本地文件夹，查看或添加素材。</p>
     <div v-else-if="!filtered.length" class="materialState" :class="{ uploadState: !files.length, dragging }" @dragover.prevent @dragenter.prevent="dragging = !files.length && !saving" @dragleave.self="dragging = false" @drop.prevent="dropAssets"><icon-photo v-if="files.length" :size="30" :strokeWidth="1.5" /><icon-upload v-else :size="30" :strokeWidth="1.5" /><h2>{{ files.length ? '没有找到匹配的素材' : '拖入文件，或添加素材' }}</h2><p>{{ files.length ? '试试其他关键词，或清除筛选。' : '收集文字、图片、视频与音频，留给下一次创作。' }}</p><button v-if="files.length" @click="query = ''; kind = 'all'; category = ''; tag = ''">清除筛选</button><button v-else :disabled="saving" @click="importInput?.click()"><icon-plus :size="16" />添加素材</button></div>
     <div v-else class="materialGrid" :class="{ listView: view === 'list' }">
       <article v-for="entry in paged" :key="entry.path" class="materialCard" :class="{ selected: managing && selectedPaths.includes(entry.path) }">
         <label v-if="managing" class="materialSelection"><input type="checkbox" :checked="selectedPaths.includes(entry.path)" :disabled="saving" :aria-label="`选择 ${titleOf(entry)}`" @change="toggleSelection(entry.path)" /><span>选择素材</span></label>
         <button class="materialPreview" :aria-label="`查看 ${titleOf(entry)}`" @click="openPreview(entry)">
-          <el-image v-if="mediaKind(entry) === 'image'" :src="assetUrl(entry.path)" fit="contain" loading="lazy" @load="readImageSize($event, entry.path)"><template #error><icon-photo :size="38" /></template></el-image>
-          <video v-else-if="mediaKind(entry) === 'video'" :src="assetUrl(entry.path)" muted playsinline preload="metadata" @loadedmetadata="readVideoSize($event, entry.path)" />
+          <el-image v-if="mediaKind(entry) === 'image'" :src="mediaUrl(entry.path)" fit="contain" loading="lazy" @load="readImageSize($event, entry.path)"><template #error><icon-photo :size="38" /></template></el-image>
+          <video v-else-if="mediaKind(entry) === 'video'" :src="mediaUrl(entry.path)" muted playsinline preload="metadata" @loadedmetadata="readVideoSize($event, entry.path)" />
           <pre v-else-if="mediaKind(entry) === 'text' && entry.content">{{ entry.content.slice(0, 600) }}</pre>
           <icon-music v-else-if="mediaKind(entry) === 'audio'" :size="42" :strokeWidth="1.5" /><icon-file-text v-else :size="42" :strokeWidth="1.5" />
         </button>
-        <div class="materialInfo"><div class="materialTitle"><h2 :title="titleOf(entry)">{{ titleOf(entry) }}</h2><span>{{ kindLabel(entry) }}</span></div><p class="materialSource" :title="entry.metadata?.source || entry.path">{{ entry.metadata?.source || '本地素材' }}</p><p class="materialFacts">{{ dimensions[entry.path] ? dimensions[entry.path] + ' · ' : '' }}{{ formatSize(entry.size) }} · {{ extension(entry) }}</p><div v-if="categoryOf(entry) || entry.metadata?.tags?.length" class="materialTags"><span v-if="categoryOf(entry)">{{ categoryOf(entry) }}</span><span v-for="value in entry.metadata?.tags" :key="value">{{ value }}</span></div><div class="cardActions"><button :disabled="saving" @click="libraryPath = entry.path; libraryVisible = true">带入工作空间</button><button :disabled="saving" @click="openEditor(entry)"><icon-pencil :size="14" />编辑</button><button class="iconAction" :disabled="saving" :aria-label="'下载 ' + titleOf(entry)" title="下载素材" @click="download(entry)"><icon-download :size="16" /></button><el-dropdown trigger="click" placement="bottom-end"><button class="iconAction" :aria-label="'更多操作 ' + titleOf(entry)" title="更多操作"><icon-dots :size="16" /></button><template #dropdown><el-dropdown-menu><el-dropdown-item @click="openPreview(entry)">查看素材</el-dropdown-item><el-dropdown-item :disabled="saving" @click="removeAsset(entry)">删除素材</el-dropdown-item></el-dropdown-menu></template></el-dropdown></div></div>
+        <div class="materialInfo"><div class="materialTitle"><h2 :title="titleOf(entry)">{{ titleOf(entry) }}</h2><span>{{ kindLabel(entry) }}</span></div><p class="materialSource" :title="entry.metadata?.source || entry.path">{{ entry.metadata?.source || '本地素材' }}</p><p class="materialFacts">{{ dimensions[entry.path] ? dimensions[entry.path] + ' · ' : '' }}{{ formatSize(entry.size) }} · {{ extension(entry) }}</p><div v-if="categoryOf(entry) || entry.metadata?.tags?.length" class="materialTags"><span v-if="categoryOf(entry)">{{ categoryOf(entry) }}</span><span v-for="value in entry.metadata?.tags" :key="value">{{ value }}</span></div><div class="cardActions"><button v-if="!browserMode" :disabled="saving" @click="libraryPath = entry.path; libraryVisible = true">带入工作空间</button><button :disabled="saving" @click="openEditor(entry)"><icon-pencil :size="14" />编辑</button><button class="iconAction" :disabled="saving" :aria-label="'下载 ' + titleOf(entry)" title="下载素材" @click="download(entry)"><icon-download :size="16" /></button><el-dropdown trigger="click" placement="bottom-end"><button class="iconAction" :aria-label="'更多操作 ' + titleOf(entry)" title="更多操作"><icon-dots :size="16" /></button><template #dropdown><el-dropdown-menu><el-dropdown-item @click="openPreview(entry)">查看素材</el-dropdown-item><el-dropdown-item :disabled="saving" @click="removeAsset(entry)">删除素材</el-dropdown-item></el-dropdown-menu></template></el-dropdown></div></div>
       </article>
     </div>
     <div v-if="filtered.length" class="materialPagination"><el-pagination v-model:currentPage="page" v-model:pageSize="pageSize" :total="filtered.length" :pageSizes="[12, 24, 48]" layout="prev, pager, next, sizes" :pagerCount="5" /></div>
@@ -77,7 +78,7 @@
       <template #footer><el-button :disabled="saving" @click="closeEditor(() => editorVisible = false)">取消</el-button><el-button type="primary" :loading="saving" @click="saveEditor">保存素材</el-button></template>
     </el-dialog>
     <el-dialog :modelValue="!!preview" :title="preview ? titleOf(preview) : ''" width="min(900px, 94vw)" appendToBody destroyOnClose @update:modelValue="preview = undefined">
-      <div v-if="preview" class="mediaDetail"><img v-if="mediaKind(preview) === 'image'" :src="assetUrl(preview.path)" :alt="titleOf(preview)" /><video v-else-if="mediaKind(preview) === 'video'" :src="assetUrl(preview.path)" controls playsinline /><audio v-else-if="mediaKind(preview) === 'audio'" :src="assetUrl(preview.path)" controls /><pre v-else-if="mediaKind(preview) === 'text'">{{ preview.content ?? '此文本较大，请下载查看。' }}</pre><p v-else>此文件可以下载后打开。</p><p v-if="preview.metadata?.description">{{ preview.metadata.description }}</p><el-button @click="download(preview)">下载素材</el-button></div>
+      <div v-if="preview" class="mediaDetail"><img v-if="mediaKind(preview) === 'image'" :src="mediaUrl(preview.path)" :alt="titleOf(preview)" /><video v-else-if="mediaKind(preview) === 'video'" :src="mediaUrl(preview.path)" controls playsinline /><audio v-else-if="mediaKind(preview) === 'audio'" :src="mediaUrl(preview.path)" controls /><pre v-else-if="mediaKind(preview) === 'text'">{{ preview.content ?? '此文本较大，请下载查看。' }}</pre><p v-else>此文件可以下载后打开。</p><p v-if="preview.metadata?.description">{{ preview.metadata.description }}</p><el-button @click="download(preview)">下载素材</el-button></div>
     </el-dialog>
     <libraryImportDialog v-model="libraryVisible" :sourcePath="libraryPath" :sourceDirectory="libraryDirectory" />
   </section>
@@ -86,7 +87,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import axios from "axios";
-import assetClient from "@/lib/assetClient";
+import assetClient, { useAssetPreviewUrls } from "@/lib/assetClient";
+import { useWorkspaceStore } from "@/stores/workspace";
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { IconSearch, IconPhoto, IconMusic, IconFileText, IconPencil, IconDownload, IconDots, IconPlus, IconAdjustmentsHorizontal, IconFolder, IconTag, IconUpload, IconLayoutGrid, IconList } from '@tabler/icons-vue';
 import saveFile from '@/lib/saveFile';
@@ -99,6 +101,8 @@ type Metadata = { title: string; category: string; tags: string[]; source: strin
 type AssetEntry = { name: string; path: string; type: 'file' | 'directory'; children?: AssetEntry[]; size?: number; metadata?: Metadata; content?: string; modifiedAt?: string; revision?: string };
 const entries = ref<AssetEntry[]>([]);
 const libraryDirectory = ref("");
+const workspace = useWorkspaceStore();
+const browserMode = import.meta.env.MODE === "browser";
 let editingDirectory = "";
 let editorSnapshot = "";
 const query = ref(''); const kind = ref('all'); const category = ref(''); const tag = ref('');
@@ -130,6 +134,7 @@ watch(filtered, items => { const visible = new Set(items.map(item => item.path))
 watch([query, kind, category, tag, pageSize], () => { page.value = 1; });
 watch(() => filtered.value.length, count => { page.value = Math.max(1, Math.min(page.value, Math.ceil(count / pageSize.value))); });
 function assetUrl(path: string, directory = libraryDirectory.value) { return "/api/assets/read?" + new URLSearchParams({ path, directory }); }
+const mediaUrl = useAssetPreviewUrls(() => libraryDirectory.value, () => [...paged.value, ...(preview.value ? [preview.value] : [])].filter(entry => ["image", "video", "audio"].includes(mediaKind(entry))).map(entry => entry.path));
 function extension(entry: AssetEntry) { return entry.name.split('.').at(-1)?.toUpperCase() || '文件'; }
 function mediaKind(entry: AssetEntry) {
   if (/\.(avif|apng|bmp|gif|ico|jpe?g|png|svg|webp)$/i.test(entry.name)) return 'image';
@@ -304,6 +309,7 @@ async function closeEditor(done: () => void) { if (await canLeave()) done(); }
 function protectEditor(event: BeforeUnloadEvent) { if (editorDirty.value || saving.value) { event.preventDefault(); event.returnValue = ""; } }
 onBeforeRouteLeave(canLeave);
 onMounted(() => { void loadAssets(); window.addEventListener("beforeunload", protectEditor); });
+if (import.meta.env.MODE === "browser") watch(() => workspace.project?.directory, () => { preview.value = undefined; entries.value = []; libraryDirectory.value = ""; void loadAssets(); });
 onBeforeUnmount(() => { controller?.abort(); window.removeEventListener("beforeunload", protectEditor); });
 </script>
 

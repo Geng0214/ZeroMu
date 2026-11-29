@@ -2,10 +2,7 @@
   <nodeSkeleton class="textNode"
     v-bind="nodeProps"
     v-model:bottomVisible="node.selected"
-    :downloadUrl="downloadUrl"
-    :downloadName="`${nodeProps.label || '文本'}.txt`"
-    :bottomWidth="720"
-    @fullscreen="fullscreen = true; editing = true">
+    :bottomWidth="720">
     <div class="textContent" :class="{ empty: !hasText }">
       <div v-if="hasText" class="textPreview nopan nowheel" aria-label="文本内容">{{ outputs.text.value }}</div>
       <p v-else class="emptyHint">还没有内容，选中节点后在下方输入</p>
@@ -44,15 +41,12 @@
       </nodeComposer>
     </template>
   </nodeSkeleton>
-  <el-dialog v-model="editing" title="编辑文本" width="min(860px, calc(100vw - 32px))" :fullscreen="fullscreen" alignCenter appendToBody @closed="fullscreen = false">
-    <el-input class="textEditor" :class="{ fullscreen }" v-model="outputs.text.value" type="textarea" :rows="1" :disabled="generating" resize="none" aria-label="编辑文本内容" />
-  </el-dialog>
 </template>
 
 <script setup lang="ts">
 import { textNodeIcon } from "@toonflow/nodes-scaffold/nodeIcons";
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { ElButton, ElInput, ElSelect, ElDialog, ElOption, ElOptionGroup, ElMessage, ElMessageBox } from "element-plus";
+import { ElButton, ElInput, ElSelect, ElOption, ElOptionGroup, ElMessage, ElMessageBox } from "element-plus";
 import { IconSparkles, IconArrowUp } from "@tabler/icons-vue";
 import { groupNodeModels, nodeSkeleton, nodeComposer, nodeTools, nodeFileDirectory, useNode, useNodeReferences, z, type NodeAiModel, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import referenceItem from "@toonflow/nodes-scaffold/referenceItem";
@@ -72,18 +66,8 @@ const { node, nodeProps, outputs, ai, files, nodeEvent } = useNode({
 const { refList, setReferencePreview, removeReference } = useNodeReferences();
 const referenceHint = computed(() => refList.value.some(item => item.dataType === "AUDIO")
   ? "音频已连接；当前文本生成接口暂不支持音频参考，请先转写为文本或移除此引用。" : "");
-const editing = ref(false);
-const fullscreen = ref(false);
 // 正文直接在下方创作面板编辑，模型与发送常驻底部，不折叠。
 const hasText = computed(() => !!outputs.value.text.value.trim());
-const downloadUrl = ref("");
-watch([() => outputs.value.text.value, () => node.selected], ([text, selected], _previous, onCleanup) => {
-  downloadUrl.value = "";
-  if (!selected || !text.trim()) return;
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-  downloadUrl.value = url;
-  onCleanup(() => URL.revokeObjectURL(url));
-}, { immediate: true });
 const data = computed(() => node.data as typeof node.data & { prompt?: string; model?: string; textPath?: string; textSnapshot?: string });
 const model = computed({ get: () => data.value.model ?? "", set: (value: string) => { data.value.model = value; } });
 const models = ref<NodeAiModel[]>([]);
@@ -126,7 +110,7 @@ function saveText(value: string) {
   });
   return textSaving;
 }
-nodeEvent.on("canUnload", () => !generating.value && !editing.value && textReady.value && !textDirty.value);
+nodeEvent.on("canUnload", () => !generating.value && textReady.value && !textDirty.value);
 nodeEvent.on("save", async (reason) => {
   await textLoading;
   if (!textReady.value) throw new Error("文本尚未加载，无法保存");
@@ -146,7 +130,7 @@ async function loadText() {
   try {
     if (!node.id || /[\\/]/.test(node.id) || node.id === "." || node.id === "..") throw new Error("节点 ID 不能作为文件夹名称");
     textFiles = files.getWorkspaceFiles();
-    const nodeDirectory = await nodeFileDirectory(textFiles, node.id);
+    const nodeDirectory = await nodeFileDirectory(textFiles, node.id, files.nodeCanvasId?.());
     textPath = `${nodeDirectory}/content.md`;
     const sourcePath = data.value.textPath;
     if (sourcePath !== undefined && (typeof sourcePath !== "string" || sourcePath !== textPath && sourcePath !== `assets/${node.id}/content.md` && sourcePath !== `references/nodes/${node.id}/content.md` && !/^(?:assets\/production|references\/versions)\/[a-f0-9-]{36}\/reference\d+\.md$/i.test(sourcePath))) throw new Error("文本文件路径无效");
@@ -279,9 +263,6 @@ nodeTools.register({
 .generationUnavailable { color: var(--el-text-color-secondary); font-size: 12px; }
 
 .textEditor {
-  &.fullscreen :deep(.el-textarea__inner) {
-    height: calc(100dvh - 112px);
-  }
 
   :deep(.el-textarea__inner) {
     height: min(560px, calc(100dvh - 144px));

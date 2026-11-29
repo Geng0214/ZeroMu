@@ -47,7 +47,7 @@ function buildFrame(name: string) {
   return pending;
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   css: { postcss: postcssConfig },
   define: {
     "import.meta.env.appVersion": JSON.stringify(appVersion),
@@ -79,10 +79,17 @@ export default defineConfig({
     ],
   },
   build: {
-    outDir: "../../build/web",
+    outDir: mode === "browser" ? "../../build/browser" : "../../build/web",
     emptyOutDir: true,
   },
   plugins: [
+    ...(mode === "browser" ? [{
+      name: "browserEntry",
+      transformIndexHtml: {
+        order: "pre" as const,
+        handler: (html: string) => html.replace("/src/main.ts", "/src/browserMain.ts"),
+      },
+    }] : []),
     ...["frameRuntime", "toolFrame", "nodeFrame"].map(name => ({
       name: `isolated${name}`,
       resolveId(id: string) { if (id === `virtual:${name}`) return `\0${name}`; },
@@ -109,4 +116,4 @@ export default defineConfig({
       ],
     }),
   ],
-});
+}));

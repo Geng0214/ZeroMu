@@ -28,7 +28,7 @@ export const mediaChannelSchema = z.object({
   id: providerIdSchema,
   label: z.string().min(1).max(60).refine(value => !!value.trim()),
   kind: z.enum(["image", "video", "audio"]).optional(),
-  protocol: z.enum(["openai", "apimart", "minimax"]).default("openai"),
+  protocol: z.enum(["openai", "apimart", "minimax", "muse"]).default("openai"),
   apiUrl: z.url({ protocol: /^https?$/ }).refine(value => {
     const url = new URL(value);
     return !url.username && !url.password && !url.search && !url.hash;
@@ -55,6 +55,8 @@ function json(value: unknown) {
 }
 
 const generateNames = { image: "generateImage", video: "generateVideo", audio: "generateAudio" } as const;
+/** API 格式对应的内置适配文件；openai 走通用请求，不在此表。 */
+const channelAdapterIds: Record<string, string> = { apimart: "apiMart", minimax: "meta", muse: "muse" };
 
 function channelProviderSource(channel: MediaChannel) {
   const rules: { field: string; value: unknown }[] = [
@@ -73,8 +75,11 @@ function channelProviderSource(channel: MediaChannel) {
     const { type, unavailableReason } = classifyChannelModel({ ...model, type: model.type ?? channel.kind }, channel.protocol);
     if (!type) invalid(`${model.id}：${unavailableReason}`);
     if (channel.protocol === "openai" && type === "audio" && model.mode?.some(mode => Array.isArray(mode))) invalid(`${model.id}：当前语音适配器只支持文本配音，不能声明参考音频克隆能力`);
-    const adapterId = channel.protocol === "apimart" ? "apiMart" : channel.protocol === "minimax" ? "meta" : undefined;
-    const known = adapterId ? mediaProviders.find(provider => provider.id === adapterId)?.models.find(item => item.id === model.id && item.type === type) : undefined;
+    const adapterId = channelAdapterIds[channel.protocol];
+    const adapter = adapterId ? mediaProviders.find(provider => provider.id === adapterId) : undefined;
+    // Muse 的模型 ID 可能被网关改写；图片和视频各只有一个模型，按用途补齐能力声明。
+    const known = adapter?.models.find(item => item.id === model.id && item.type === type)
+      ?? (channel.protocol === "muse" ? adapter?.models.find(item => item.type === type) : undefined);
     const declared = { ...(channel.protocol === "openai" ? getAgnesModelCapabilities(channel.apiUrl, model.id) : undefined), ...model };
     const capabilities = Object.fromEntries(mediaCapabilityFields.filter(field => declared[field] !== undefined).map(field => [field, declared[field]]));
     return { ...known, ...capabilities, id: model.id, label: (model.label ?? model.id).trim() || model.id, type };

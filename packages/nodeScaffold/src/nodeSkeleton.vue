@@ -24,7 +24,7 @@
       </template>
     </el-dropdown>
     <div
-      v-if="topVisible && slotsVisible"
+      v-if="topVisible && $slots.top && slotsVisible"
       class="floatingSlot topSlot nodrag nopan nowheel"
       :style="{ width: typeof topWidth === 'number' ? `${topWidth}px` : topWidth }"
       @pointerdown.stop
@@ -32,38 +32,7 @@
       @dblclick.stop
       @keydown.stop
       @contextmenu.stop>
-      <slot name="top">
-        <el-card class="mediaToolbar" shadow="never" :bodyStyle="{ padding: '6px' }">
-          <el-button
-            :icon="IconFolderPlus"
-            :disabled="!assetOutputs.length || !saveNodeToAssets"
-            text
-            title="添加到素材库"
-            aria-label="添加到素材库"
-            @click.stop="handleCommand('saveAsset')" />
-          <slot name="topActions" />
-          <el-button
-            :tag="downloadUrl ? 'a' : 'button'"
-            :href="downloadUrl || undefined"
-            :download="downloadName"
-            :icon="IconDownload"
-            :disabled="!downloadUrl"
-            :loading="downloading"
-            :aria-busy="downloading"
-            text
-            :title="downloading ? '正在保存…' : '下载'"
-            aria-label="下载"
-            @downloadstate="downloading = $event.detail"
-            @click.stop />
-          <el-button
-            :icon="IconMaximize"
-            :disabled="!downloadUrl"
-            text
-            title="全屏"
-            aria-label="全屏"
-            @click.stop="emit('fullscreen')" />
-        </el-card>
-      </slot>
+      <slot name="top" />
     </div>
     <div
       v-if="bottomVisible && $slots.bottom && slotsVisible"
@@ -163,8 +132,6 @@ import {
   IconCopy,
   IconCopyPlus,
   IconFolderPlus,
-  IconDownload,
-  IconMaximize,
   IconBox,
   IconCircleDashed,
   IconCircleDot,
@@ -179,8 +146,6 @@ import type { NodeOutput } from "./values";
 
 const topVisible = defineModel<boolean>("topVisible", { default: false });
 const bottomVisible = defineModel<boolean>("bottomVisible", { default: false });
-const emit = defineEmits<{ fullscreen: [] }>();
-const downloading = ref(false);
 const props = withDefaults(
   defineProps<
     NodeData & {
@@ -189,8 +154,6 @@ const props = withDefaults(
       previewReady?: boolean;
       topWidth?: string | number;
       bottomWidth?: string | number;
-      downloadUrl?: string;
-      downloadName?: string;
     }
   >(),
   {
@@ -547,15 +510,6 @@ watch(
     }
     &.bottomSlot {
       top: calc(100% + 12px);
-    }
-
-    .mediaToolbar {
-      :deep(.el-button) {
-        width: 32px;
-        height: 32px;
-        margin: 0;
-        padding: 0;
-      }
     }
   }
 

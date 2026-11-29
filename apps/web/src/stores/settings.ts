@@ -6,6 +6,7 @@ import { invalidateNodeModels } from "@toonflow/nodes-scaffold/modelCache";
 import { debounce } from "lodash-es";
 import { canvasShortcutFields, defaultCanvasShortcuts, getShortcutBindings, isShortcutAllowed, normalizeShortcut, type CanvasShortcuts } from "@/lib/canvasShortcuts";
 import "element-plus/es/components/message/style/css";
+import { browserAgentModel } from "@/lib/browserAgent";
 
 export const settings = ref<Record<string, unknown>>({});
 export const agentPreferences = computed(() => {
@@ -14,9 +15,15 @@ export const agentPreferences = computed(() => {
   return {
     textProtocol: value.textProtocol === "openai-completions" || value.textProtocol === "openai-responses" ? value.textProtocol : "provider",
     streamResponses: value.streamResponses !== false,
-    autoGenerateMedia: value.autoGenerateMedia !== false,
+    // 默认不自动生成媒体；用户在设置里显式开启后才直接执行。
+    autoGenerateMedia: value.autoGenerateMedia === true,
   };
 });
+
+export function updateAgentPreferences(patch: Partial<typeof agentPreferences.value>) {
+  const current = settings.value.agentPreferences;
+  settings.value = { ...settings.value, agentPreferences: { ...(current && typeof current === "object" && !Array.isArray(current) ? current : {}), ...patch } };
+}
 // ACT: 页面在 loadSettings 完成后才挂载，加载标记仅保留在设置初始化与自动保存内部。
 let settingsReady = false;
 let saveQueue = Promise.resolve();
@@ -126,6 +133,7 @@ export const customProviders = computed<CustomProvider[]>(() => Array.isArray(se
   : []);
 
 export const modelChoices = computed(() => {
+  if (import.meta.env.MODE === "browser") return [browserAgentModel];
   const selected = (settings.value.mediaChannelDefaults as { text?: { providerId?: string; modelId?: string } } | undefined)?.text;
   const choices = customProviders.value.filter(provider => provider.hasApiKey && !provider.apiKeyUnavailable).flatMap(provider => provider.models.map(model => ({
   value: JSON.stringify([provider.id, model.id]), providerId: provider.id, modelId: model.id, label: model.label, contextWindow: model.contextWindow,

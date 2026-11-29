@@ -39,6 +39,7 @@ import { onBeforeUnmount, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { IconFolder, IconFolderPlus, IconFile, IconChevronDown, IconArrowLeft } from "@tabler/icons-vue";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
+import { pickBrowserFolder } from "@/lib/browserStorage";
 
 type WorkspaceEntry = { name: string; path: string; type: "file" | "directory" };
 type DirectoryListing = {
@@ -51,6 +52,7 @@ type DirectoryListing = {
 const selectedDirectory = defineModel<string>({ default: "" });
 const props = defineProps<{ disabled?: boolean; hideTrigger?: boolean }>();
 const isDesktop = new URLSearchParams(window.location.search).get("desktop") === "1";
+const browserMode = import.meta.env.MODE === "browser";
 const dialogVisible = ref(false);
 const selecting = ref(false);
 const loading = ref(false);
@@ -65,6 +67,11 @@ async function chooseDirectory(): Promise<string | null> {
   if (selecting.value || loading.value || props.disabled) return null;
   selecting.value = true;
   try {
+    if (browserMode) {
+      const directory = await pickBrowserFolder();
+      if (directory) selectedDirectory.value = directory;
+      return directory;
+    }
     if (isDesktop) {
       const { data } = await axios.post<{ data: { directory: string | null } }>("/api/desktop/selectDirectory", null, { headers: { "x-toonflow-desktop": "1" } });
       if (data.data.directory) selectedDirectory.value = data.data.directory;
@@ -80,11 +87,12 @@ async function chooseDirectory(): Promise<string | null> {
       return await new Promise<string | null>(resolve => { finishSelection = resolve; });
     }
   } catch (error) {
+    if (browserMode && props.hideTrigger) throw error;
     ElMessage.error(axios.isAxiosError<{ message?: string }>(error)
       ? !error.response || error.response.status === 502 || error.response.status === 503
         ? "本地服务未连接，请重新启动零幕后再选择文件夹"
         : error.response.data?.message || "无法打开文件夹选择器，请重试"
-      : "无法打开文件夹选择器，请重试");
+      : error instanceof Error ? error.message : "无法打开文件夹选择器，请重试");
     return null;
   }
   finally { selecting.value = false; finishSelection = undefined; }

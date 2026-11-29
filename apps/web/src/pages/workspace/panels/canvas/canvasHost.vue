@@ -26,6 +26,7 @@ import axios from "axios";
 import { waitForControlValue } from "@/lib/mcpControl";
 import canvasPanel from "./index.vue";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
+import { canvasNameOf } from "@/pages/workspace/canvasFile";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { createCanvasMention, mentionNodeOutputs, queryMentionNodes, type MentionCanvasSource } from "@toonflow/server/agent/mentionSources";
 import type { CanvasHistoryState } from "./useCanvasHistory";
@@ -158,7 +159,7 @@ function mentionInstance(canvasId: string) {
 
 const mentionSource: MentionCanvasSource = {
   currentCanvasId: () => canvasId.value,
-  canvases: () => canvases.value.map(canvas => ({ id: canvas.id, name: canvas.id.replace(/\.json$/i, "") })),
+  canvases: () => canvases.value.map(canvas => ({ id: canvas.id, name: canvasNameOf(canvas.id) })),
   nodes(canvasId, options) {
     const panel = mentionInstance(canvasId);
     if (!panel) return;

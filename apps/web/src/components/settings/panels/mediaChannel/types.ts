@@ -9,6 +9,7 @@ export const protocolOptions = [
   { value: "gemini", label: "Gemini（未接入）", disabled: true },
   { value: "grok2api", label: "Grok2API（未接入）", disabled: true },
   { value: "minimax", label: "秘塔 MiniMax", disabled: false },
+  { value: "muse", label: "Muse（muse.ai 桥）", disabled: false },
   { value: "apimart", label: "APIMart", disabled: false },
   { value: "88api", label: "88API（未接入）", disabled: true },
 ];

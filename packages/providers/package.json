@@ -15,6 +15,7 @@
     "./language/deepSeek": "./src/language/deepSeek.ts",
     "./media/apiMart": "./src/media/apiMart.ts",
     "./media/meta": "./src/media/meta.ts",
+    "./media/muse": "./src/media/muse.ts",
     "./media/windowsSpeech": "./src/media/windowsSpeech.ts",
     "./media/biRefNet": "./src/media/biRefNet.ts"
   }

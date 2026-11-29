@@ -41,7 +41,7 @@ export function useNode<T extends NodeOutputs = NodeOutputs>(options: NodeOption
   const nodeEvent = useNodeEvent();
   inject<((id: string, events: typeof nodeEvent) => void) | undefined>("nodeFrameLifecycle", undefined)?.(id, nodeEvent);
   const getCanvasContext = inject<(() => { id: string } | undefined) | undefined>("canvas", undefined);
-  const { getWorkspaceFiles, uploadFile, removeNodeFiles, useFileUrl, useMediaPreview } = useNodeFiles();
+  const { getWorkspaceFiles, nodeDirectory, nodeCanvasId, uploadFile, removeNodeFiles, useFileUrl, useMediaPreview } = useNodeFiles();
 
   return {
     id,
@@ -60,6 +60,8 @@ export function useNode<T extends NodeOutputs = NodeOutputs>(options: NodeOption
     ffmpeg: useNodeFfmpeg(),
     files: {
       getWorkspaceFiles,
+      nodeDirectory,
+      nodeCanvasId,
       useFileUrl,
       useMediaPreview,
       uploadFile: (file: File) => uploadFile(id, file),

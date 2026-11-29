@@ -1,37 +1,40 @@
 <template>
   <section class="smartEditNode" :class="{ selected }">
-    <header class="nodeHeader">
-      <icon-player-play :size="14" aria-hidden="true" />
-      <span>{{ data.label || "智能剪辑" }}</span>
-    </header>
-    <div class="nodeBody">
-      <div class="previewFrame">
-        <video
-          v-if="activeSource && sourceUrls[activeSource.id]"
-          :key="activeSource.id"
-          :src="sourceUrls[activeSource.id]"
-          muted
-          playsinline
-          preload="metadata"
-          aria-label="智能剪辑预览"
-          @loadedmetadata="setDuration(activeSource.id, $event)" />
-        <span v-else class="emptyPreview">{{ activeSource ? "正在载入视频…" : "连接视频节点以开始剪辑" }}</span>
-        <button class="openEditor" type="button" :disabled="importing || !videoSources.length" @pointerdown.stop @mousedown.stop @click.stop="openEditor">
-          <icon-scissors :size="24" aria-hidden="true" />
-          <span>{{ importing ? "正在导入视频…" : "打开智能剪辑" }}</span>
-        </button>
-      </div>
-      <p v-if="importError" class="importError" role="alert">{{ importError }}</p>
-      <div class="timelinePreview" aria-label="时间轴预览">
-        <div class="timeRuler" aria-hidden="true">
-          <span v-for="tick in timelineTicks" :key="tick">{{ formatTime(tick) }}</span>
-        </div>
-        <div v-for="source in videoSources.slice(0, 64)" :key="source.id" class="trackRow" :title="source.label">
-          <span class="trackName">{{ source.label }}</span>
-          <button class="clipStrip" type="button" :aria-label="`预览 ${source.label}`" :aria-pressed="activeSource?.id === source.id" @click.stop="activeSourceId = source.id">
-            <video v-if="sourceUrls[source.id]" :src="sourceUrls[source.id]" muted playsinline preload="metadata" tabindex="-1" />
-            <span v-else class="emptyTrack" />
+    <div class="nodeCard">
+      <header class="nodeHeader">
+        <icon-player-play :size="13" aria-hidden="true" />
+        <span class="nodeTitle">{{ data.label || "剪辑器" }}</span>
+      </header>
+      <div class="nodeBody">
+        <div class="previewFrame">
+          <video
+            v-if="activeSource && sourceUrls[activeSource.id]"
+            :key="activeSource.id"
+            :src="sourceUrls[activeSource.id]"
+            muted
+            playsinline
+            draggable="false"
+            preload="metadata"
+            aria-label="剪辑器预览"
+            @loadedmetadata="setDuration(activeSource.id, $event)" />
+          <span v-else class="emptyPreview">{{ activeSource ? "正在载入视频…" : sourceIssues.length ? "已连接的视频暂不可剪辑" : "连接视频节点以开始剪辑" }}</span>
+          <button class="openEditor" type="button" :disabled="importing" @pointerdown.stop @mousedown.stop @click.stop="openEditor">
+            <icon-scissors :size="24" aria-hidden="true" />
+            <span>{{ importing ? "正在导入视频…" : "打开剪辑器" }}</span>
           </button>
+        </div>
+        <p v-if="importError || (!videoSources.length && sourceIssues.length)" class="importError" role="alert">{{ importError || sourceIssues.join("；") }}</p>
+        <div class="timelinePreview" aria-label="时间轴预览">
+          <div class="timeRuler" aria-hidden="true">
+            <span v-for="tick in timelineTicks" :key="tick">{{ formatTime(tick) }}</span>
+          </div>
+          <div v-for="source in videoSources.slice(0, 64)" :key="source.id" class="trackRow" :title="source.label">
+            <span class="trackName">{{ source.label }}</span>
+            <button class="clipStrip" type="button" :aria-label="`预览 ${source.label}`" :aria-pressed="activeSource?.id === source.id" @click.stop="activeSourceId = source.id">
+              <video v-if="sourceUrls[source.id]" :src="sourceUrls[source.id]" muted playsinline draggable="false" preload="metadata" tabindex="-1" />
+              <span v-else class="emptyTrack" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -66,7 +69,8 @@ const importError = ref("");
 let disposed = false;
 const id = props.id;
 const data = props.data as typeof props.data & { label?: string; handles?: NodeHandle[] };
-const videoSources = computed<VideoSource[]>(() => inputs.getTargetValues(id, "video").flatMap(input => {
+const connectedInputs = computed(() => inputs.getTargetValues(id, "video"));
+const videoSources = computed<VideoSource[]>(() => connectedInputs.value.flatMap(input => {
   const value = input.value;
   if (!value || typeof value !== "object" || !("url" in value) || typeof value.url !== "string" || !value.url.trim()
     || !("mimeType" in value) || typeof value.mimeType !== "string" || !value.mimeType.startsWith("video/")) return [];
@@ -86,6 +90,16 @@ const sourceDurations = ref<Record<string, number>>({});
 const activeSourceId = ref("");
 const activeSource = computed(() => videoSources.value.find(source => source.id === activeSourceId.value) ?? videoSources.value[0]);
 const selected = computed(() => props.selected === true);
+// 连接存在但输出不可剪时给出具体原因，避免按钮静默失效让用户以为功能坏了。
+const sourceIssues = computed(() => connectedInputs.value.flatMap(input => {
+  const label = String(findNode(input.source)?.data.label || "视频");
+  const value = input.value;
+  if (!value || typeof value !== "object") return [`${label}：尚未输出视频，请先生成或上传视频`];
+  if (!("url" in value) || typeof value.url !== "string" || !value.url.trim()) return [`${label}：输出视频地址无效，请重新生成`];
+  if (!("mimeType" in value) || typeof value.mimeType !== "string" || !value.mimeType.startsWith("video/")) return [`${label}：输出的不是视频文件`];
+  if (/^(?:[a-z][a-z\d+.-]*:|[\\/])/i.test(value.url)) return [`${label}：视频还未保存到当前工作区，请先保存到工作区再剪辑`];
+  return [];
+}));
 const totalDuration = computed(() => videoSources.value.reduce((sum, source) => sum + (sourceDurations.value[source.id] || 0), 0));
 const timelineTicks = computed(() => {
   const duration = totalDuration.value || 8;
@@ -93,8 +107,14 @@ const timelineTicks = computed(() => {
 });
 
 async function openEditor() {
-  if (importing.value || !videoSources.value.length) return;
+  if (importing.value) return;
   const directory = production.directory;
+  // 没有可导入的视频也直接打开编辑器，避免按钮看起来像坏的；连接了视频才走导入。
+  if (!videoSources.value.length) {
+    importError.value = connectedInputs.value.length ? sourceIssues.value.join("；") : "";
+    production.openSmartEdit(String(data.sequenceId ?? ""));
+    return;
+  }
   importing.value = true;
   importError.value = "";
   try {
@@ -106,7 +126,7 @@ async function openEditor() {
       if (/^(?:[a-z][a-z\d+.-]*:|[\\/])/i.test(source.url)) throw new Error("请先把连接的视频保存到当前工作区，再导入剪辑。");
       return { path: source.url, mimeType: source.mimeType, title: source.label.slice(0, 200) || "视频", prompt: source.prompt };
     });
-    const sequenceId = await production.importEditSources({ type: "importEditSources", sourceKey: JSON.stringify([canvasId, id]), name: String(data.label || "智能剪辑").slice(0, 200), sources });
+    const sequenceId = await production.importEditSources({ type: "importEditSources", sourceKey: JSON.stringify([canvasId, id]), name: String(data.label || "剪辑器").slice(0, 200), sources });
     data.sequenceId = sequenceId;
     if (!disposed && directory === production.directory && getCanvasContext?.()?.id === canvasId) production.openSmartEdit(sequenceId);
   } catch (cause) {
@@ -114,7 +134,7 @@ async function openEditor() {
   } finally { importing.value = false; }
 }
 
-nodeTools.register({ name: "getSmartEdit", description: "读取智能剪辑节点的视频输入、时间轴序列和导入状态。", parameters: z.strictObject({}), execute: () => ({ sources: videoSources.value, sequenceId: data.sequenceId, importing: importing.value, error: importError.value }) });
+nodeTools.register({ name: "getSmartEdit", description: "读取剪辑器节点的视频输入、时间轴序列和导入状态。", parameters: z.strictObject({}), execute: () => ({ sources: videoSources.value, sequenceId: data.sequenceId, importing: importing.value, error: importError.value }) });
 nodeTools.register({ name: "openSmartEdit", description: "将连接的视频导入现有剪辑时间轴并打开编辑器。", parameters: z.strictObject({}), async execute() {
   if (importing.value) throw new Error("正在导入视频");
   if (!videoSources.value.length) throw new Error("请先连接视频节点");
@@ -153,23 +173,43 @@ onScopeDispose(() => { disposed = true; sourceUrls.value = {}; });
   position: relative;
   width: 510px;
   color: var(--el-text-color-primary);
+  // 整卡可拖：普通表面显示抓取光标，媒体元素已禁用原生拖拽，交互控件单独回到 pointer。
+  cursor: grab;
+  user-select: none;
+
+  &:active,
+  :global(.vue-flow__node-dragging) & {
+    cursor: grabbing;
+  }
+
+  .nodeCard {
+    overflow: hidden;
+    border: 1px solid var(--el-border-color);
+    border-radius: 8px;
+    background: var(--el-bg-color-overlay);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 22%);
+  }
 
   .nodeHeader {
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 24px;
-    padding: 0 4px 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--el-border-color);
+    background: var(--el-fill-color-light);
     color: var(--el-text-color-secondary);
     font-size: 12px;
   }
 
+  .nodeTitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .nodeBody {
     padding: 7px;
-    border: 1px solid var(--el-border-color);
-    border-radius: 8px;
-    background: var(--el-bg-color-overlay);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 22%);
   }
 
   .previewFrame {

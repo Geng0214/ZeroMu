@@ -18,7 +18,7 @@
       <div class="canvasColumns" :class="{ gridColumns: view === 'grid' }"><input type="checkbox" :checked="allVisibleSelected" :indeterminate="selected.length > 0 && !allVisibleSelected" :disabled="busy || !visibleCanvases.length" aria-label="选择当前画布列表" @change="toggleSelection" /><span>{{ view === 'grid' ? '全选' : '名称' }}</span><template v-if="view === 'list'"><span>修改时间</span><span class="actionsLabel">操作</span></template></div>
       <p v-if="loading" class="libraryStatus" role="status">正在读取画布…</p>
       <div v-if="loadError" class="libraryStatus" role="alert"><p>{{ loadError }}</p><button @click="loadCanvases">重新读取</button></div>
-      <div v-if="!loading && !loadError && !canvases.length" class="emptyLibrary"><icon-layout-grid :size="32" :strokeWidth="1.5" /><h2>创建你的第一张画布</h2><p>在画布里组织想法、素材和创作流程。</p><button :disabled="busy" @click="createCanvas"><icon-plus :size="16" />新建画布</button></div>
+      <div v-if="!loading && !loadError && !canvases.length" class="emptyLibrary"><icon-layout-grid :size="32" :strokeWidth="1.5" /><h2>{{ browserMode && !workspace.project ? '选择本地文件夹' : '创建你的第一张画布' }}</h2><p>{{ browserMode && !workspace.project ? '画布和素材会保存到你选定的文件夹。' : '在画布里组织想法、素材和创作流程。' }}</p><button v-if="browserMode && !workspace.project" :disabled="busy" @click="pickWorkspace">选择本地文件夹</button><button v-else :disabled="busy" @click="createCanvas"><icon-plus :size="16" />新建画布</button></div>
       <div v-if="!loading && canvases.length && !visibleCanvases.length" class="libraryStatus" role="status"><p>{{ query ? '没有找到“' + query + '”' : '工作空间里还没有画布' }}</p><button @click="query = ''">显示全部画布</button></div>
       <div v-if="visibleCanvases.length" class="canvasGrid" :class="{ cardView: view === 'grid' }">
         <article v-for="item in visibleCanvases" :key="item.key" class="canvasCard" :class="{ selected: selected.includes(item.key) }">
@@ -28,7 +28,7 @@
             <p>{{ item.nodes }} 个节点 · {{ item.edges }} 条连线</p>
             <p id="canvasRenameFeedback" class="renameFeedback" :class="{ renameInvalid: renameError }" :role="renameError ? 'alert' : 'status'">{{ renameError || (busy ? '正在保存…' : '回车保存 · Esc 取消') }}</p>
           </div>
-          <button v-else class="canvasEntry" :aria-label="`打开画布 ${item.name}`" :disabled="busy" @click="openCanvas(item)"><h2 :title="item.name">{{ item.name }}</h2><p>{{ item.nodes }} 个节点 · {{ item.edges }} 条连线</p></button>
+          <button v-else class="canvasEntry" :aria-label="`打开画布 ${item.name}`" :disabled="busy" @click="openCanvas(item)"><img v-if="item.coverUrl" class="canvasCover" :src="item.coverUrl" alt="" loading="lazy" @error="item.coverUrl = undefined" /><h2 :title="item.name">{{ item.name }}</h2><p>{{ item.nodes }} 个节点 · {{ item.edges }} 条连线</p></button>
           <div class="cardFooter"><time v-if="item.modifiedAt" :datetime="item.modifiedAt" :title="new Date(item.modifiedAt).toLocaleString()">更新于 {{ formatTime(item.modifiedAt) }}</time><span v-else>已保存</span><div class="cardActions">
             <template v-if="editingCanvas?.key === item.key">
               <button :disabled="busy" aria-label="保存画布名称" title="保存名称" @pointerdown.prevent @click="saveRename"><icon-check :size="17" /></button>
@@ -51,6 +51,7 @@
       <canvasPreview v-if="previewCanvas" :canvasDocument="previewCanvas.document" />
     </el-dialog>
     <input ref="importInput" class="importInput" type="file" accept=".json,application/json" aria-label="导入画布文件" @change="importFile" />
+    <workspacePicker v-if="browserMode" ref="workspaceDirectoryPicker" hideTrigger />
   </libraryShell>
 </template>
 
@@ -62,17 +63,20 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { IconPlus, IconFileImport, IconEye, IconCopy, IconDownload, IconPencil, IconTrash, IconLayoutGrid, IconList, IconSearch, IconCheck, IconX, IconAdjustments, IconRefresh } from '@tabler/icons-vue';
 import libraryShell from '@/components/libraryShell.vue';
 import canvasPreview from './canvasPreview.vue';
-import { canvasProjects, canvasFolder, ensureCanvasDirectory } from '@/lib/canvasStorage';
+import workspacePicker from '@/pages/home/workspacePicker.vue';
+import { canvasProjects, canvasLayout, ensureCanvasDirectory } from '@/lib/canvasStorage';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { settings } from '@/stores/settings';
 import useWorkspaceFiles from '@/lib/workspaceFiles';
-import { isCanvasFile } from '@/pages/workspace/canvasFile';
+import { isCanvasFile, readCanvasInfo, canvasContentName, canvasCoverName, canvasInfoName, isFolderCanvasId, canvasFolderOf } from '@/pages/workspace/canvasFile';
 import createNumberedCanvas from '@/pages/workspace/createCanvas';
 import { copyCanvasFile, exportCanvas, importCanvasAssets, trashCanvasFile, validateCanvas, validCanvasName, type CanvasDocument } from './canvasTransfer';
 
-type CanvasItem = { key: string; directory: string; projectName: string; path: string; name: string; nodes: number; edges: number; modifiedAt?: string };
+type CanvasItem = { key: string; directory: string; projectName: string; path: string; name: string; nodes: number; edges: number; modifiedAt?: string; coverUrl?: string };
 const router = useRouter();
 const workspace = useWorkspaceStore();
+const browserMode = import.meta.env.MODE === "browser";
+const workspaceDirectoryPicker = ref<InstanceType<typeof workspacePicker>>();
 const directory = ref('');
 const canvases = ref<CanvasItem[]>([]);
 const selected = ref<string[]>([]);
@@ -125,10 +129,33 @@ async function loadCanvases() {
       const path = project.directory;
       try {
         const files = useWorkspaceFiles(path);
-        const entries = (await files.list(await canvasFolder(path), signal)).entries.filter(item => item.type === 'file' && /\.json$/i.test(item.name));
+        const { folder, folderCanvas } = await canvasLayout(path);
+        const entries = (await files.list(folder, signal)).entries;
         for (const item of entries) {
           if (version !== loadVersion) return;
           try {
+          // v4 文件夹画布：优先读信息文件，封面直接给预览地址，不再整份解析画布 JSON。
+          if (folderCanvas && item.type === 'directory') {
+            const canvasId = `${folder}/${item.name}/${canvasContentName}`;
+            const canvasEntries = (await files.list(`${folder}/${item.name}`, signal)).entries;
+            if (!canvasEntries.some(file => file.type === 'file' && file.name === canvasContentName)) continue;
+            const info = await readCanvasInfo(files, canvasId, signal);
+            let entry: CanvasItem;
+            if (info && info.canvasId === canvasId) {
+              entry = { key: JSON.stringify([path, canvasId]), directory: path, projectName: project.name, path: canvasId, name: info.name || item.name, nodes: info.nodeCount, edges: info.edgeCount, modifiedAt: new Date(info.updatedAt).toISOString() };
+            } else {
+              if (!await isCanvasFile(files, canvasId, signal)) continue;
+              const { data, modifiedAt } = await files.readJsonInfo<CanvasDocument>(canvasId, signal);
+              validateCanvas(data);
+              entry = { key: JSON.stringify([path, canvasId]), directory: path, projectName: project.name, path: canvasId, name: item.name, nodes: data.nodes.length, edges: data.edges.length, modifiedAt };
+            }
+            if (canvasEntries.some(file => file.type === 'file' && file.name === canvasCoverName)) {
+              entry.coverUrl = await files.previewUrl(`${folder}/${item.name}/${canvasCoverName}`, 'image/webp');
+            }
+            result.push(entry);
+            continue;
+          }
+          if (item.type !== 'file' || !/\.json$/i.test(item.name)) continue;
           if (!await isCanvasFile(files, item.path, signal)) continue;
           const { data, modifiedAt } = await files.readJsonInfo<CanvasDocument>(item.path, signal);
           validateCanvas(data);
@@ -155,12 +182,27 @@ function toggleManagement() {
   if (!managementMode.value) selected.value = [];
 }
 async function ensureDirectory() { directory.value = await ensureCanvasDirectory(); return directory.value; }
-async function pickWorkspace() { await router.push({ path: "/home", query: { selectWorkspace: "1" } }); }
+async function pickWorkspace() {
+  if (!browserMode) { await router.push({ path: "/home", query: { selectWorkspace: "1" } }); return; }
+  try {
+    const path = await workspaceDirectoryPicker.value?.chooseDirectory();
+    if (path) await workspace.selectWorkspace(path);
+  } catch (error) { ElMessage.error(errorText(error)); }
+}
 async function openCanvas(item: CanvasItem) {
   if (busy.value) return;
   const path = item.directory;
   busy.value = true;
-  try { await workspace.openProject(path); await router.push({ path: '/workspace', query: { canvas: item.path } }); }
+  try {
+    await workspace.openProject(path);
+    // v3 项目首次打开会迁移成 v4 文件夹画布；列表拿到的是迁移前旧路径时探测新路径再跳转。
+    let canvasId = item.path;
+    if (!isFolderCanvasId(canvasId)) {
+      const mapped = `${canvasId.replace(/\.json$/i, "")}/${canvasContentName}`;
+      if (await isCanvasFile(useWorkspaceFiles(path), mapped)) canvasId = mapped;
+    }
+    await router.push({ path: '/workspace', query: { canvas: canvasId } });
+  }
   catch (error) { ElMessage.error(errorText(error)); }
   finally { busy.value = false; }
 }
@@ -223,11 +265,21 @@ async function saveRename() {
   busy.value = true;
   renameError.value = '';
   try {
-    const target = item.path.replace(/[^/]+$/, `${name}.json`);
-    await useWorkspaceFiles(item.directory).rename(item.path, target);
+    // v4 文件夹画布重命名整个文件夹并同步信息文件；平铺画布改名 JSON 文件。
+    const files = useWorkspaceFiles(item.directory);
+    const folderRename = isFolderCanvasId(item.path);
+    const target = folderRename
+      ? `${canvasFolderOf(item.path).replace(/[^/]+$/, name)}/${canvasContentName}`
+      : item.path.replace(/[^/]+$/, `${name}.json`);
+    await files.rename(folderRename ? canvasFolderOf(item.path) : item.path, folderRename ? canvasFolderOf(target) : target);
+    if (folderRename) {
+      const info = await readCanvasInfo(files, target);
+      if (info) await files.writeJson(`${canvasFolderOf(target)}/${canvasInfoName}`, { ...info, canvasId: target, name, updatedAt: Date.now() });
+    }
     const previousKey = item.key;
     item.name = name;
     item.path = target;
+    item.coverUrl = undefined;
     item.key = JSON.stringify([item.directory, item.path]);
     selected.value = selected.value.map(key => key === previousKey ? item.key : key);
     // 清除编辑状态前更新卡片，避免重新加载整页打断焦点和选择。
@@ -279,9 +331,9 @@ async function copyCanvas(item: CanvasItem) {
     const name = await requestName("复制画布", `${item.name} 副本`);
     if (!name) return;
     const files = useWorkspaceFiles(item.directory);
-    const folder = await canvasFolder(item.directory);
-    const target = `${folder ? `${folder}/` : ""}${name}.json`;
-    if ((await files.list(folder)).entries.some(entry => entry.type === "file" && entry.name.toLocaleLowerCase() === `${name}.json`.toLocaleLowerCase())) {
+    const { folder, folderCanvas } = await canvasLayout(item.directory);
+    const target = folderCanvas ? `${folder}/${name}/${canvasContentName}` : `${folder ? `${folder}/` : ""}${name}.json`;
+    if ((await files.list(folder)).entries.some(entry => entry.name.toLocaleLowerCase() === (folderCanvas ? name : `${name}.json`).toLocaleLowerCase())) {
       throw new Error("已存在同名画布，请更换名称后重试");
     }
     await copyCanvasFile(item.directory, item.path, target);
@@ -311,9 +363,10 @@ async function importFile(event: Event) {
     const name = await requestName('导入画布', file.name.replace(/\.json$/i, ''));
     if (!name) return;
     const files = useWorkspaceFiles(path);
-    const folder = await canvasFolder(path);
-    if ((await files.list(folder)).entries.some(item => item.name.toLowerCase() === `${name}.json`.toLowerCase())) throw new Error('已存在同名文件，请更换画布名称后重新导入');
-    await importCanvasAssets(path, data, `${folder ? folder + '/' : ''}${name}.json`);
+    const { folder, folderCanvas } = await canvasLayout(path);
+    const target = folderCanvas ? `${folder}/${name}/${canvasContentName}` : `${folder ? folder + '/' : ''}${name}.json`;
+    if ((await files.list(folder)).entries.some(item => item.name.toLowerCase() === (folderCanvas ? name : `${name}.json`).toLowerCase())) throw new Error('已存在同名画布，请更换名称后重新导入');
+    await importCanvasAssets(path, data, target);
     await loadCanvases();
     ElMessage.success('画布已导入');
   } catch (error) { ElMessage.error(errorText(error)); }
@@ -353,8 +406,10 @@ async function importFile(event: Event) {
     .canvasCard { grid-template-columns: 20px minmax(0, 1fr); align-content: space-between; align-items: start; gap: 16px 12px; min-height: 180px; padding: 16px; border: 1px solid var(--homeLine); border-radius: 6px; }
     .cardCheckbox { margin-top: 4px; }
     .canvasEntry { min-height: 52px; }
+    .canvasCover { width: 100%; aspect-ratio: 16 / 9; margin-bottom: 10px; object-fit: cover; border: 1px solid var(--homeLine); border-radius: 4px; background: var(--homeSurface); }
     .cardFooter { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   }
+  .canvasGrid:not(.cardView) .canvasCover { display: none; }
   .libraryStatus, .emptyLibrary { text-align: center; padding: 72px 16px; color: var(--homeMuted); h2 { font-size: 18px; font-weight: 600; color: var(--homeText); margin: 20px 0 10px; } p { font-size: 14px; margin-bottom: 24px; } }
   .operationStatus { font-size: 12px; color: var(--homeMuted); margin-top: 18px; }
   @media(max-width: 1000px) { .canvasColumns, .canvasCard { grid-template-columns: 20px minmax(0, 1fr) 112px 176px; gap: 8px; } }

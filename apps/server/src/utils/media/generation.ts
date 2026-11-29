@@ -1,6 +1,6 @@
 import { t, translateMessage } from "@/lib/i18n";
 import { assertPublicUrl } from "@/lib/publicUrl";
-import { mkdir, readFile, realpath, stat, withFileAccess } from "@toonflow/file";
+import { mkdir, readFile, readdir, realpath, stat, withFileAccess } from "@toonflow/file";
 import { createHash } from "node:crypto";
 import { join, relative } from "node:path";
 import { mediaProviders, type Provider } from "@toonflow/providers";
@@ -224,6 +224,19 @@ export async function generateMedia(
   }
 }
 
+/** 落盘名用 image-01、video-02 这类序号，便于直接在文件夹里辨认；旧文件保留原名不冲突。 */
+async function nextAssetIndex(directory: string, mediaType: string) {
+  const pattern = new RegExp(`^${mediaType}-(\\d+)\\.[a-z0-9]{1,10}$`, "i");
+  const used = new Set<number>();
+  for (const name of await readdir(directory).catch(() => [] as string[])) {
+    const match = name.match(pattern);
+    if (match) used.add(Number(match[1]));
+  }
+  let index = 1;
+  while (used.has(index)) index++;
+  return index;
+}
+
 async function generateMediaFiles(
   directory: string, mediaType: "image" | "video" | "audio", request: MediaGenerationRequest,
   signal: AbortSignal | undefined, recovery: GenerationRecovery,
@@ -249,7 +262,8 @@ async function generateMediaFiles(
       let item: GeneratedMedia;
       try {
         await mkdir(output.path, { recursive: true });
-        const file = join(outputDirectory, `${mediaType}${crypto.randomUUID()}.${mediaExtensions[mimeType]}`);
+        const sequence = String(await nextAssetIndex(output.path, mediaType)).padStart(2, "0");
+        const file = join(outputDirectory, `${mediaType}-${sequence}.${mediaExtensions[mimeType]}`);
         const { path } = await resolveWorkspacePath(directory, file);
         await writeWorkspaceFile(path, bytes, true);
         item = { path: relative(directory, path).replace(/\\/g, "/"), mimeType, mediaType, contentHash: createHash("sha256").update(bytes).digest("hex") };

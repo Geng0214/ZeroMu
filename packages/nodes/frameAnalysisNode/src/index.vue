@@ -90,7 +90,7 @@ import { computed, inject, nextTick, onScopeDispose, reactive, ref, shallowRef, 
 import { IconMovie, IconPhoto, IconUpload, IconWaveSine, IconScissors, IconAdjustmentsHorizontal, IconSparkles, IconTransfer, IconMaximize, IconFileText, IconArrowUp, IconPlayerStop } from "@tabler/icons-vue";
 import { ElMessage, ElSelect, ElOption, ElOptionGroup, ElButton, ElCard, ElCheckbox, ElPopover, ElInputNumber, ElSwitch, ElProgress } from "element-plus";
 import {
-  getTargetValues, isNodeOutput, nodeSkeleton, nodeTools, z, useNode, useNodeInputs, uploadNodeFile,
+  getTargetValues, isNodeOutput, nodeSkeleton, nodeTools, z, useNode, useNodeInputs, uploadNodeFile, nodeFileDirectory,
   type NodeHandle, type NodeMediaValue, type WorkspaceFiles, type NodeAiModel, type BrowserFfmpegFactory,
 } from "@toonflow/nodes-scaffold/runtime";
 import { analyzeVideo, type AnalysisResult } from "./videoAnalysis";
@@ -287,7 +287,7 @@ async function importVideo(file: File) {
   let committed = false;
   try {
     workspace = files.getWorkspaceFiles();
-    path = await uploadNodeFile(workspace, id, file);
+    path = await uploadNodeFile(workspace, id, file, await nodeFileDirectory(workspace, id, canvasId));
     if (disposed || directory !== readDirectory() || canvasId !== getCanvas?.()?.id || connected.value) return;
     const extension = file.name.split(".").at(-1)?.toLowerCase();
     const types: Record<string, string> = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", mkv: "video/x-matroska", webm: "video/webm", avi: "video/x-msvideo", ts: "video/mp2t" };
@@ -464,7 +464,7 @@ async function processVideo() {
   progressLabel.value = "准备本地分析";
   errorMessage.value = "";
   preview?.pause();
-  const directory = `assets/${id}/analysis${crypto.randomUUID().replaceAll("-", "")}`;
+  const directory = `${files.nodeDirectory(id)}/analysis${crypto.randomUUID().replaceAll("-", "")}`;
   let workspace: WorkspaceFiles | undefined;
   let directoryCreated = false;
   let committed = false;
@@ -476,7 +476,8 @@ async function processVideo() {
     workspace = files.getWorkspaceFiles();
     const ffmpeg = await loadFfmpeg(current.signal);
     current.signal.throwIfAborted();
-    for (const parent of ["assets", `assets/${id}`]) {
+    const parentParts = directory.split("/");
+    for (const parent of parentParts.slice(0, -1).map((_part, index) => parentParts.slice(0, index + 1).join("/"))) {
       await workspace.mkdir(parent).catch(error => { if (error?.response?.data?.data?.code !== "EEXIST") throw error; });
     }
     current.signal.throwIfAborted();

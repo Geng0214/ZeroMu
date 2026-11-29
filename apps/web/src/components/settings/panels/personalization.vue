@@ -40,6 +40,35 @@
         </div>
       </div>
     </section>
+    <section class="settingSection agentPreferencesSection" aria-labelledby="agentPrefsTitle">
+      <div class="settingInfo">
+        <h3 id="agentPrefsTitle">Agent 对话</h3>
+        <p class="description">对话界面的文本接口与生成行为，修改后自动保存，下一次对话时生效。</p>
+      </div>
+      <div class="agentProtocol">
+        <label id="agentProtocolLabel">文本接口</label>
+        <p class="description">跟随渠道，或为 OpenAI 兼容模型单独选择接口。</p>
+        <el-radio-group :modelValue="agentPrefs.textProtocol" aria-labelledby="agentProtocolLabel" @update:modelValue="value => updateAgentPreferences({ textProtocol: value as typeof agentPrefs.textProtocol })">
+          <el-radio-button value="provider">跟随渠道</el-radio-button>
+          <el-radio-button value="openai-completions">Chat</el-radio-button>
+          <el-radio-button value="openai-responses">Responses</el-radio-button>
+        </el-radio-group>
+      </div>
+      <div class="settingHeader">
+        <div class="settingInfo">
+          <h4>流式显示</h4>
+          <p class="description">边生成边显示回复；关闭后整段显示。</p>
+        </div>
+        <el-switch :modelValue="agentPrefs.streamResponses" aria-label="流式显示" @change="value => updateAgentPreferences({ streamResponses: value === true })" />
+      </div>
+      <div class="settingHeader">
+        <div class="settingInfo">
+          <h4>自动生成图片 / 视频 / 音频</h4>
+          <p class="description">开启后对话直接执行生成；默认关闭，生成前先在对话中确认。</p>
+        </div>
+        <el-switch :modelValue="agentPrefs.autoGenerateMedia" aria-label="自动生成图片、视频和音频" @change="value => updateAgentPreferences({ autoGenerateMedia: value === true })" />
+      </div>
+    </section>
     <section class="settingSection concurrencySection" aria-labelledby="concurrencyTitle">
       <div class="settingInfo"><h3 id="concurrencyTitle">同时生成数</h3></div>
       <p v-if="loadingConcurrency" class="concurrencyStatus" role="status">正在读取渠道…</p>
@@ -133,7 +162,7 @@ import { computed, onActivated, reactive, ref, watch } from "vue";
 import axios from "axios";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { IconDeviceFloppy, IconEdit, IconEye, IconRefresh, IconTrash } from "@tabler/icons-vue";
-import { saveSettings, syncSettings, settings } from "@/stores/settings";
+import { saveSettings, syncSettings, settings, agentPreferences, updateAgentPreferences } from "@/stores/settings";
 import messageMarkdown from "@/components/messageMarkdown.vue";
 import type { MediaProvider } from "./mediaModel/types";
 
@@ -149,6 +178,7 @@ type DocumentState = DocumentContent & {
 type DocumentResponse = { code: number; data: DocumentContent; message?: string };
 
 const props = defineProps<{ visible: boolean }>();
+const agentPrefs = computed(() => agentPreferences.value);
 const maxLength = 20000;
 const headers = { "x-toonflow-workspace": "1" };
 const concurrencyChannels = ref<MediaProvider[]>([]);
@@ -478,6 +508,29 @@ onActivated(refreshDocument);
     .concurrencyRow { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px;
       >span { min-width: 0; overflow-wrap: anywhere; font-size: 13px; color: var(--el-text-color-regular); }
       .el-input-number { width: 112px; flex-shrink: 0; }
+    }
+  }
+
+  .agentPreferencesSection {
+    border-top: 1px solid var(--el-border-color-lighter);
+    padding-top: 24px;
+
+    .agentProtocol {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 4px 0 8px;
+      label { color: var(--el-text-color-primary); font-size: 13px; font-weight: 600; }
+    }
+
+    .settingHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      border-top: 1px solid var(--el-border-color-lighter);
+      padding-top: 16px;
+      > .el-switch { flex-shrink: 0; }
     }
   }
 }

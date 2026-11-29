@@ -17,6 +17,7 @@ export const useProductionStore = defineStore("production", () => {
   const recoverableVersions = ref<RecoverableVersion[]>([]);
   const visible = ref(false);
   const fullScreenEdit = ref(false);
+  const editDocked = ref(false);
   const editSequenceId = ref("");
   const panel = ref<"edit" | "batches" | "snapshots">("edit");
   const loading = ref(false);
@@ -77,8 +78,9 @@ export const useProductionStore = defineStore("production", () => {
     if (!project.value) throw new Error("请先建立制作记录");
     return write(path, "update", { expectedRevision, operation });
   }
-  function open(value: typeof panel.value) { fullScreenEdit.value = false; panel.value = value; visible.value = true; void load(); }
-  function openSmartEdit(sequenceId = "") { editSequenceId.value = sequenceId; panel.value = "edit"; fullScreenEdit.value = true; visible.value = true; void load(); }
+  function open(value: typeof panel.value) { editDocked.value = false; fullScreenEdit.value = false; panel.value = value; visible.value = true; void load(); }
+  // 节点打开剪辑器默认停靠在画布底部；docked=false 时退回全屏抽屉。sequenceId 为空沿用上次编辑的单元。
+  function openSmartEdit(sequenceId = "", docked = true) { if (sequenceId) editSequenceId.value = sequenceId; editDocked.value = docked; panel.value = "edit"; fullScreenEdit.value = !docked; visible.value = true; void load(); }
   async function importEditSources(operation: Extract<ProductionOperation, { type: "importEditSources" }>) {
     const path = requireDirectory();
     if (busy.value) throw new Error("制作记录正在保存，请稍后重试");
@@ -98,7 +100,7 @@ export const useProductionStore = defineStore("production", () => {
     return () => { if (released) return; released = true; const count = (projectionCounts.value.get(path) || 1) - 1; if (count) projectionCounts.value.set(path, count); else projectionCounts.value.delete(path); };
   }
 
-  watch(visible, value => { if (!value) fullScreenEdit.value = false; });
+  watch(visible, value => { if (!value) { fullScreenEdit.value = false; editDocked.value = false; } });
   onScopeDispose(() => reader?.abort());
 
   watch(directory, () => {
@@ -112,5 +114,5 @@ export const useProductionStore = defineStore("production", () => {
     loading.value = false;
     void load();
   }, { immediate: true });
-  return { directory, project, recoverableVersions, visible, fullScreenEdit, editSequenceId, panel, loading, error, busy, projectionCounts, projectionErrors, startProjection, batchDrafts, load, create, update, open, openSmartEdit, importEditSources, requireDirectory };
+  return { directory, project, recoverableVersions, visible, fullScreenEdit, editDocked, editSequenceId, panel, loading, error, busy, projectionCounts, projectionErrors, startProjection, batchDrafts, load, create, update, open, openSmartEdit, importEditSources, requireDirectory };
 });
