@@ -175,7 +175,8 @@ export async function startExport(directory: string, sequenceId: string, expecte
     const disk = await statfs(directory); const required = compiled.duration * 12 * 1024 * 1024 + 256 * 1024 * 1024;
     if (disk.bavail * disk.bsize < required) invalid("磁盘可用空间不足，请释放空间或缩短成片", 507);
     const createdAt = Date.now(); manifest = { ...compiled, exportId, createdAt };
-    const relativeFolder = projectPath(directory, `productionExports/${exportId}`); folder = (await resolveWorkspacePath(directory, relativeFolder, true)).path;
+    // v5：成片导出到工作区根的 outputs/，独立于草稿与制作数据目录；旧导出仍按记录路径读取。
+    const relativeFolder = `outputs/${exportId}`; folder = (await resolveWorkspacePath(directory, relativeFolder, true)).path;
     await mkdir(folder, { recursive: true });
     await writeAtomic(join(folder, "editManifest.json"), JSON.stringify(manifest, null, 2), { exclusive: true });
     await writeAtomic(join(folder, "subtitles.srt"), subtitleText(edit, "srt"), { exclusive: true });
@@ -223,8 +224,8 @@ async function render(directory: string, folder: string, manifest: EditManifest,
     const outputHash = await fileHash(partial);
     job.controller.signal.throwIfAborted(); job.phase = "保存成片";
     await rename(partial, final);
-    await writeAtomic(join(folder, "outputManifest.json"), JSON.stringify({ ...manifest, output: { path: projectPath(directory, `productionExports/${manifest.exportId}/movie.mp4`), hash: outputHash, ...info } }, null, 2), { exclusive: true });
-    await changeExport(directory, manifest.exportId, { status: "completed", path: projectPath(directory, `productionExports/${manifest.exportId}/movie.mp4`), actualDuration: info.videoDuration ?? info.duration, outputHash });
+    await writeAtomic(join(folder, "outputManifest.json"), JSON.stringify({ ...manifest, output: { path: `outputs/${manifest.exportId}/movie.mp4`, hash: outputHash, ...info } }, null, 2), { exclusive: true });
+    await changeExport(directory, manifest.exportId, { status: "completed", path: `outputs/${manifest.exportId}/movie.mp4`, actualDuration: info.videoDuration ?? info.duration, outputHash });
     job.progress = 100;
   } catch (cause) {
     const error = job.controller.signal.aborted ? "导出已停止；部分文件保留，原素材不受影响" : cause instanceof Error ? cause.message : String(cause);

@@ -283,7 +283,7 @@ function rowFromProvider(provider: MediaProvider): MediaChannelRow {
     revision: provider.revision,
     loadError: provider.loadError ?? "",
     label: provider.label,
-    protocol: config.protocol === "apimart" || config.protocol === "minimax" ? config.protocol : "openai",
+    protocol: config.protocol === "apimart" || config.protocol === "minimax" || config.protocol === "muse" ? config.protocol : "openai",
     apiUrl: stringOf(config.apiUrl),
     apiKey: "",
     hasApiKey: config.hasApiKey === true,

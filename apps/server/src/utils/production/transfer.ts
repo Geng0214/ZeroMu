@@ -1,4 +1,4 @@
-import { projectCanvasFolder, projectPath } from "@/utils/workspace/projectLayout";
+import { canvasDisplayName, projectCanvasFolder, projectPath } from "@/utils/workspace/projectLayout";
 import { createHash } from "node:crypto";
 import { basename, extname, join } from "node:path";
 import { mkdir, withFileAccess, writeAtomic } from "@toonflow/file";
@@ -148,7 +148,7 @@ export async function transferResult(directory: string, rawSource: unknown, rawT
     if (target.kind === "canvas") {
       await appendCanvas(directory, receipt);
       const project = await readProject(directory);
-      if (project && !project.canvases.some(canvas => canvas.canvasId === receipt.canvasId)) await updateProject(directory, project.revision, { type: "registerCanvas", canvasId: receipt.canvasId!, name: basename(receipt.canvasId!, ".json") });
+      if (project && !project.canvases.some(canvas => canvas.canvasId === receipt.canvasId)) await updateProject(directory, project.revision, { type: "registerCanvas", canvasId: receipt.canvasId!, name: canvasDisplayName(receipt.canvasId!) });
     } else {
       const project = await readProject(directory);
       if (!project) fail("请先建立制作记录并选择有效镜头", 404);

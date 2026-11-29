@@ -73,8 +73,8 @@ import { IconEdit, IconCheck, IconChevronDown, IconPlus, IconTrash, IconMenu2, I
 import { canvasDraftKey, clearCanvasDraft } from "@/lib/canvasDraft";
 import { trashCanvasFile, validateCanvas, validCanvasName } from "@/pages/canvasLibrary/canvasTransfer";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
-import { getCanvasAssetDirectories, isCanvasFile } from "@/pages/workspace/canvasFile";
-import { canvasFolder } from "@/lib/canvasStorage";
+import { getCanvasAssetDirectories, isCanvasFile, canvasContentName, canvasInfoName, isFolderCanvasId, canvasFolderOf, readCanvasInfo, writeCanvasInfo } from "@/pages/workspace/canvasFile";
+import { canvasLayout } from "@/lib/canvasStorage";
 import createNumberedCanvas from "@/pages/workspace/createCanvas";
 import canvasPreview from "@/pages/canvasLibrary/canvasPreview.vue";
 import type { CanvasDocument } from "@/pages/canvasLibrary/canvasTransfer";
@@ -351,21 +351,40 @@ async function createCanvasFile(directory: string, name?: string, signal?: Abort
   const files = useWorkspaceFiles(directory);
   const flow = { nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } };
   checkCanvasDirectory(directory, signal);
-  const folder = await canvasFolder(directory);
-  const id = `${folder ? folder + "/" : ""}${name}.json`;
+  const { folder, folderCanvas } = await canvasLayout(directory);
   const diskText = `${JSON.stringify({ toonflowCanvas: true, ...flow }, null, 2)}\n`;
+  if (folderCanvas) {
+    const id = `${folder}/${name}/${canvasContentName}`;
+    await files.mkdir(`${folder}/${name}`, signal);
+    try {
+      await files.write(id, diskText, true, signal);
+      await writeCanvasInfo(files, id, { nodeCount: 0, edgeCount: 0 });
+    } catch (error) {
+      await files.remove(`${folder}/${name}`, true).catch(() => {});
+      throw error;
+    }
+    return { id, name, flow, diskText };
+  }
+  const id = `${folder ? folder + "/" : ""}${name}.json`;
   await files.write(id, diskText, true, signal);
   return { id, name, flow, diskText };
 }
 
 async function listCanvases(directory: string): Promise<Canvas[]> {
   const files = useWorkspaceFiles(directory);
-  const { entries } = await files.list(await canvasFolder(directory));
-  const loaded = await Promise.all(entries.filter(entry => entry.type === "file" && /\.json$/i.test(entry.name)).map(async entry => {
-    if (!(await isCanvasFile(files, entry.path))) return null;
+  const { folder, folderCanvas } = await canvasLayout(directory);
+  const { entries } = await files.list(folder);
+  const loaded = await Promise.all(entries.map(async entry => {
+    if (folderCanvas && entry.type === "directory") {
+      const id = `${folder}/${entry.name}/${canvasContentName}`;
+      if (!await isCanvasFile(files, id)) return null;
+      return { id, name: entry.name };
+    }
+    if (entry.type !== "file" || !/\.json$/i.test(entry.name)) return null;
+    if (!await isCanvasFile(files, entry.path)) return null;
     return { id: entry.path, name: entry.name.slice(0, -5) };
   }));
-  return loaded.filter(canvas => canvas !== null).sort((left, right) => left.name.localeCompare(right.name, "zh-CN", { numeric: true }));
+  return loaded.filter((canvas): canvas is Canvas => canvas !== null).sort((left, right) => left.name.localeCompare(right.name, "zh-CN", { numeric: true }));
 }
 
 async function addCanvas(name?: string, signal?: AbortSignal): Promise<string> {
@@ -431,13 +450,22 @@ async function renameCanvasFile(id: string, name: string, directory: string, sig
   if (name === canvas.name) return;
   await props.flushSave(async () => {
     checkCanvasDirectory(directory, signal);
-    const target = id.replace(/[^/]+$/, `${name}.json`);
-    await useWorkspaceFiles(directory).rename(id, target);
+    // v4 文件夹画布重命名整个文件夹并同步信息文件；平铺画布改名 JSON 文件。
+    const folderRename = isFolderCanvasId(id);
+    const target = folderRename
+      ? `${canvasFolderOf(id).replace(/[^/]+$/, name)}/${canvasContentName}`
+      : id.replace(/[^/]+$/, `${name}.json`);
+    const files = useWorkspaceFiles(directory);
+    await files.rename(folderRename ? canvasFolderOf(id) : id, folderRename ? canvasFolderOf(target) : target);
     checkCanvasDirectory(directory);
     // 文件已改名时先更新保存路径，再响应取消，避免自动保存重新创建旧文件。
     if (activeCanvasId.value === id) activeCanvasId.value = target;
     if (newCanvasId.value === id) newCanvasId.value = target;
     if (editingId.value === id) editingId.value = target;
+    if (folderRename) {
+      const info = await readCanvasInfo(files, target).catch(() => null);
+      if (info) await files.writeJson(`${canvasFolderOf(target)}/${canvasInfoName}`, { ...info, canvasId: target, name, updatedAt: Date.now() });
+    }
     Object.assign(canvas, { id: target, name });
     canvases.value = [...canvases.value];
     signal?.throwIfAborted();

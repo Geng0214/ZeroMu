@@ -103,7 +103,6 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     Server: typeof import('./../components/settings/panels/mcp/server.vue')['default']
     Settings: typeof import('./../components/settings/index.vue')['default']
-    SettingsDialog: typeof import('./../components/agent/settingsDialog.vue')['default']
     SkillMenu: typeof import('./../components/agent/skillMenu.vue')['default']
     TaskCenter: typeof import('./../components/taskCenter.vue')['default']
     ToolMessage: typeof import('./../components/agent/toolMessage.vue')['default']

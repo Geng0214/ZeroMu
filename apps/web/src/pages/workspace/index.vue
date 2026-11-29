@@ -12,6 +12,7 @@
     <component :is="floatingAgent" v-if="floatingAgent" v-model="agentVisible" @resize="agentWidth = $event" />
     <settings v-model="settingsVisible" :initialPanel="settingsPanel" />
     <productionPanel />
+    <smartEditDock />
   </main>
 </template>
 
@@ -29,6 +30,7 @@ import canvasPanel from "./panels/canvas/canvasHost.vue";
 import { useTaskCenterStore } from "@/stores/taskCenter";
 import { useProductionStore, productionError } from "@/stores/production";
 import productionPanel from "./components/productionPanel.vue";
+import smartEditDock from "./components/smartEditDock.vue";
 
 const workspaceStore = useWorkspaceStore();
 const taskCenter = useTaskCenterStore();

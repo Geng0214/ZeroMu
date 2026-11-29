@@ -20,13 +20,23 @@ export interface WorkspaceFiles {
   mkdir(path: string): Promise<void>;
 }
 
-function getNodeDirectory(nodeId: string) {
+// v5：文件夹画布（id 形如 canvases/<名>/draftContent.json）的节点媒体放进画布文件夹，拷走画布即完整工程。
+export const canvasContentFile = "draftContent.json";
+
+function isFolderCanvasId(canvasId: string | undefined) {
+  return !!canvasId?.endsWith(`/${canvasContentFile}`);
+}
+
+export function nodeMediaDirectory(canvasId: string | undefined, nodeId: string) {
   if (!nodeId || /[\\/]/.test(nodeId) || nodeId === "." || nodeId === "..") throw new Error("节点 ID 不能作为文件夹名称");
+  if (isFolderCanvasId(canvasId)) return `${canvasId!.slice(0, -(canvasContentFile.length + 1))}/media/${nodeId}`;
   return `assets/${nodeId}`;
 }
 
-export async function nodeFileDirectory(files: Partial<Pick<WorkspaceFiles, "list">>, nodeId: string) {
-  const legacy = getNodeDirectory(nodeId);
+export async function nodeFileDirectory(files: Partial<Pick<WorkspaceFiles, "list">>, nodeId: string, canvasId?: string) {
+  // 文件夹画布在打开时已完成媒体迁移，直接使用画布内目录，不再探测旧位置。
+  if (isFolderCanvasId(canvasId)) return nodeMediaDirectory(canvasId, nodeId);
+  const legacy = nodeMediaDirectory(undefined, nodeId);
   const entries = files.list ? (await files.list()).entries : [];
   if (entries.some(item => item.type === "directory" && item.name === "assets")) {
     const assets = await files.list?.("assets");
@@ -38,22 +48,23 @@ export async function nodeFileDirectory(files: Partial<Pick<WorkspaceFiles, "lis
   return references?.entries.some(item => item.type === "directory" && item.name === nodeId) ? `references/nodes/${nodeId}` : legacy;
 }
 
-export async function uploadNodeFile(files: Pick<WorkspaceFiles, "mkdir" | "write"> & Partial<Pick<WorkspaceFiles, "list">>, nodeId: string, file: File) {
-  const directory = await nodeFileDirectory(files, nodeId);
-  const parts = directory.split("/");
+export async function uploadNodeFile(files: Pick<WorkspaceFiles, "mkdir" | "write"> & Partial<Pick<WorkspaceFiles, "list">>, nodeId: string, file: File, directory?: string) {
+  const target = directory ?? await nodeFileDirectory(files, nodeId);
+  const parts = target.split("/");
   for (const path of parts.map((_part, index) => parts.slice(0, index + 1).join("/"))) {
     await files.mkdir(path).catch((error: { response?: { data?: { data?: { code?: string } } } }) => {
       if (error.response?.data?.data?.code !== "EEXIST") throw error;
     });
   }
   const extension = file.name.match(/\.[a-zA-Z0-9]{1,10}$/)?.[0].toLowerCase() ?? "";
-  const path = `${directory}/${crypto.randomUUID()}${extension}`;
+  const path = `${target}/${crypto.randomUUID()}${extension}`;
   await files.write(path, file, true);
   return path;
 }
 
 export function useNodeFiles() {
   const createFiles = inject<(() => WorkspaceFiles) | undefined>("workspaceFiles", undefined);
+  const getCanvasContext = inject<(() => { id: string } | undefined) | undefined>("canvas", undefined);
   const retainNodeFiles = inject("retainNodeFiles", false);
 
   function getWorkspaceFiles() {
@@ -61,16 +72,21 @@ export function useNodeFiles() {
     return createFiles();
   }
 
-  function uploadFile(nodeId: string, file: File) {
+  // 同步最佳路径：文件夹画布确定返回画布内 media 目录；平铺画布返回 assets/<id>（与生成请求原行为一致）。
+  function nodeDirectory(nodeId: string) {
+    return nodeMediaDirectory(getCanvasContext?.()?.id, nodeId);
+  }
+
+  async function uploadFile(nodeId: string, file: File) {
     // ACT: 多步上传共用开始时的工作区，避免切换项目后写入另一目录。
-    return uploadNodeFile(getWorkspaceFiles(), nodeId, file);
+    return uploadNodeFile(getWorkspaceFiles(), nodeId, file, await nodeFileDirectory(getWorkspaceFiles(), nodeId, getCanvasContext?.()?.id));
   }
 
   async function removeNodeFiles(nodeId: string) {
     // ACT: 支持撤销的画布保留节点素材，不随节点删除物理文件。
     if (retainNodeFiles) return;
     const files = getWorkspaceFiles();
-    const directory = await nodeFileDirectory(files, nodeId);
+    const directory = await nodeFileDirectory(files, nodeId, getCanvasContext?.()?.id);
     await files.remove(directory, true).catch((error: { response?: { data?: { data?: { code?: string } } } }) => {
       if (error.response?.data?.data?.code !== "ENOENT") throw error;
     });
@@ -137,5 +153,5 @@ export function useNodeFiles() {
     return computed(() => info.value || (legacyUrl.value ? { originalUrl: legacyUrl.value, thumbnailUrl: toValue(file)?.mimeType.startsWith("image/") ? legacyUrl.value : "", width: 0, height: 0, bytes: legacyBytes.value, duration: 0, mimeType: toValue(file)?.mimeType || "", message: "" } : undefined));
   }
 
-  return { getWorkspaceFiles, uploadFile, removeNodeFiles, useFileUrl, useMediaPreview };
+  return { getWorkspaceFiles, nodeDirectory, nodeCanvasId: () => getCanvasContext?.()?.id, uploadFile, removeNodeFiles, useFileUrl, useMediaPreview };
 }

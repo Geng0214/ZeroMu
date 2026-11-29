@@ -14,9 +14,15 @@ export const agentPreferences = computed(() => {
   return {
     textProtocol: value.textProtocol === "openai-completions" || value.textProtocol === "openai-responses" ? value.textProtocol : "provider",
     streamResponses: value.streamResponses !== false,
-    autoGenerateMedia: value.autoGenerateMedia !== false,
+    // 默认不自动生成媒体；用户在设置里显式开启后才直接执行。
+    autoGenerateMedia: value.autoGenerateMedia === true,
   };
 });
+
+export function updateAgentPreferences(patch: Partial<typeof agentPreferences.value>) {
+  const current = settings.value.agentPreferences;
+  settings.value = { ...settings.value, agentPreferences: { ...(current && typeof current === "object" && !Array.isArray(current) ? current : {}), ...patch } };
+}
 // ACT: 页面在 loadSettings 完成后才挂载，加载标记仅保留在设置初始化与自动保存内部。
 let settingsReady = false;
 let saveQueue = Promise.resolve();

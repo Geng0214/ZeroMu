@@ -30,7 +30,7 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref } from "vue";
 import { getTransformForBounds, useVueFlow, type Node } from "@vue-flow/core";
 import { ElButton, ElDialog } from "element-plus";
-import { uploadNodeFile } from "@toonflow/nodes-scaffold/workspaceFiles";
+import { nodeFileDirectory, uploadNodeFile } from "@toonflow/nodes-scaffold/workspaceFiles";
 import { isNodeOutput } from "@toonflow/nodes-scaffold/values";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { productionError } from "@/stores/production";
@@ -39,6 +39,7 @@ import { imageTiles } from "../imageSplit";
 const props = defineProps<{
   nodeId: string;
   directory: string;
+  canvasId: string;
   nodeType: string;
   signal: AbortSignal;
   loadNodes: (types: string[]) => Promise<void>;
@@ -141,7 +142,7 @@ async function save() {
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("图片编码失败")), "image/png"));
       ensureSource();
       const id = crypto.randomUUID();
-      const path = await uploadNodeFile(files, id, new File([blob], `frame${index + 1}.png`, { type: "image/png" }));
+      const path = await uploadNodeFile(files, id, new File([blob], `frame${index + 1}.png`, { type: "image/png" }), await nodeFileDirectory(files, id, props.canvasId));
       paths.push(path);
       ensureSource();
       nodes.push({ id, type: props.nodeType, position: { x: origin.x + tile.column * 360, y: origin.y + tile.row * 320 }, data: {

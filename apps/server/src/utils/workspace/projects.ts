@@ -4,8 +4,8 @@ import { z } from "zod";
 import conf from "@/utils/conf";
 import { projectFileName, readProject } from "@/utils/production/format";
 import { projectSchema } from "@/utils/production/schema";
-import { projectCanvasFolder, projectLayoutVersion, projectPath } from "./projectLayout";
-import { isWithin } from "./files";
+import { canvasContentName, canvasDisplayName, projectCanvasFolder, projectLayoutVersion, projectPath } from "./projectLayout";
+import { isWithin, renameWorkspaceFile } from "./files";
 
 const workspaceFile = "zeromuWorkspace.json";
 // 删除项目改为移入工作空间内的回收目录，避免一次误点造成不可恢复的原件丢失。
@@ -33,21 +33,42 @@ async function readWorkspace(directory: string) {
   try { return workspaceSchema.parse(JSON.parse(await readFile(path, "utf8"))); }
   catch { fail("工作空间记录无法读取，原文件已保留", 422); }
 }
-async function canvasSummary(directory: string) {
+async function readCanvasHeader(path: string) {
+  const handle = await open(path, "r"), header = Buffer.alloc(512);
+  try { await handle.read(header, 0, 512, 0); } finally { await handle.close(); }
+  return /"toonflowCanvas"\s*:\s*true/.test(header.toString("utf8"));
+}
+
+// 统一列出画布内容文件：v4 文件夹画布 + 平铺 JSON（v3 遗留与制作工作室画布）。
+export async function listCanvasFiles(directory: string) {
   const folder = projectCanvasFolder(directory);
   const root = folder ? join(directory, folder) : directory;
   const entries = await readdir(root, { withFileTypes: true }).catch((cause: NodeJS.ErrnoException) => { if (cause.code === "ENOENT") return []; throw cause; });
-  let count = 0, updatedAt = 0;
-  const canvases: { canvasId: string; name: string }[] = [];
+  const canvases: { canvasId: string; name: string; updatedAt: number }[] = [];
   for (const entry of entries) {
+    if (entry.isDirectory()) {
+      if (!folder) continue;
+      const canvasId = `${folder}/${entry.name}/${canvasContentName}`;
+      const content = join(directory, canvasId);
+      if (!await readCanvasHeader(content).catch(() => false)) continue;
+      canvases.push({ canvasId, name: entry.name, updatedAt: (await lstat(content)).mtimeMs });
+      continue;
+    }
     if (!entry.isFile() || !/\.json$/i.test(entry.name)) continue;
-    const path = join(root, entry.name), handle = await open(path, "r"), header = Buffer.alloc(512);
-    try { await handle.read(header, 0, 512, 0); } finally { await handle.close(); }
-    if (!/"toonflowCanvas"\s*:\s*true/.test(header.toString("utf8"))) continue;
-    count++; updatedAt = Math.max(updatedAt, (await lstat(path)).mtimeMs);
-    canvases.push({ canvasId: `${folder ? folder + "/" : ""}${entry.name}`, name: entry.name.replace(/\.json$/i, "") });
+    const path = join(root, entry.name);
+    if (!await readCanvasHeader(path)) continue;
+    canvases.push({ canvasId: `${folder ? folder + "/" : ""}${entry.name}`, name: entry.name.replace(/\.json$/i, ""), updatedAt: (await lstat(path)).mtimeMs });
   }
-  return { count, updatedAt, canvases };
+  return canvases;
+}
+
+async function canvasSummary(directory: string) {
+  const canvases = await listCanvasFiles(directory);
+  return {
+    count: canvases.length,
+    updatedAt: canvases.reduce((total, canvas) => Math.max(total, canvas.updatedAt), 0),
+    canvases: canvases.map(({ canvasId, name }) => ({ canvasId, name })),
+  };
 }
 async function projectInfo(directory: string, name?: string) {
   const record = await readProject(directory);
@@ -128,23 +149,142 @@ export async function workspaceState(directory = conf.get("workspaceDirectory", 
   const current = active && result.find(item => directoryKey(item.directory) === directoryKey(active!.directory));
   return { workspace, projects: result, project: current ?? null, recoverableProjects: [] as typeof result, issues };
 }
+// v3 → v4：平铺画布 JSON 挪进同名文件夹并补 canvasInfo.json；有画布未搬完时保持 v3，下次再试。
+async function migrateCanvasFolders(directory: string) {
+  if (projectLayoutVersion(directory) !== 3) return;
+  const folder = projectCanvasFolder(directory);
+  const root = join(directory, folder);
+  const entries = await readdir(root, { withFileTypes: true }).catch((cause: NodeJS.ErrnoException) => { if (cause.code === "ENOENT") return []; throw cause; });
+  let remaining = 0, moved = 0;
+  for (const entry of entries) {
+    if (!entry.isFile() || !/\.json$/i.test(entry.name)) continue;
+    const source = join(root, entry.name);
+    if (!await readCanvasHeader(source)) continue;
+    const name = entry.name.replace(/\.json$/i, "");
+    const target = join(root, name);
+    if (await info(target)) { remaining++; continue; }
+    const content = await readFile(source, "utf8");
+    await mkdir(target);
+    let movedContent = false, movedInfo = false;
+    try {
+      await writeAtomic(join(target, canvasContentName), content, { exclusive: true });
+      movedContent = true;
+      await writeAtomic(join(target, "canvasInfo.json"), JSON.stringify({
+        toonflowCanvasInfo: true, schemaVersion: 1,
+        canvasId: `${folder ? `${folder}/` : ""}${name}/${canvasContentName}`,
+        name, createdAt: (await lstat(source)).mtimeMs, updatedAt: (await lstat(source)).mtimeMs,
+        nodeCount: (JSON.parse(content) as { nodes?: unknown[] }).nodes?.length ?? 0,
+        edgeCount: (JSON.parse(content) as { edges?: unknown[] }).edges?.length ?? 0,
+      }, null, 2), { exclusive: true });
+      movedInfo = true;
+      await rm(source);
+      moved++;
+    } catch (cause) {
+      if (movedInfo) await rm(join(target, "canvasInfo.json")).catch(error => console.warn("画布迁移回滚失败", error));
+      if (movedContent) await rm(join(target, canvasContentName)).catch(error => console.warn("画布迁移回滚失败", error));
+      await rm(target, { recursive: true }).catch(error => console.warn("画布迁移回滚失败", error));
+      throw cause;
+    }
+  }
+  if (!remaining && moved) {
+    await writeAtomic(join(directory, "data", "layout.json"), JSON.stringify({ zeromuProjectLayout: 5 }, null, 2));
+  }
+}
+// v5 媒体迁移排除的共享目录：参考素材库、素材库、制作传递副本，保持项目级。
+const sharedAssetDirectories = new Set(["studio", "library", "transfers"]);
+
+function collectOwnedAssetPaths(value: unknown): string[] {
+  const found = new Set<string>();
+  const pending = [value];
+  const visited = new Set<object>();
+  while (pending.length) {
+    const item = pending.pop();
+    if (typeof item === "string") {
+      const normalized = item.replaceAll("\\", "/");
+      if (/^assets\/.+/i.test(normalized) && !/^assets\/(?:studio|library|transfers)\//i.test(normalized)) found.add(normalized);
+    } else if (item && typeof item === "object" && !visited.has(item)) {
+      visited.add(item);
+      pending.push(...Object.values(item));
+    }
+  }
+  return [...found];
+}
+
+// v4 → v5：画布自有媒体（assets/<节点|generated>/…）搬进 canvases/<画布名>/media/ 并重写画布内引用；
+// 共享目录不动。全部画布处理完成后 layout 升 5；失败保持 4，下次打开重试（搬移与重写均幂等）。
+async function migrateCanvasMedia(directory: string) {
+  if (projectLayoutVersion(directory) !== 4) return;
+  const folder = projectCanvasFolder(directory);
+  const entries = await readdir(join(directory, folder), { withFileTypes: true }).catch((cause: NodeJS.ErrnoException) => { if (cause.code === "ENOENT") return []; throw cause; });
+  const moved = new Map<string, string>();
+  let rewritten = 0;
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const canvasDirectory = join(directory, folder, entry.name);
+    const contentPath = join(canvasDirectory, canvasContentName);
+    if (!await info(contentPath).then(value => value?.isFile()).catch(() => false)) continue;
+    let document: unknown;
+    try { document = JSON.parse(await readFile(contentPath, "utf8")); }
+    catch (cause) { throw Object.assign(new Error(`画布 ${entry.name} 无法解析，媒体迁移已暂停，请修复或从备份恢复该画布`), { cause }); }
+    const sources = collectOwnedAssetPaths(document);
+    if (!sources.length) continue;
+    const mediaRoot = `${folder}/${entry.name}/media`;
+    const replacements = new Map<string, string>();
+    for (const source of sources) {
+      const normalized = source.replaceAll("\\", "/");
+      const existing = moved.get(normalized);
+      if (existing) { replacements.set(source, existing); continue; }
+      const target = `${mediaRoot}/${normalized.slice("assets/".length)}`;
+      const sourcePath = join(directory, normalized);
+      const stat = await info(sourcePath).catch(() => null);
+      if (stat?.isFile() || stat?.isDirectory()) {
+        await mkdir(join(directory, target, ".."), { recursive: true });
+        await renameWorkspaceFile(sourcePath, join(directory, target));
+      }
+      moved.set(normalized, target);
+      replacements.set(source, target);
+    }
+    const updated = JSON.parse(JSON.stringify(document, (_key, value) => typeof value === "string" ? replacements.get(value) ?? value : value));
+    await writeAtomic(contentPath, `${JSON.stringify(updated, null, 2)}\n`);
+    rewritten++;
+  }
+  // 所有画布都处理干净才升 5；任一画布读取失败会抛出并保持 4，下次打开重试。
+  await writeAtomic(join(directory, "data", "layout.json"), JSON.stringify({ zeromuProjectLayout: 5 }, null, 2));
+  if (!moved.size) return;
+  // 文件级搬移后 assets/generated 可能已空；整目录搬移的来源已随 rename 消失。
+  for (const leftover of ["assets/generated", ...collectMovedSourceParents(moved)]) {
+    await rm(join(directory, leftover)).catch((cause: NodeJS.ErrnoException) => { if (cause.code !== "ENOENT" && cause.code !== "ENOTEMPTY") console.warn("媒体迁移清理失败", leftover, cause); });
+  }
+}
+
+function collectMovedSourceParents(moved: Map<string, string>): string[] {
+  const parents = new Set<string>();
+  for (const source of moved.keys()) {
+    const parts = source.split("/");
+    if (parts.length > 2) parents.add(parts.slice(0, 2).join("/"));
+  }
+  return [...parents];
+}
 // 新工作空间只创建 canvases、assets、data；旧格式保留原保存位置。
 async function ensureRootProject(root: string) {
   if (await info(join(root, projectPath(root, projectFileName)))) return;
+  const version = projectLayoutVersion(root);
   const folder = projectCanvasFolder(root);
-  const initialCanvasId = `${folder ? `${folder}/` : ""}无限画布1.json`;
+  const folderCanvas = version >= 4 && !!folder;
+  const initialCanvasId = folderCanvas ? `${folder}/无限画布1/${canvasContentName}` : `${folder ? `${folder}/` : ""}无限画布1.json`;
   const initialCanvas = join(root, initialCanvasId);
   // 同名文件可能是用户自己的内容；已存在就不再创建，否则独占写抛 EEXIST 会让整个选择流程失败。
   const existing = await canvasSummary(root);
   const canvasPath = existing.count || await info(initialCanvas) ? "" : initialCanvas;
-  const dataDirectory = join(root, projectLayoutVersion(root) === 3 ? "data" : "projectData");
+  const canvasDirectory = folderCanvas && canvasPath ? dirname(canvasPath) : "";
+  const dataDirectory = join(root, version >= 3 ? "data" : "projectData");
   const layoutPath = join(dataDirectory, "layout.json");
   const manifestPath = join(root, projectPath(root, projectFileName));
   const layoutExisted = await info(layoutPath);
   const record = projectSchema.parse({
     zeromuProject: true, schemaVersion: 1, projectId: crypto.randomUUID(), name: basename(root), revision: 0,
     createdAt: Date.now(), updatedAt: Date.now(),
-    canvases: canvasPath ? [{ canvasId: initialCanvasId, name: basename(canvasPath).replace(/\.json$/i, "") }] : existing.canvases,
+    canvases: canvasPath ? [{ canvasId: initialCanvasId, name: canvasDisplayName(initialCanvasId) }] : existing.canvases,
     sequences: [], shots: [], assets: [], assetVersions: [], candidates: [], adoptionHistory: [], directorBindings: [],
     directorShots: [], edits: [], exports: [], snapshots: [], storyboardDrafts: [],
   });
@@ -153,11 +293,18 @@ async function ensureRootProject(root: string) {
     await ensureFolder(dataDirectory);
     if (folder) await ensureFolder(join(root, folder));
     if (canvasPath) {
+      if (canvasDirectory) await ensureFolder(canvasDirectory);
       await writeAtomic(canvasPath, JSON.stringify({ toonflowCanvas: true, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }, null, 2), { exclusive: true });
       canvasCreated = true;
+      if (canvasDirectory) {
+        await writeAtomic(join(canvasDirectory, "canvasInfo.json"), JSON.stringify({
+          toonflowCanvasInfo: true, schemaVersion: 1, canvasId: initialCanvasId, name: "无限画布1",
+          createdAt: Date.now(), updatedAt: Date.now(), nodeCount: 0, edgeCount: 0,
+        }, null, 2), { exclusive: true });
+      }
     }
     if (!layoutExisted) {
-      await writeAtomic(layoutPath, JSON.stringify({ zeromuProjectLayout: 2 }, null, 2), { exclusive: true });
+      await writeAtomic(layoutPath, JSON.stringify({ zeromuProjectLayout: folderCanvas ? 5 : 2 }, null, 2), { exclusive: true });
       layoutCreated = true;
     }
     await writeAtomic(manifestPath, JSON.stringify(record, null, 2), { exclusive: true });
@@ -165,7 +312,7 @@ async function ensureRootProject(root: string) {
   } catch (cause) {
     if (manifestCreated) await rm(manifestPath).catch(error => console.warn("工作空间初始化回滚失败", error));
     if (layoutCreated) await rm(layoutPath).catch(error => console.warn("工作空间初始化回滚失败", error));
-    if (canvasCreated) await rm(canvasPath).catch(error => console.warn("工作空间初始化回滚失败", error));
+    if (canvasCreated) await rm(canvasDirectory || canvasPath, { recursive: !!canvasDirectory }).catch(error => console.warn("工作空间初始化回滚失败", error));
     throw cause;
   }
 }
@@ -178,16 +325,27 @@ export async function selectWorkspace(directory: string) {
     if (!await info(join(directory, projectPath(directory, workspaceFile)))) {
       if (!projectLayoutVersion(directory) && !(await canvasSummary(directory)).count && !await info(join(directory, projectFileName))) {
         for (const name of ["canvases", "assets", "data"]) await ensureFolder(join(directory, name));
-        await writeAtomic(join(directory, "data", "layout.json"), JSON.stringify({ zeromuProjectLayout: 3 }, null, 2), { exclusive: true });
+        await writeAtomic(join(directory, "data", "layout.json"), JSON.stringify({ zeromuProjectLayout: 5 }, null, 2), { exclusive: true });
       }
       await writeAtomic(join(directory, projectPath(directory, workspaceFile)), JSON.stringify({ zeromuWorkspace: true, schemaVersion: 1, workspaceId: crypto.randomUUID(), name: basename(directory), createdAt: Date.now() }, null, 2), { exclusive: true });
     }
     await readWorkspace(directory);
-    await ensureRootProject(await realpath(directory));
+    const root = await realpath(directory);
+    await migrateWorkspaceLayout(root);
+    await ensureRootProject(root);
     conf.set("workspaceDirectory", directory);
     return workspaceState(directory);
   });
 }
+// 打开项目时统一升级：v3 → v4 画布文件夹化，v4 → v5 媒体进画布文件夹。
+async function migrateWorkspaceLayout(directory: string) {
+  await migrateCanvasFolders(directory);
+  await migrateCanvasMedia(directory);
+}
+
 export async function openWorkspaceProject(directory: string) {
-  return projectInfo(await realpath(directory));
+  const root = await realpath(directory);
+  // 打开时升级到最新布局；此时编辑器尚未加载画布，重命名不会打断保存。
+  await migrateWorkspaceLayout(root);
+  return projectInfo(root);
 }

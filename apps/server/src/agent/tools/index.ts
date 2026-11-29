@@ -42,7 +42,8 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
     const costLabel = quote.kind === "estimated" ? `预估 ${quote.money.currency} ${quote.money.amount}；单价来源：${quote.rate.source}；更新于 ${new Date(quote.rate.updatedAt).toLocaleString()}，以渠道账单为准。` : `费用未知：${quote.reason}，以渠道账单为准。`;
     if (await currentProviderRevision(request.providerId) !== providerRevision) throw new Error("渠道或模型能力已改变，请重新查询模型列表。");
     const preferences = conf.get("settings", {}).agentPreferences as { autoGenerateMedia?: boolean } | undefined;
-    if (preferences?.autoGenerateMedia === false) {
+    // 默认不自动生成媒体；用户在设置里显式开启后才直接执行。
+    if (preferences?.autoGenerateMedia !== true) {
       if (!question) throw new Error("当前会话无法确认生成，请在画布中手动执行。");
       const { prompt, ...parameters } = request;
       const answer = await question.ask(source?.toolCallId ?? crypto.randomUUID(), {
@@ -157,7 +158,7 @@ export async function createAgentTools(cwd: string, canvas?: CanvasContext, ques
             const mediaNames = ["generateImage", "generateVideo", "generateAudio"];
             const operation = tool.name === "nodeTools" ? String((params as Record<string, unknown>).name ?? "").replace(/^node:/, "") : tool.name;
             const preferences = conf.get("settings", {}).agentPreferences as { autoGenerateMedia?: boolean } | undefined;
-            if (preferences?.autoGenerateMedia === false && tool.name === "nodeTools" && mediaNames.includes(operation)) {
+            if (preferences?.autoGenerateMedia !== true && tool.name === "nodeTools" && mediaNames.includes(operation)) {
               if (!question) throw new Error("当前会话无法确认生成，请在画布中手动执行。");
               const label = { generateImage: "图片", generateVideo: "视频", generateAudio: "音频" }[operation];
               const prompt = (params as Record<string, unknown>).prompt;

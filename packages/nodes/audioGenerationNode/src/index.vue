@@ -1,9 +1,8 @@
 <template>
   <nodeSkeleton class="mediaNode" v-bind="nodeProps" v-model:bottomVisible="node.selected"
-    :bottomWidth="720" :downloadUrl="previewUrl" :downloadName="outputFile?.url.split(/[\\/]/).at(-1)"
-    @fullscreen="enterFullscreen">
+    :bottomWidth="720">
     <input ref="fileInput" type="file" accept="audio/*" hidden aria-label="选择音频" :disabled="generating || deleting || uploading || mediaProcessing" @change="replaceOutput" />
-    <div ref="audioContent" class="audioContent nopan" :aria-busy="generating || uploading">
+    <div class="audioContent nopan" :aria-busy="generating || uploading">
       <audio v-if="previewUrl" ref="audio" class="audioPreview nodrag nowheel" :src="previewUrl" controls preload="metadata"
         aria-label="音频试听" @pointerdown.stop @mousedown.stop @dblclick.stop
         @loadedmetadata="audioFailed = false; updateNodeInternals()" @error="audioFailed = true" />
@@ -126,7 +125,6 @@ const uploading = ref(false);
 const mediaProcessing = ref(false);
 const fileInput = ref<HTMLInputElement>();
 const generationError = ref("");
-const audioContent = ref<HTMLDivElement>();
 let disposed = false;
 let generationController: AbortController | undefined;
 let generation: Promise<void> | undefined;
@@ -207,10 +205,6 @@ async function replaceOutput(event: Event) {
   }
 }
 
-async function enterFullscreen() {
-  try { await audioContent.value?.requestFullscreen(); }
-  catch (error) { showNodeError(error, "无法进入全屏"); }
-}
 async function startGeneration() {
   if (disposed || generating.value || deleting.value || uploading.value || mediaProcessing.value) throw new Error("音频处理中，请稍后重试");
   if (referenceHint.value) throw new Error(referenceHint.value);
@@ -222,7 +216,7 @@ async function startGeneration() {
   const workspace = files.getWorkspaceFiles();
   const input = {
     providerId: choice.providerId, modelId: choice.modelId, prompt: generationPrompt.value,
-    ...speechParameters.value, outputDirectory: `assets/${id}`,
+    ...speechParameters.value, outputDirectory: files.nodeDirectory(id),
   };
   const controller = new AbortController();
   generationController = controller;

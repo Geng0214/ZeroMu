@@ -1,12 +1,15 @@
 import { existsSync, readFileSync } from "@toonflow/file";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+
+// v4：一个画布一个文件夹，draftContent.json + canvasInfo.json + cover.webp。
+export const canvasContentName = "draftContent.json";
 
 export function projectLayoutVersion(directory: string) {
   const compactPath = join(directory, "data", "layout.json");
   if (existsSync(compactPath)) {
     const version = JSON.parse(readFileSync(compactPath, "utf8")).zeromuProjectLayout;
-    if (version !== 3) throw new Error("工作空间目录格式不受支持，请保留原文件并更新客户端");
-    return 3;
+    if (version !== 3 && version !== 4 && version !== 5) throw new Error("工作空间目录格式不受支持，请保留原文件并更新客户端");
+    return version;
   }
   const path = join(directory, "projectData", "layout.json");
   if (!existsSync(path)) return 0;
@@ -21,14 +24,21 @@ export function hasProjectLayout(directory: string) {
 }
 
 export function projectCanvasFolder(directory: string) {
-  return [1, 3].includes(projectLayoutVersion(directory)) ? "canvases" : "";
+  return [1, 3, 4, 5].includes(projectLayoutVersion(directory)) ? "canvases" : "";
+}
+
+// 画布内容文件路径转显示名：v4 文件夹画布取文件夹名，其余取文件名。
+export function canvasDisplayName(canvasId: string) {
+  return canvasId.endsWith(`/${canvasContentName}`)
+    ? canvasId.slice(0, -(canvasContentName.length + 1)).split("/").pop()!
+    : basename(canvasId, ".json");
 }
 
 // 旧格式保留原路径；新格式集中到 canvases、assets、data。
 export function projectPath(directory: string, path: string) {
   const version = projectLayoutVersion(directory);
   if (!version) return path;
-  if (version === 3) {
+  if (version >= 3) {
     const prefixes: Record<string, string> = {
       "zeromuWorkspace.json": "data/workspace.json",
       "zeromuProject.json": "data/project.json",

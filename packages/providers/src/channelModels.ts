@@ -1,8 +1,8 @@
 import type { MediaCapabilities } from "./mediaCapabilities";
 
 export type ChannelModelKind = "image" | "video" | "audio" | "text";
-export type ChannelProtocol = "openai" | "apimart" | "minimax";
-export const channelProtocolKinds: Record<ChannelProtocol, ChannelModelKind[]> = { openai: ["image", "video", "audio", "text"], apimart: ["image", "video"], minimax: ["video"] };
+export type ChannelProtocol = "openai" | "apimart" | "minimax" | "muse";
+export const channelProtocolKinds: Record<ChannelProtocol, ChannelModelKind[]> = { openai: ["image", "video", "audio", "text"], apimart: ["image", "video"], minimax: ["video"], muse: ["image", "video"] };
 
 export function isSiliconFlow(apiUrl: string) {
   try { return ["api.siliconflow.cn", "api.siliconflow.com"].includes(new URL(apiUrl).hostname.toLowerCase()); }

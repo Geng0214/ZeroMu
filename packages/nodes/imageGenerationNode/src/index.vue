@@ -1,15 +1,8 @@
 <template>
   <nodeSkeleton class="mediaNode"
     v-bind="nodeProps"
-    :topVisible="node.selected"
     v-model:bottomVisible="node.selected"
-    :downloadUrl="originalUrl"
-    :downloadName="outputFile?.url.split(/[\\/]/).at(-1)"
-    @fullscreen="previewVisible = true"
     :bottomWidth="720">
-    <template #topActions>
-      <span ref="imageToolbar" />
-    </template>
     <input ref="fileInput" type="file" accept="image/*" hidden aria-label="选择图片" :disabled="generating || deleting || uploading" @change="replaceOutput" />
     <div v-loading="generating || uploading" class="imageContent nopan" :aria-busy="generating || uploading">
       <img
@@ -101,7 +94,6 @@
       </nodeComposer>
     </template>
   </nodeSkeleton>
-  <imageEditing :src="originalUrl" :source="outputFile" :toolbarTarget="imageToolbar" :disabled="generating || deleting || uploading" @busy="editingBusy = $event" @editing="editingOpen = $event" />
   <el-image-viewer
     v-if="previewVisible && originalUrl"
     :urlList="[originalUrl]"
@@ -118,7 +110,6 @@ import { appendCameraPrompt, cameraControl, cameraSettingsSchema, readCameraSett
 import promptInput from "@toonflow/nodes-scaffold/promptInput";
 import referenceItem from "@toonflow/nodes-scaffold/referenceItem";
 import generationSettings from "./components/generationSettings.vue";
-import imageEditing from "./imageEditing/imageEditing.vue";
 import { buildInpaintRequest, useImageInpaint, type ImageInpaint } from "./imageEditing/imageInpaint";
 
 defineOptions({
@@ -137,9 +128,6 @@ const { id, node, nodeProps, nodeEvent, outputs, files, ai, updateNodeInternals 
 if (["图片素材", "图片生成"].includes(String(node.data.label))) node.data.label = "图片";
 type PromptModel = NonNullable<InstanceType<typeof promptInput>["$props"]["modelValue"]>;
 const data = computed(() => node.data as { prompt: string; promptModel: PromptModel; model: string; size: string; ratio: string; n: number; quality?: string; camera?: CameraSettings; inpaint?: ImageInpaint });
-const editingBusy = ref(false);
-const editingOpen = ref(false);
-const imageToolbar = ref<HTMLElement>();
 const generateInpaint = useImageInpaint(ai);
 data.value.n ??= 1;
 data.value.quality ??= "";
@@ -228,7 +216,7 @@ async function replaceOutput(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
-  if (!file || generating.value || deleting.value || uploading.value || editingBusy.value || editingOpen.value || disposed) return;
+  if (!file || generating.value || deleting.value || uploading.value || disposed) return;
   if (!file.type.startsWith("image/")) return void showNodeError("请选择图片文件", "图片替换失败");
   if (!file.size || file.size > 100 * 1024 * 1024) return void showNodeError("图片不能为空且不能超过 100 MB", "图片替换失败");
   uploading.value = true;
@@ -267,7 +255,6 @@ async function startGeneration() {
   if (generating.value) throw new Error("图片正在生成，请等待完成");
   if (uploading.value) throw new Error("图片正在替换，请等待完成");
   if (deleting.value) throw new Error("节点正在删除");
-  if (editingBusy.value || editingOpen.value) throw new Error("请先完成图片编辑并关闭编辑面板");
   if (referenceHint.value) throw new Error(referenceHint.value);
   if (!choice) throw new Error("请先选择图片模型");
   if (capabilityError.value) throw new Error(capabilityError.value);
@@ -283,7 +270,7 @@ async function startGeneration() {
     ratio: data.value.ratio || undefined,
     n: data.value.n,
     quality: data.value.quality || undefined,
-    outputDirectory: `assets/${id}`,
+    outputDirectory: files.nodeDirectory(id),
     images: imageReferences.value,
   };
   const inpaint: ImageInpaint | undefined = data.value.inpaint ? JSON.parse(JSON.stringify(data.value.inpaint)) : undefined;
@@ -308,12 +295,12 @@ async function startGeneration() {
   return { status: "generating" };
 }
 
-nodeEvent.on("canUnload", () => !generating.value && !uploading.value && !deleting.value && !editingBusy.value && !editingOpen.value);
+nodeEvent.on("canUnload", () => !generating.value && !uploading.value && !deleting.value);
 nodeEvent.on("save", (reason) => {
-  if (reason === "reload" && (generating.value || uploading.value || deleting.value || editingBusy.value || editingOpen.value)) throw new Error("图片处理中，请完成后再刷新节点");
+  if (reason === "reload" && (generating.value || uploading.value || deleting.value)) throw new Error("图片处理中，请完成后再刷新节点");
 });
 nodeEvent.on("delete", async () => {
-  if (uploading.value || editingBusy.value || editingOpen.value) throw new Error("图片正在编辑，请完成后再删除节点");
+  if (uploading.value) throw new Error("图片正在处理，请完成后再删除节点");
   deleting.value = true;
   generationController?.abort();
   try {
@@ -341,7 +328,7 @@ nodeTools.register({
   }),
   async execute({ path, mimeType }, { signal }) {
     signal?.throwIfAborted();
-    if (disposed || uploading.value || generating.value || deleting.value || editingBusy.value || editingOpen.value) throw new Error("图片处理中，请稍后重试");
+    if (disposed || uploading.value || generating.value || deleting.value) throw new Error("图片处理中，请稍后重试");
     uploading.value = true;
     try {
       const content = await files.getWorkspaceFiles().read(path);

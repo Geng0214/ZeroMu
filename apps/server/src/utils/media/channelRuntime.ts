@@ -391,7 +391,7 @@ async function generateVideo(context: ChannelContext, source: object): Promise<M
 export async function runMediaChannel(kind: ChannelKind, context: ChannelContext, request: object, imageTransport?: MediaGenerationRequest["imageTransport"]): Promise<MediaAsset[]> {
   const protocol = text(context.config.protocol, "openai");
   if (protocol !== "openai") {
-    const provider: Provider | undefined = mediaProviders.find(item => item.id === ({ apimart: "apiMart", minimax: "meta" }[protocol]));
+    const provider: Provider | undefined = mediaProviders.find(item => item.id === ({ apimart: "apiMart", minimax: "meta", muse: "muse" }[protocol]));
     if (!provider) invalid("当前 API 格式尚未接入");
     const adapterContext = { ...context, config: { ...context.config, baseUrl: protocol === "apimart" ? channelUrl(channelBase(context), "/v1") : channelBase(context) } };
     if (kind === "image" && provider.generateImage) return provider.generateImage.call(adapterContext, request as ImageRequest);

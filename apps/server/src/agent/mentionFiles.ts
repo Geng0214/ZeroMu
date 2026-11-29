@@ -1,6 +1,5 @@
-import { open, opendir, readFile, stat } from "@toonflow/file";
-import { basename, join } from "node:path";
-import { projectCanvasFolder } from "@/utils/workspace/projectLayout";
+import { readFile, stat } from "@toonflow/file";
+import { basename } from "node:path";
 import u from "@/utils";
 import { createCanvasMention, mentionAssetType, mentionNodeOutputs, mentionRecord, queryMentionNodes,
   type MentionCanvasNode, type MentionQuery } from "./mentionSources";
@@ -48,24 +47,11 @@ async function readCanvas(directory: string, canvasId: string) {
 }
 
 export async function listMentionCanvases(directory: string, signal: AbortSignal) {
-  const folder = projectCanvasFolder(directory);
-  const entries = await opendir(join(directory, folder));
-  const canvases: { id: string; name: string }[] = [];
-  for await (const entry of entries) {
-    signal.throwIfAborted();
-    if (!entry.isFile() || !/\.json$/i.test(entry.name)) continue;
-    const id = `${folder ? `${folder}/` : ""}${entry.name}`;
-    const { path } = await u.workspaceFile.resolveWorkspacePath(directory, id);
-    const file = await open(path, "r");
-    try {
-      const header = Buffer.alloc(4096);
-      const { bytesRead } = await file.read(header, 0, header.length, 0);
-      if (/^\s*\{/.test(header.toString("utf8", 0, bytesRead)) && /"toonflowCanvas"\s*:\s*true\s*[,}]/.test(header.toString("utf8", 0, bytesRead))) {
-        canvases.push({ id, name: entry.name.slice(0, -5) });
-      }
-    } finally { await file.close(); }
-  }
-  return canvases.sort((left, right) => left.name.localeCompare(right.name, "zh-CN", { numeric: true }));
+  const canvases = await u.workspaceProjects.listCanvasFiles(directory);
+  signal.throwIfAborted();
+  return canvases
+    .map(({ canvasId, name }) => ({ id: canvasId, name }))
+    .sort((left, right) => left.name.localeCompare(right.name, "zh-CN", { numeric: true }));
 }
 
 export async function queryStoredMentionNodes(directory: string, canvasId: string, options: MentionQuery) {
