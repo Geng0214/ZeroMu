@@ -11,7 +11,7 @@
             <span>{{ data.kind }}</span>
             <strong>{{ data.label }}</strong>
             <p v-if="data.text">{{ data.text }}</p>
-            <a v-if="data.media" :href="`#sharedMedia${data.media.id}`" class="nopan">查看素材</a>
+            <a v-if="data.media" :href="`#sharedMedia${data.media.id}`" class="nopan">{{ data.media.generated ? "查看 AI 生成素材" : "查看素材" }}</a>
             <handle type="source" :position="Position.Right" :connectable="false" />
           </article>
         </template>
@@ -19,9 +19,9 @@
     </div>
     <div v-if="media.length" class="shareMedia">
       <figure v-for="item in media" :id="`sharedMedia${item.media.id}`" :key="item.media.id">
-        <img v-if="item.media.mime.startsWith('image/')" :src="assetUrl(item.media.id)" :alt="item.label" loading="lazy" />
-        <video v-else :src="assetUrl(item.media.id)" controls playsinline preload="metadata" />
-        <figcaption>{{ item.label }}<span v-if="item.media.generated"> · AI 生成</span></figcaption>
+        <mediaPreview :src="assetUrl(item.media.id)" :mime="item.media.mime" :label="item.label"
+          :assetId="item.media.id" :generated="item.media.generated" />
+        <figcaption>{{ item.label }}</figcaption>
       </figure>
     </div>
   </section>
@@ -30,6 +30,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { Handle, Position, VueFlow } from "@vue-flow/core";
+import mediaPreview from "./mediaPreview.vue";
 import type { ShareSnapshot } from "./shareSnapshot";
 
 const props = defineProps<{ snapshot: ShareSnapshot; shareToken?: string }>();
@@ -78,7 +79,6 @@ function assetUrl(id: string) {
       background: #fcfdf9;
       border: 1px solid #c9dad3;
       border-radius: 8px;
-      img, video { display: block; width: 100%; max-height: 420px; object-fit: contain; background: #eaf0eb; }
       figcaption { padding-top: 5px; overflow-wrap: anywhere; }
     }
   }

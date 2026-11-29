@@ -49,7 +49,7 @@ export function projectShareSnapshot(project: ProjectView, selection: ShareSelec
       label,
       kind,
       text: options.text && node.type === "remote-textNode" ? canvasText(node).slice(0, 30_000) : undefined,
-      media: media ? { id: media.id, mime: media.mime, generated: project.jobs.some(job => job.assetId === media.id) } : undefined,
+      media: media ? { id: media.id, mime: media.mime, generated: media.generated } : undefined,
     }];
   });
   const edges = project.canvas.edges.filter(edge => items.has(edge.source) && items.has(edge.target))

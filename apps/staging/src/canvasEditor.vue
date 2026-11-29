@@ -48,6 +48,7 @@
               <button class="nodeBody" type="button" @click="openNode(entry.id)">
                 <span class="nodeKind">{{ entry.data.kind }}</span>
                 <strong>{{ entry.data.label }}</strong>
+                <span v-if="entry.data.asset?.generated" class="nodeKind">AI 生成</span>
                 <img v-if="entry.data.asset?.mime.startsWith('image/')" :src="assetUrl(entry.data.asset.id)" alt="" draggable="false" />
                 <span v-else-if="entry.data.asset" class="nodeExcerpt">{{ fileName(entry.data.asset.path) }}</span>
                 <span v-else-if="entry.data.excerpt" class="nodeExcerpt">{{ entry.data.excerpt }}</span>
@@ -90,8 +91,8 @@
                 <input type="file" :accept="selectedMediaKind === 'image' ? 'image/png,image/jpeg,image/webp' : 'video/mp4,video/webm'"
                   :disabled="uploading" @change="uploadMedia" />
               </label>
-              <img v-if="selectedAsset && selectedMediaKind === 'image'" :src="assetUrl(selectedAsset.id)" :alt="fileName(selectedAsset.path)" />
-              <video v-else-if="selectedAsset" :src="assetUrl(selectedAsset.id)" controls playsinline preload="metadata" />
+              <mediaPreview v-if="selectedAsset" :src="assetUrl(selectedAsset.id)" :mime="selectedAsset.mime"
+                :assetId="selectedAsset.id" :label="nodeLabel(selectedNode)" :generated="selectedAsset.generated" />
             </div>
             <label v-if="connectableNodes.length">
               连接到
@@ -140,6 +141,7 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
 import { Handle, Position, useVueFlow, VueFlow } from "@vue-flow/core";
 import type { Connection, EdgeMouseEvent, Node, NodeDragEvent, NodeMouseEvent } from "@vue-flow/core";
+import mediaPreview from "./mediaPreview.vue";
 import { activeJobStates, bindNodeAsset, canvasAsset, canvasText, coreNodes, coreType, generationEstimate, generationLabels,
   linkedText, maxUploadBytes, nodeMediaKind, normalNodeData, quotaUsd } from "./pilotCanvas";
 import type { CanvasNode, CanvasView, CoreNode, JobRequest, ProjectUpdate, ProjectView } from "./pilotCanvas";
@@ -579,7 +581,7 @@ onUnmounted(() => {
     label, .mediaFields { display: grid; gap: 5px; min-width: 0; }
     .generationControls { display: grid; gap: 7px; padding-top: 9px; border-top: 1px solid var(--line); font-size: .86rem; }
     textarea { resize: vertical; }
-    img, video { display: block; width: min(100%, 520px); max-height: 260px; object-fit: contain; background: #eaf0eb; }
+    .mediaFields { --mediaPreviewHeight: 260px; }
   }
   .editorError { padding: 8px 12px; background: #ffefce; color: #663916; }
 }

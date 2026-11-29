@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { mkdir, stat } from "@toonflow/file";
 import { z } from "zod";
 import { canvasSchema, maxUploadBytes, mediaType, nodeMediaKind, normalNodeData, normalizeAssetPath, position } from "./pilotCanvas";
-import type { CanvasDocument, ProjectView } from "./pilotCanvas";
+import type { CanvasDocument, CanvasAsset, ProjectView } from "./pilotCanvas";
 import { agnesReady } from "./agnes";
 import { createAccounts } from "./accounts";
 import { createGeneration, generationRequest, reviewRequest } from "./generation";
@@ -15,6 +15,7 @@ import { createShareModeration, shareReportInput, shareReviewInput } from "./sha
 import { createOperations } from "./operations";
 import { initializeProjectLifecycle } from "../ops/projectData";
 import { createProjectLifecycle } from "./projectLifecycle";
+import { carriesGeneratedPngLabel } from "./pngLabels";
 
 const port = Number(process.env.PORT ?? 5181);
 const origin = new URL(process.env.ZEROMU_STAGING_ORIGIN ?? process.env.RENDER_EXTERNAL_URL ?? `http://127.0.0.1:${port}`);
@@ -36,6 +37,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, canvas TEXT NOT NULL, created INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS assets (id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id), path TEXT NOT NULL, mime TEXT NOT NULL, bytes BLOB NOT NULL);
+  CREATE TABLE IF NOT EXISTS assetDeclarations (asset TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE);
   CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id), kind TEXT NOT NULL, state TEXT NOT NULL, prompt TEXT NOT NULL,
     message TEXT, assetId TEXT REFERENCES assets(id), providerId TEXT, created INTEGER NOT NULL, UNIQUE(project, kind)
@@ -57,12 +59,26 @@ type StoredProject = Pick<ProjectView, "id" | "name" | "revision"> & { canvas: s
 const ownedProject = db.query<StoredProject, [string, string]>(
   "SELECT id, name, revision, canvas, ownerId FROM projects WHERE id = ? AND ownerId = ? AND deletedAt IS NULL",
 );
-const projectAssets = db.query<ProjectView["assets"][number], [string]>("SELECT id, path, mime FROM assets WHERE project = ? ORDER BY rowid");
+const projectAssets = db.query<Omit<CanvasAsset, "generated"> & { declared: number }, [string]>(`
+  SELECT assets.id, path, mime, assetDeclarations.asset IS NOT NULL AS declared
+  FROM assets LEFT JOIN assetDeclarations ON assetDeclarations.asset = assets.id WHERE project = ? ORDER BY assets.rowid
+`);
+const insertAsset = db.query("INSERT INTO assets VALUES (?, ?, ?, ?, ?)");
+const declareAsset = db.query("INSERT INTO assetDeclarations VALUES (?)");
+
+function saveAsset(id: string, project: string, path: string, mime: string, bytes: Uint8Array): CanvasAsset {
+  const generated = mime === "image/png" && carriesGeneratedPngLabel(bytes);
+  insertAsset.run(id, project, path, mime, bytes);
+  if (generated) declareAsset.run(id);
+  return { id, path, mime, generated };
+}
 
 function projectView(project: StoredProject): ProjectView {
   const { id, name, revision } = project;
   const { nodes, edges, viewport } = JSON.parse(project.canvas) as CanvasDocument;
-  const assets = projectAssets.all(id);
+  const jobs = generation.list(id);
+  const generatedAssets = new Set(jobs.map(job => job.assetId));
+  const assets = projectAssets.all(id).map(({ declared, ...asset }) => ({ ...asset, generated: Boolean(declared) || generatedAssets.has(asset.id) }));
   const byPath = new Map(assets.map(asset => [normalizeAssetPath(asset.path), asset]));
   for (const node of nodes) {
     if (node.type !== "remote-textNode") continue;
@@ -75,8 +91,7 @@ function projectView(project: StoredProject): ProjectView {
   }
   return {
     id, name, revision, canvas: { toonflowCanvas: true, nodes, edges, viewport },
-    assets,
-    jobs: generation.list(id), quota: generation.quota(project.ownerId),
+    assets, jobs, quota: generation.quota(project.ownerId),
   };
 }
 
@@ -185,7 +200,7 @@ app.post("/api/projects", express.json({ limit: "30mb", inflate: false }), (req,
     if (limit) return limit;
     db.query("INSERT INTO projects (id, name, canvas, created, ownerId) VALUES (?, ?, ?, ?, ?)").run(id, name, JSON.stringify(canvas), Date.now(), accountId);
     for (const asset of assets) {
-      db.query("INSERT INTO assets VALUES (?, ?, ?, ?, ?)").run(crypto.randomUUID(), id, asset.path, asset.mime ?? "application/octet-stream", asset.bytes);
+      saveAsset(crypto.randomUUID(), id, asset.path, asset.mime ?? "application/octet-stream", asset.bytes);
     }
   })();
   if (blocked) return res.status(409).json({ message: blocked });
@@ -312,9 +327,7 @@ app.post("/api/projects/:id/assets", (req, res, next) => {
     const usage = db.query<{ bytes: number; count: number }, [string]>("SELECT COALESCE(SUM(length(bytes)), 0) AS bytes, COUNT(*) AS count FROM assets WHERE project = ?").get(projectId)!;
     if (usage.count >= 200 || usage.bytes + req.body.length > 100 * 1024 * 1024) return;
     const id = crypto.randomUUID();
-    const path = `uploads/${id}/${name.data}`;
-    db.query("INSERT INTO assets VALUES (?, ?, ?, ?, ?)").run(id, projectId, path, mime, req.body);
-    return { id, path, mime };
+    return saveAsset(id, projectId, `uploads/${id}/${name.data}`, mime, req.body);
   })();
   if (!asset) return res.status(409).json({ message: "画布素材已达到 100 MB 或 200 份的上限" });
   res.status(201).json(asset);

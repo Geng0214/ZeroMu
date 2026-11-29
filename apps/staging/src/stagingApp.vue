@@ -112,15 +112,15 @@
             <p v-if="job.message">{{ job.message }}</p>
             <p v-if="job.chargeState === 'held'">预占 {{ quotaUsd(job.estimate) }}</p>
             <p v-if="job.chargeState === 'estimated'">额度按目录价计 {{ quotaUsd(job.estimate) }}，实际费用待核对。</p>
-            <img v-if="job.kind === 'image' && job.assetId" :src="assetUrl(job.assetId)" alt="已保存的生成图" loading="lazy" />
-            <video v-else-if="job.assetId" :src="assetUrl(job.assetId)" controls playsinline preload="none" />
+            <mediaPreview v-if="job.asset" :src="assetUrl(job.asset.id)" :mime="job.asset.mime" :assetId="job.asset.id"
+              :label="job.kind === 'image' ? '生成图' : '生成视频'" :generated="job.asset.generated" videoPreload="none" />
           </details>
         </section>
         <details v-if="mediaAssets.length" class="importedMedia">
           <summary>画布素材</summary>
           <figure v-for="asset in mediaAssets" :key="asset.id">
-            <img v-if="asset.mime.startsWith('image/')" :src="assetUrl(asset.id)" :alt="asset.path" loading="lazy" />
-            <video v-else :src="assetUrl(asset.id)" controls playsinline preload="none" />
+            <mediaPreview :src="assetUrl(asset.id)" :mime="asset.mime" :label="asset.path"
+              :assetId="asset.id" :generated="asset.generated" videoPreload="none" />
             <figcaption>{{ asset.path }}</figcaption>
           </figure>
         </details>
@@ -151,6 +151,7 @@ import canvasEditor from "./canvasEditor.vue";
 import jobReview from "./jobReview.vue";
 import sharePanel from "./sharePanel.vue";
 import shareReports from "./shareReports.vue";
+import mediaPreview from "./mediaPreview.vue";
 import { activeJobStates, canvasSchema, generationLabels, inspectCanvas, quotaUsd } from "./pilotCanvas";
 import type { CanvasDocument, GenerationQuota, JobRequest, JobReview, ProjectUpdate, ProjectView } from "./pilotCanvas";
 import type { ShareSelection, ShareView } from "./shareSnapshot";
@@ -179,7 +180,12 @@ const trashOpen = ref(false);
 const editor = ref<InstanceType<typeof canvasEditor>>();
 const importInput = ref<HTMLInputElement>();
 const pendingImport = ref<{ name: string; canvas: CanvasDocument; report: ReturnType<typeof inspectCanvas> }>();
-const jobHistory = computed(() => [...(project.value?.jobs ?? [])].reverse());
+const jobHistory = computed(() => {
+  const current = project.value;
+  if (!current) return [];
+  const assets = new Map(current.assets.map(asset => [asset.id, asset]));
+  return current.jobs.map(job => ({ ...job, asset: job.assetId ? assets.get(job.assetId) : undefined })).reverse();
+});
 const projectReport = computed(() => project.value && inspectCanvas(project.value.canvas, project.value.assets.map(asset => asset.path)));
 const mediaAssets = computed(() => project.value?.assets.filter(asset => (asset.mime.startsWith("image/") || asset.mime.startsWith("video/")) &&
   !project.value?.jobs.some(job => job.assetId === asset.id)) ?? []);
@@ -675,7 +681,7 @@ p, h1, h2, figure { margin: 0; }
         label, figcaption, p, li { font-size: .88rem; overflow-wrap: anywhere; }
         textarea { width: 100%; resize: vertical; }
         .taskItem { padding-top: 8px; border-top: 1px solid var(--line); }
-        img, video { display: block; width: 100%; max-height: 250px; object-fit: contain; background: #e9f1eb; }
+        --mediaPreviewHeight: 250px;
         figure { margin-top: 10px; }
       }
     }

@@ -48,12 +48,13 @@ export const generationLabels: Record<JobState, string> = {
   queued: "排队中", submitting: "正在提交", running: "生成中", saving: "保存中", complete: "已保存",
   failed: "生成失败", rejected: "请求被拒绝", cancelled: "任务已取消", unknown: "待核对",
 };
+export type CanvasAsset = { id: string; path: string; mime: string; generated: boolean };
 export type ProjectView = {
   id: string;
   name: string;
   revision: number;
   canvas: CanvasView;
-  assets: { id: string; path: string; mime: string }[];
+  assets: CanvasAsset[];
   jobs: JobView[];
   quota: GenerationQuota;
 };
@@ -102,7 +103,7 @@ export function canvasAsset(node: CanvasNode, assets: ProjectView["assets"]) {
     : typeof path === "string" && normalizeAssetPath(asset.path) === normalizeAssetPath(path)));
 }
 
-export function bindNodeAsset(node: CanvasNode, kind: JobKind, asset: ProjectView["assets"][number]) {
+export function bindNodeAsset(node: CanvasNode, kind: JobKind, asset: Pick<CanvasAsset, "id" | "path" | "mime">) {
   const data = normalNodeData(node.data);
   const outputs = normalNodeData(data.outputs);
   const output = normalNodeData(outputs[kind]);
