@@ -34,7 +34,7 @@ export async function submitJob(kind: JobKind, prompt: string, firstFrame?: stri
   const image = kind === "image";
   const { response, result } = await request(image ? "/v1/images/generations" : "/v1/videos", image
     ? { model: "agnes-image-2.5-flash", prompt, size: "1K", ratio: "16:9", extra_body: { response_format: "url" } }
-    : { model: videoModel, prompt, mode: "keyframe", first_frame: firstFrame, seconds: "5", size: "720P", aspect_ratio: "16:9" });
+    : { model: videoModel, prompt, mode: "keyframe", first_frame: firstFrame, seconds: "5", size: "720P" });
   if (response.ok) {
     if (image && result.data?.[0]?.url) return { url: result.data[0].url };
     if (!image && result.video_id && /^[a-z0-9_-]{1,200}$/i.test(result.video_id)) return { id: result.video_id };
