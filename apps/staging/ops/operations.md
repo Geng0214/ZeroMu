@@ -17,13 +17,13 @@ AI 任务表迁移完成后，至少回滚到支持新任务表的版本。排�
 
 ## 监控与账单
 
-站主在「生成额度与账单核对」中查看队列等待、待核对任务、结果取回异常、当日费用、保存失败和磁盘剩余空间。保存计数从服务本次启动开始。服务器上的健康检查用正式配置的 HTTPS 地址每五分钟请求一次。站外检查可以用相同的 `/health` 地址，并另行确认服务证书有效期。
+站主在「生成额度与账单核对」中查看队列等待、待核对任务、结果取回异常、当日费用、保存失败和磁盘剩余空间。保存计数从服务本次启动开始。服务器每五分钟检查 HTTPS 和证书有效期。距离到期不足 24 小时，检查服务会失败并在日志中记录到期时间。通过 `ZEROMU_TLS_MINIMUM_HOURS` 可调整这个阈值。
 
 目录价预占和 Agnes 实扣分别记录。预发布默认按 UTC 月份计算，每账号 1 美元、全站 5 美元。需要调整时，在服务器配置中设置 `ZEROMU_ACCOUNT_MONTHLY_MILLI_USD` 和 `ZEROMU_SITE_MONTHLY_MILLI_USD`。单位为千分之一美元。发生供应商故障或异常扣费时，站主可以暂停接收新任务，已保存作品仍可查看和编辑。记账金额为零时，仍需以供应商任务记录确认是否接单。
 
 ## 备份与恢复
 
-每日任务为 SQLite 创建包含画布、任务和素材的完整快照，备份保存在 `/var/lib/zeromu-staging/backups`，滚动保留 30 天。预发布备份与应用在同一实例，生产环境需要将备份复制到独立的受控存储，并做恢复演练。
+每日任务为 SQLite 创建包含画布、任务和素材的完整快照，备份保存在 `/var/lib/zeromu-staging/backups`，滚动保留 30 天。预发布还可手动生成独立于实例的 Windows 加密副本。生产环境仍需安排定期站外备份和跨机器恢复演练。
 
 ```sh
 sudo systemctl start zeromu-staging-backup.service
@@ -33,6 +33,16 @@ sudo -u zeromu /usr/local/bin/bun /opt/zeromu-releases/ops/backupDb.ts restore "
 ```
 
 恢复命令写入新文件，可在不同端口启动隔离实例验证。演练时移除独立进程的 Agnes 密钥，检查登录、画布、私有媒体和分享撤回。恢复旧快照时，仅保留能与当前数据库核对一致的分享版本。旧队列中可能已提交的任务移入「待核对」，恢复后需要重新登录。
+
+Windows 站外副本保存在当前用户的 `%LOCALAPPDATA%\ZeroMuStaging\offsite`，通过 SSH 接收内容并以 AES-256-GCM 加密。加密密钥由当前 Windows 用户的 DPAPI 保护。请从同一 Windows 用户会话执行验证或恢复。下载用的临时 SSH 密钥可在备份后清理。
+
+```powershell
+bun run --cwd apps/staging ops/offsiteBackup.ts capture $stageSshTarget $stageTemporaryIdentity $stageKnownHosts
+bun run --cwd apps/staging ops/offsiteBackup.ts verify $stageEncryptedArchive
+bun run --cwd apps/staging ops/offsiteBackup.ts restore $stageEncryptedArchive
+```
+
+该副本包含数据库和媒体，独立服务配置仍由运维方保存。Windows 还原会在受限目录产生一个可启动的 SQLite 文件，完成验收后可清理该演练文件。
 
 ## 切换正式域名和试用
 

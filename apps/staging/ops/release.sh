@@ -108,14 +108,26 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
-cat > /etc/systemd/system/zeromu-staging-health.service <<'UNIT'
+healthScript="$candidate/apps/staging/ops/checkHealth.ts"
+if [[ ! -f "$healthScript" ]]; then
+  healthScript="$previous/apps/staging/ops/checkHealth.ts"
+fi
+if [[ -f "$healthScript" ]]; then
+  install -m 0644 "$healthScript" "$opsRoot/checkHealth.ts"
+  healthCheck="$bun $opsRoot/checkHealth.ts"
+else
+  healthCheck='/usr/bin/curl --silent --show-error --fail --max-time 10 ${ZEROMU_STAGING_ORIGIN}/health'
+fi
+cat > /etc/systemd/system/zeromu-staging-health.service <<UNIT
 [Unit]
 Description=ZeroMu staging public HTTPS health
 [Service]
 Type=oneshot
+User=zeromu
 EnvironmentFile=/etc/zeromu-staging/server.env
 NoNewPrivileges=true
-ExecStart=/usr/bin/curl --silent --show-error --fail --max-time 10 ${ZEROMU_STAGING_ORIGIN}/health
+TimeoutStartSec=15
+ExecStart=$healthCheck
 UNIT
 cat > /etc/systemd/system/zeromu-staging-health.timer <<'UNIT'
 [Unit]
