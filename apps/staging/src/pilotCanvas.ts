@@ -140,11 +140,12 @@ export function inspectCanvas(canvas: CanvasView, paths: string[]) {
 
 export const maxUploadBytes = 24 * 1024 * 1024;
 
-export function mediaType(body: Buffer) {
+export function mediaType(body: Uint8Array) {
   if (body.length < 12) return;
-  if (body.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return "image/png";
+  const text = (start: number, end: number) => String.fromCharCode(...body.subarray(start, end));
+  if ([137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => body[index] === byte)) return "image/png";
   if (body[0] === 255 && body[1] === 216 && body[2] === 255) return "image/jpeg";
-  if (body.toString("ascii", 0, 4) === "RIFF" && body.toString("ascii", 8, 12) === "WEBP") return "image/webp";
-  if (body.toString("ascii", 4, 8) === "ftyp") return "video/mp4";
-  if (body.readUInt32BE(0) === 0x1a45dfa3 && body.subarray(0, 128).includes("webm")) return "video/webm";
+  if (text(0, 4) === "RIFF" && text(8, 12) === "WEBP") return "image/webp";
+  if (text(4, 8) === "ftyp") return "video/mp4";
+  if (text(0, 4) === "\x1a\x45\xdf\xa3" && text(0, 128).includes("webm")) return "video/webm";
 }

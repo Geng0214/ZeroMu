@@ -18,7 +18,7 @@
       <div class="saveState">
         <span role="status">{{ saveStatus }}</span>
         <button v-if="saveError && !conflict" class="secondary" :disabled="!name.trim()" type="button" @click="saveDraft">重试保存</button>
-        <button v-if="conflict" class="secondary" type="button" @click="reloadDraft">重新载入云端版本</button>
+        <button v-if="conflict" class="secondary" type="button" @click="reloadDraft">重新载入本地版本</button>
         <button v-if="saveError && dirty" class="secondary" type="button" @click="downloadDraft">下载当前修改</button>
       </div>
     </div>
@@ -87,7 +87,7 @@
                 </select>
               </label>
               <label>
-                {{ uploading ? "正在上传" : "上传文件" }}
+                {{ uploading ? "正在保存素材" : "添加本地素材" }}
                 <input type="file" :accept="selectedMediaKind === 'image' ? 'image/png,image/jpeg,image/webp' : 'video/mp4,video/webm'"
                   :disabled="uploading" @change="uploadMedia" />
               </label>
@@ -155,6 +155,8 @@ const props = defineProps<{
   reloadProject: (id: string) => Promise<ProjectView>;
   uploadAsset: (id: string, kind: MediaKind, file: File) => Promise<Asset>;
   agnesReady: boolean;
+  assetUrl: (id: string) => string;
+  exportDraft: (canvas: CanvasView, name: string) => Promise<void>;
   submitJob: (id: string, request: JobRequest) => Promise<void>;
   cancelJob: (id: string, job: string) => Promise<void>;
 }>();
@@ -184,7 +186,7 @@ const saveStatus = computed(() => {
   if (conflict.value) return "出现保存冲突";
   if (saveError.value) return "保存失败";
   if (dirty.value) return name.value.trim() ? "等待自动保存" : "请填写画布名称";
-  return "已保存";
+  return "已保存到本机";
 });
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let saveTask: Promise<void> | undefined;
@@ -216,7 +218,6 @@ const textField = computed(() => {
 });
 const connectableNodes = computed(() => canvas.value.nodes.filter(node => node.id !== selectedNodeId.value && coreType(node.type)));
 
-function assetUrl(id: string) { return `/api/assets/${encodeURIComponent(id)}`; }
 function fileName(path: string) { return path.split("/").at(-1) ?? path; }
 function outputKey(node: CanvasNode) { return nodeMediaKind(node.type) ?? "text"; }
 
@@ -397,7 +398,7 @@ async function uploadMedia(event: Event) {
   }
   uploading.value = true;
   try { attachAsset(id, kind, await props.uploadAsset(props.project.id, kind, file)); }
-  catch (error) { editError.value = error instanceof Error ? error.message : "上传失败，请重试"; }
+  catch (error) { editError.value = error instanceof Error ? error.message : "素材保存失败，请重试"; }
   finally { uploading.value = false; }
 }
 
@@ -473,7 +474,7 @@ async function cancelSelectedJob() {
 }
 
 async function reloadDraft() {
-  if (reloading.value || !window.confirm("载入云端版本会丢弃本页未保存的修改。继续吗？")) return;
+  if (reloading.value || !window.confirm("载入本地版本会丢弃本页未保存的修改。继续吗？")) return;
   const sequence = changed.value;
   reloading.value = true;
   try {
@@ -492,23 +493,27 @@ async function reloadDraft() {
     conflict.value = false;
     clearSelection();
   } catch (error) {
-    saveError.value = error instanceof Error ? error.message : "云端版本读取失败";
+    saveError.value = error instanceof Error ? error.message : "本地版本读取失败";
   } finally {
     resetting = false;
     reloading.value = false;
   }
 }
 
-function downloadDraft() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(canvas.value)], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "未保存的画布.json";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+async function downloadDraft() {
+  try { await props.exportDraft(canvas.value, name.value); }
+  catch (error) { editError.value = error instanceof Error ? error.message : "导出失败"; }
 }
 
-defineExpose({ hasUnsaved: () => dirty.value, hasPending: () => saving.value || uploading.value || starting.value || reloading.value });
+defineExpose({
+  hasUnsaved: () => dirty.value,
+  hasPending: () => saving.value || uploading.value || starting.value || reloading.value,
+  flush: async () => {
+    await saveDraft();
+    if (dirty.value && !saveError.value) await saveDraft();
+    return !dirty.value;
+  },
+});
 onUnmounted(() => {
   disposed = true;
   clearTimeout(saveTimer);
