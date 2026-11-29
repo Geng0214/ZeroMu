@@ -243,4 +243,4 @@ const handleError: ErrorRequestHandler = (cause, _req, res, _next) => {
   }
 };
 app.use(handleError);
-app.listen(port, secure ? "0.0.0.0" : "127.0.0.1", () => console.log(`零幕预发布已监听 ${port}`));
+app.listen(port, process.env.RENDER && secure ? "0.0.0.0" : "127.0.0.1", () => console.log(`零幕预发布已监听 ${port}`));
