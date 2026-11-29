@@ -45,6 +45,7 @@ export function purgeProjectContent(db: Database, id: string, deletedAt: number,
   if (tables.has("jobReviews")) {
     db.query("UPDATE jobReviews SET note = '' WHERE job IN (SELECT id FROM jobs WHERE project = ?)").run(id);
   }
+  if (tables.has("generationScreening")) db.query("DELETE FROM generationScreening WHERE job IN (SELECT id FROM jobs WHERE project = ?)").run(id);
   if (tables.has("shareReports")) db.query("DELETE FROM shareReports WHERE project = ?").run(id);
   if (tables.has("shareRestrictions")) db.query("DELETE FROM shareRestrictions WHERE project = ?").run(id);
   db.query("DELETE FROM assets WHERE project = ?").run(id);

@@ -35,9 +35,13 @@ compatible_data() {
     const needsTrash = migrated && Boolean(db.query("SELECT 1 FROM projects WHERE deletedAt IS NOT NULL LIMIT 1").get());
     const needsModeration = (hasTable("shareRestrictions") && db.query("SELECT 1 FROM shareRestrictions LIMIT 1").get()) ||
       (hasTable("shareReports") && db.query("SELECT 1 FROM shareReports LIMIT 1").get());
-    console.log((process.argv[1] === "yes" || !needsTrash) && (process.argv[2] === "yes" || !needsModeration));
+    const needsScreening = (hasTable("generationScreeningPolicy") && db.query("SELECT 1 FROM generationScreeningPolicy WHERE enabled = 1").get()) ||
+      (hasTable("generationScreening") && db.query("SELECT 1 FROM generationScreening LIMIT 1").get());
+    console.log((process.argv[1] === "yes" || !needsTrash) && (process.argv[2] === "yes" || !needsModeration) &&
+      (process.argv[3] === "yes" || !needsScreening));
   ' "$([[ -f "$root/apps/staging/src/projectLifecycle.ts" ]] && printf yes || printf no)" \
-    "$([[ -f "$root/apps/staging/src/shareModeration.ts" ]] && printf yes || printf no)")" || return 1
+    "$([[ -f "$root/apps/staging/src/shareModeration.ts" ]] && printf yes || printf no)" \
+    "$([[ -f "$root/apps/staging/src/generationScreening.ts" ]] && printf yes || printf no)")" || return 1
   [[ "$compatible" == true ]]
 }
 
@@ -53,7 +57,7 @@ if [[ "$previous" != "$candidate" ]]; then
   test "$(runuser -u ubuntu -- git -C "$candidate" rev-parse HEAD)" = "$release"
 fi
 if ! compatible_data "$candidate"; then
-  printf '目标版本无法安全处理数据库中的画布删除或分享举报记录。\n' >&2
+  printf '目标版本无法安全处理数据库中的画布删除、分享举报或生成审核记录。\n' >&2
   exit 1
 fi
 if [[ "$previous" != "$candidate" ]]; then
@@ -89,11 +93,12 @@ ready() {
   return 1
 }
 
-if [[ ! -f "$candidate/apps/staging/src/projectLifecycle.ts" || ! -f "$candidate/apps/staging/src/shareModeration.ts" ]]; then
+if [[ ! -f "$candidate/apps/staging/src/projectLifecycle.ts" || ! -f "$candidate/apps/staging/src/shareModeration.ts" ||
+  ! -f "$candidate/apps/staging/src/generationScreening.ts" ]]; then
   systemctl stop "$service"
   if ! compatible_data "$candidate"; then
     systemctl start "$service"
-    printf '发布期间出现画布删除或分享下架记录，仍运行当前兼容版本。\n' >&2
+    printf '发布期间出现新的处理限制，仍运行当前兼容版本。\n' >&2
     exit 1
   fi
 fi
@@ -102,7 +107,7 @@ systemctl daemon-reload
 if ! systemctl restart "$service" || ! ready; then
   systemctl stop "$service"
   if ! compatible_data "$previous"; then
-    printf '数据库需要支持现有删除和分享下架记录的版本，自动回滚已中止。\n' >&2
+    printf '数据库需要支持现有处置记录的版本，自动回滚已中止。\n' >&2
     exit 1
   fi
   switch_release "$previous"

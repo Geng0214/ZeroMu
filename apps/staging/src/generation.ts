@@ -2,6 +2,8 @@ import type { Database } from "bun:sqlite";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { agnesReady, downloadResult, queryVideo, submitJob } from "./agnes";
+import { createGenerationScreening } from "./generationScreening";
+import type { ScreeningDecision } from "./generationScreening";
 import { activeJobStates, bindNodeAsset, canvasAsset, generationEstimate, linkedText, nodeMediaKind } from "./pilotCanvas";
 import type { CanvasDocument, GenerationQuota, JobReview, JobState, JobView, ProjectView } from "./pilotCanvas";
 
@@ -71,6 +73,7 @@ function prepareTables(db: Database) {
 
 export function createGeneration(db: Database, origin: URL, paused: () => boolean) {
   prepareTables(db);
+  const screening = createGenerationScreening(db);
   const jobById = db.query<JobRow, [string]>("SELECT * FROM jobs WHERE id = ?");
   const resultUrl = db.query<{ url: string }, [string]>("SELECT url FROM jobResults WHERE job = ?");
   const frameMime = "assets.mime LIKE 'image/%'";
@@ -151,6 +154,10 @@ export function createGeneration(db: Database, origin: URL, paused: () => boolea
     const id = crypto.randomUUID();
     db.query(`INSERT INTO jobs (id,project,kind,state,prompt,created,nodeId,predecessor,sourceAssetId,estimate,chargeState,updated,nextRun)
       VALUES (?,?,?,'queued',?,?,?,?,?,?,'held',?,?)`).run(id, project.id, kind, prompt, now, nodeId ?? null, predecessor, source, estimate, now, now);
+    if (screening.enabled) {
+      screening.queue(id);
+      db.query("UPDATE jobs SET message = ? WHERE id = ?").run("等待人工审核生成请求", id);
+    }
     return { id };
   });
 
@@ -228,7 +235,8 @@ export function createGeneration(db: Database, origin: URL, paused: () => boolea
     }
     const token = job.sourceAssetId ? randomBytes(32).toString("hex") : null;
     const claim = db.query(`UPDATE jobs SET state = 'submitting', updated = ?, submitCount = submitCount + 1,
-      frameToken = ?, frameExpires = ? WHERE id = ? AND state = 'queued'`)
+      frameToken = ?, frameExpires = ? WHERE id = ? AND state = 'queued'
+      AND NOT EXISTS (SELECT 1 FROM generationScreening WHERE job = jobs.id AND stage <> 'running')`)
       .run(Date.now(), token, token ? Date.now() + frameLifetime : null, job.id);
     if (!claim.changes) return;
     try {
@@ -248,6 +256,48 @@ export function createGeneration(db: Database, origin: URL, paused: () => boolea
     }
   }
 
+  function publishResult(job: JobRow, mime: string, bytes: Uint8Array) {
+    const project = db.query<{ canvas: string }, [string]>("SELECT canvas FROM projects WHERE id = ?").get(job.project)!;
+    const canvas = JSON.parse(project.canvas) as CanvasDocument;
+    const asset = { id: crypto.randomUUID(), path: `generated/${job.id}.${mime.split("/")[1]}`, mime };
+    db.query("INSERT INTO assets VALUES (?, ?, ?, ?, ?)").run(asset.id, job.project, asset.path, asset.mime, bytes);
+    const node = canvas.nodes.find(item => item.id === job.nodeId);
+    if (node && nodeMediaKind(node.type) === job.kind) {
+      node.data = bindNodeAsset(node, job.kind, asset);
+      db.query("UPDATE projects SET canvas = ?, revision = revision + 1 WHERE id = ?").run(JSON.stringify(canvas), job.project);
+    }
+    db.query(`UPDATE jobs SET state = 'complete', message = ?, assetId = ?, updated = ?,
+      chargeState = CASE WHEN chargeState = 'held' THEN 'estimated' ELSE chargeState END WHERE id = ?`)
+      .run(job.nodeId && !node ? "目标节点已删除，结果已保存在画布素材中" : null, asset.id, Date.now(), job.id);
+  }
+
+  const decideScreening = db.transaction((id: string, reviewer: string, decision: ScreeningDecision): Outcome => {
+    const job = jobById.get(id);
+    if (!job || !db.query("SELECT 1 FROM projects WHERE id = ? AND deletedAt IS NULL").get(job.project)) {
+      return { status: 404, message: "找不到待审核的任务" };
+    }
+    const { stage, approved } = decision;
+    if (screening.stage(id) !== stage || job.state !== (stage === "input" ? "queued" : "saving")) {
+      return { status: 409, message: "任务已处理或状态已变化" };
+    }
+    if (stage === "input") {
+      if (approved) {
+        screening.approveInput(id);
+        move(job, "queued", null);
+      } else released(job, "rejected", "生成请求未通过人工审核");
+    } else if (approved) {
+      const result = screening.asset(id);
+      if (!result) throw new Error("待审核的结果缺失");
+      publishResult(job, result.mime, result.bytes);
+    } else {
+      db.query("DELETE FROM jobResults WHERE job = ?").run(id);
+      move(job, "failed", "生成结果未通过人工审核");
+    }
+    db.query("INSERT INTO jobReviews VALUES (?, ?, ?, ?, NULL, ?)")
+      .run(id, reviewer, `screening/${stage}/${approved ? "approved" : "rejected"}`, "", Date.now());
+    return { id };
+  });
+
   async function takeResult(job: JobRow) {
     const source = resultUrl.get(job.id);
     if (!source) {
@@ -257,18 +307,15 @@ export function createGeneration(db: Database, origin: URL, paused: () => boolea
     try {
       const { bytes, mime } = await downloadResult(source.url, job.kind);
       db.transaction(() => {
-        const project = db.query<{ canvas: string }, [string]>("SELECT canvas FROM projects WHERE id = ?").get(job.project)!;
-        const canvas = JSON.parse(project.canvas) as CanvasDocument;
-        const asset = { id: crypto.randomUUID(), path: `generated/${job.id}.${mime.split("/")[1]}`, mime };
-        db.query("INSERT INTO assets VALUES (?, ?, ?, ?, ?)").run(asset.id, job.project, asset.path, asset.mime, bytes);
-        const node = canvas.nodes.find(item => item.id === job.nodeId);
-        if (node && nodeMediaKind(node.type) === job.kind) {
-          node.data = bindNodeAsset(node, job.kind, asset);
-          db.query("UPDATE projects SET canvas = ?, revision = revision + 1 WHERE id = ?").run(JSON.stringify(canvas), job.project);
+        const stage = screening.stage(job.id);
+        if (!stage) {
+          publishResult(job, mime, bytes);
+        } else {
+          if (stage !== "running" || !screening.saveResult(job.id, mime, bytes)) throw new Error("生成审核状态已变化");
+          db.query(`UPDATE jobs SET message = ?, updated = ?,
+            chargeState = CASE WHEN chargeState = 'held' THEN 'estimated' ELSE chargeState END WHERE id = ?`)
+            .run("已生成并等待人工审核，审核通过后可查看", Date.now(), job.id);
         }
-        db.query(`UPDATE jobs SET state = 'complete', message = ?, assetId = ?, updated = ?,
-          chargeState = CASE WHEN chargeState = 'held' THEN 'estimated' ELSE chargeState END WHERE id = ?`)
-          .run(job.nodeId && !node ? "目标节点已删除，结果已保存在画布素材中" : null, asset.id, Date.now(), job.id);
       })();
     } catch {
       const retries = job.retries + 1;
@@ -309,11 +356,12 @@ export function createGeneration(db: Database, origin: URL, paused: () => boolea
     try {
       const job = db.query<JobRow, [number]>(`SELECT jobs.* FROM jobs JOIN projects ON projects.id = jobs.project
         WHERE jobs.state IN ('queued','running','saving') AND projects.deletedAt IS NULL
+          AND NOT EXISTS (SELECT 1 FROM generationScreening WHERE job = jobs.id AND stage <> 'running')
           AND nextRun <= ? ORDER BY nextRun, jobs.rowid LIMIT 1`).get(Date.now());
       if (job) await advance(job);
     } catch { console.error("预发布任务处理失败"); }
     finally { working = false; }
   }, 2_000);
   worker.unref();
-  return { list, quota, enqueue, cancel, frame, reviews, review };
+  return { list, quota, enqueue, cancel, frame, reviews, review, screening, decideScreening };
 }

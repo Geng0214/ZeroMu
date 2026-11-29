@@ -64,7 +64,15 @@ async function restore(source: string, target: string, currentPath?: string) {
         restrictions: db.query<ShareRestriction, []>("SELECT project, blocked, changedAt FROM shareRestrictions").all(),
         reports: db.query<StoredShareReport, []>("SELECT * FROM shareReports").all(),
       } : undefined;
-    return { knownShares, projects, moderation };
+    const denials = hasTable(db, "generationScreening") ? db.query<{
+      job: string; action: "screening/input/rejected" | "screening/output/rejected"; reviewer: string; recorded: number;
+      chargeState: string; confirmedAmount: number | null;
+    }, []>(`
+      SELECT jobReviews.job, action, reviewer, recorded, jobs.chargeState, jobs.confirmedAmount
+      FROM jobReviews JOIN jobs ON jobs.id = jobReviews.job
+      WHERE action IN ('screening/input/rejected', 'screening/output/rejected')
+    `).all() : [];
+    return { knownShares, projects, moderation, denials };
   })()) : undefined;
   await mkdir(dirname(target), { recursive: true, mode: 0o700 });
   await copyFile(source, target, constants.COPYFILE_EXCL);
@@ -79,6 +87,19 @@ async function restore(source: string, target: string, currentPath?: string) {
           // ACT: 旧快照可能落后于已发出的付费请求。恢复时，只有已持久化的原结果或任务编号可以继续读取。
           db.query("UPDATE jobs SET state = 'unknown', message = ? WHERE state IN ('queued', 'submitting')")
             .run("从备份恢复，请核对原任务再决定是否重提");
+        }
+        if (latest?.denials.length && hasTable(db, "generationScreening")) {
+          const pending = db.query("SELECT 1 FROM generationScreening WHERE job = ?");
+          for (const row of latest.denials) {
+            if (!pending.get(row.job)) continue;
+            const isInput = row.action === "screening/input/rejected";
+            db.query(`UPDATE jobs SET state = ?, message = ?, chargeState = ?, confirmedAmount = ?,
+              updated = ? WHERE id = ?`)
+              .run(isInput ? "rejected" : "failed", isInput ? "生成请求未通过人工审核" : "生成结果未通过人工审核",
+                row.chargeState, row.confirmedAmount, row.recorded, row.job);
+            db.query("DELETE FROM jobResults WHERE job = ?").run(row.job);
+            db.query("INSERT INTO jobReviews VALUES (?, ?, ?, '', NULL, ?)").run(row.job, row.reviewer, row.action, row.recorded);
+          }
         }
         if (hasTable(db, "canvasShares")) {
           const active = db.query<{ token: string; project: string; published: number }, []>("SELECT token, project, published FROM canvasShares").all();

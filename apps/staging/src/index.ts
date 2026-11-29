@@ -9,6 +9,7 @@ import type { CanvasDocument, CanvasAsset, ProjectView } from "./pilotCanvas";
 import { agnesReady } from "./agnes";
 import { createAccounts } from "./accounts";
 import { createGeneration, generationRequest, reviewRequest } from "./generation";
+import { screeningDecision } from "./generationScreening";
 import { shareSelection } from "./shareSnapshot";
 import { createShares } from "./shares";
 import { createShareModeration, shareReportInput, shareReviewInput } from "./shareModeration";
@@ -384,6 +385,27 @@ app.post("/api/projects/:id/jobs/:jobId/cancel", (req, res) => {
 app.get("/api/generationReview", (_req, res) => {
   if (!res.locals.account.canInvite) return res.sendStatus(404);
   res.json({ jobs: generation.reviews(), quota: generation.quota(res.locals.accountId) });
+});
+
+app.get("/api/generationScreening", (_req, res) => {
+  if (res.locals.accountId !== "owner") return res.sendStatus(404);
+  res.json(generation.screening.list());
+});
+
+app.get("/api/generationScreening/:id/asset", (req, res) => {
+  if (res.locals.accountId !== "owner") return res.sendStatus(404);
+  const asset = generation.screening.asset(req.params.id);
+  if (!asset) return res.sendStatus(404);
+  sendAsset(req, res, asset);
+});
+
+app.post("/api/generationScreening/:id", express.json({ limit: "1kb", inflate: false }), (req, res) => {
+  if (res.locals.accountId !== "owner") return res.sendStatus(404);
+  const input = screeningDecision.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ message: "审核决定无效" });
+  const result = generation.decideScreening(req.params.id, res.locals.accountId, input.data);
+  if ("status" in result) return res.status(result.status).json({ message: result.message });
+  res.json(generation.screening.list());
 });
 
 app.post("/api/generationReview/:id", express.json({ limit: "3kb" }), (req, res) => {

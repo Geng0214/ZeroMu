@@ -79,6 +79,7 @@
     </details>
     <jobReview v-if="account.canInvite" :load="loadReviews" :record="recordReview"
       :loadOperations="loadOperations" :setPaused="setGenerationPaused" />
+    <generationScreeningPanel v-if="account.canInvite" :load="loadScreening" :record="recordScreening" />
     <shareReports v-if="account.canInvite" :load="loadShareReports" :review="reviewShareReport" :release="releaseShareRestriction" />
     <sharePanel v-if="project" :key="project.id" :project="project" :hasDraft="!!(editor?.hasUnsaved() || editor?.hasPending())"
       :load="loadShare" :publish="publishShare" :revoke="revokeShare" />
@@ -139,7 +140,7 @@
     <details>
       <summary>画布与素材的数据说明</summary>
       <p>画布和素材默认仅账号内可见。发布分享时，持有链接的人可查看你选择公开的内容。画布移入回收站后，已有分享链接立即失效。</p>
-      <p>发起 AI 生成时，节点提示词和连到生成节点的文本会发送给 Agnes。图生视频还会向 Agnes 提供所选首帧的临时访问链接。</p>
+      <p>发起 AI 生成时，节点提示词和连到生成节点的文本会发送给 Agnes。图生视频还会向 Agnes 提供所选首帧的临时访问链接。开启人工审核后，站主可查看待审输入和结果。</p>
       <p>永久删除会清除预发布数据库中的画布内容和素材。站内备份滚动保留 30 天，已生成的站外加密备份由运维保管。站点会保留删除记录和用于核对账单的任务记录。</p>
     </details>
   </footer>
@@ -149,6 +150,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import canvasEditor from "./canvasEditor.vue";
 import jobReview from "./jobReview.vue";
+import generationScreeningPanel from "./generationScreeningPanel.vue";
 import sharePanel from "./sharePanel.vue";
 import shareReports from "./shareReports.vue";
 import mediaPreview from "./mediaPreview.vue";
@@ -156,6 +158,7 @@ import { activeJobStates, canvasSchema, generationLabels, inspectCanvas, quotaUs
 import type { CanvasDocument, GenerationQuota, JobRequest, JobReview, ProjectUpdate, ProjectView } from "./pilotCanvas";
 import type { ShareSelection, ShareView } from "./shareSnapshot";
 import type { OperationsSummary } from "./operations";
+import type { GenerationScreeningView, ScreeningDecision } from "./generationScreening";
 import type { ShareReportsView } from "./shareModeration";
 import type { TrashedProject } from "./projectLifecycle";
 
@@ -460,6 +463,14 @@ async function cancelJob(id: string, job: string) {
 }
 
 type ReviewList = { jobs: JobReview[]; quota: GenerationQuota };
+function loadScreening() {
+  return request<GenerationScreeningView>("/generationScreening");
+}
+
+function recordScreening(id: string, decision: ScreeningDecision) {
+  return request<GenerationScreeningView>(`/generationScreening/${id}`, decision);
+}
+
 function loadReviews() {
   return request<ReviewList>("/generationReview");
 }
