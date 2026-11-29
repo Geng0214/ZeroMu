@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const identifier = z.string().min(1).max(200);
-const position = z.object({ x: z.number(), y: z.number() });
+export const position = z.object({ x: z.number(), y: z.number() });
 export const canvasSchema = z.looseObject({
   toonflowCanvas: z.literal(true),
   nodes: z.array(z.looseObject({ id: identifier, type: z.string().optional(), position, data: z.unknown().optional() })).max(500),
@@ -27,6 +27,7 @@ export type JobView = { kind: JobKind; state: JobState; id: string; prompt: stri
 export type ProjectView = {
   id: string;
   name: string;
+  revision: number;
   canvas: Pick<CanvasDocument, "nodes" | "edges" | "viewport">;
   assets: { id: string; path: string; mime: string }[];
   jobs: JobView[];

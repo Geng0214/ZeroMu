@@ -2,29 +2,75 @@
   <header class="topBar">
     <span class="wordmark">零幕</span>
     <span>预发布工作台</span>
-    <button v-if="signedIn" class="quiet" type="button" @click="logout">退出登录</button>
+    <span v-if="account" class="accountName">{{ account.username }}</span>
+    <button v-if="account" class="quiet" :disabled="busy" type="button" @click="logout">退出登录</button>
   </header>
-  <main v-if="!signedIn" class="loginPage">
-    <form class="loginForm" @submit.prevent="login">
-      <h1>登录工作台</h1>
-      <label for="password">验收口令</label>
-      <input id="password" v-model="password" type="password" required autocomplete="current-password" />
-      <button :disabled="busy || !password" type="submit">登录</button>
+  <main v-if="!account" class="loginPage">
+    <section v-if="recoveryCode" class="loginForm">
+      <h1>保存恢复码</h1>
+      <p>请将恢复码保存在安全的地方。忘记密码时需要用它重设密码。</p>
+      <input :value="recoveryCode" readonly aria-label="恢复码" @focus="selectCode" />
+      <button type="button" @click="setMode('login')">已保存，去登录</button>
+    </section>
+    <form v-else class="loginForm" @submit.prevent="authenticate">
+      <h1>{{ authLabels[mode] }}</h1>
+      <label for="username">账号名</label>
+      <input id="username" v-model="username" required maxlength="32" autocomplete="username" autocapitalize="none" />
+      <template v-if="mode !== 'login'">
+        <label for="accessCode">{{ mode === "register" ? "邀请码" : "恢复码" }}</label>
+        <input id="accessCode" v-model.trim="accessCode" required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" />
+      </template>
+      <label for="password">{{ mode === "login" ? "密码" : "新密码" }}</label>
+      <input id="password" v-model="password" type="password" required minlength="12" maxlength="72"
+        :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" />
+      <p v-if="mode === 'register'" class="fieldHint">账号名使用 3–32 位英文字母、数字、点、下划线或连字符，以字母开头。</p>
+      <button :disabled="busy" type="submit">{{ authLabels[mode] }}</button>
       <p v-if="notice" role="alert">{{ notice }}</p>
+      <div class="authLinks">
+        <template v-if="mode === 'login'">
+          <button type="button" :disabled="busy" @click="setMode('register')">使用邀请码</button>
+          <button type="button" :disabled="busy" @click="setMode('recover')">忘记密码</button>
+        </template>
+        <button v-else type="button" :disabled="busy" @click="setMode('login')">返回登录</button>
+      </div>
     </form>
   </main>
   <main v-else class="workspace">
     <div class="projectHeader">
       <label class="projectPicker">
-        画布
-        <select :value="project?.id || ''" :disabled="busy || projects.length === 0" @change="openProject(($event.target as HTMLSelectElement).value)">
+        我的项目
+        <select :value="project?.id || ''" :disabled="busy || projects.length === 0" @change="openProject">
           <option value="" disabled>选择已导入的画布</option>
           <option v-for="item in projects" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select>
       </label>
-      <button :disabled="busy" type="button" @click="importInput?.click()">导入零幕画布</button>
+      <div class="projectActions">
+        <button :disabled="busy" type="button" @click="createCanvas">新建画布</button>
+        <button :disabled="busy" type="button" @click="importInput?.click()">导入零幕画布</button>
+      </div>
       <input ref="importInput" hidden type="file" accept=".json,application/json" @change="importCanvas" />
     </div>
+    <details v-if="account.canInvite || account.canGetRecoveryCode" class="accountTools">
+      <summary>账户管理</summary>
+      <div class="accountActions">
+        <button v-if="account.canInvite" :disabled="busy" type="button" @click="invite">生成邀请码</button>
+        <button v-if="account.canGetRecoveryCode" :disabled="busy" type="button" @click="issueRecoveryCode">生成恢复码</button>
+      </div>
+      <label v-if="inviteCode" class="codeField">
+        一次性邀请码，24 小时内有效
+        <input :value="inviteCode" readonly @focus="selectCode" />
+      </label>
+      <label v-if="recoveryCode" class="codeField">
+        请妥善保存恢复码，用于忘记密码时重设
+        <input :value="recoveryCode" readonly @focus="selectCode" />
+      </label>
+    </details>
+    <form v-if="project" class="saveBar" @submit.prevent="saveProject">
+      <label for="projectName">画布名称</label>
+      <input id="projectName" v-model="projectName" :disabled="busy" maxlength="120" required />
+      <button :disabled="busy || !dirty || !projectName.trim()" type="submit">保存画布</button>
+      <span role="status">{{ dirty ? "有未保存的修改" : "已保存" }}</span>
+    </form>
     <p v-if="notice" class="notice" role="alert">{{ notice }}</p>
     <div v-if="project" class="workArea">
       <section class="canvasArea" aria-label="导入的零幕画布">
@@ -32,13 +78,14 @@
           :key="project.id"
           :nodes="graphNodes"
           :edges="graphEdges"
-          :nodesDraggable="false"
+          :nodesDraggable="!busy"
           :nodesConnectable="false"
           :edgesUpdatable="false"
           :elementsSelectable="false"
           :fitViewOnInit="true"
           :minZoom="0.015"
           :maxZoom="2"
+          @nodeDragStop="moveNodes"
         />
       </section>
       <aside class="workflow">
@@ -70,8 +117,8 @@
       </aside>
     </div>
     <section v-else class="emptyCanvas">
-      <h1>导入一张零幕画布</h1>
-      <p>在桌面零幕的画布库选择「导出画布」，然后上传导出的 JSON。</p>
+      <h1>我的项目</h1>
+      <p>新建画布，或从桌面零幕的画布库导入已导出的 JSON。</p>
     </section>
   </main>
 </template>
@@ -79,15 +126,28 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { VueFlow } from "@vue-flow/core";
+import type { NodeDragEvent } from "@vue-flow/core";
 import type { JobKind, JobState, ProjectView } from "./pilotCanvas";
 
-const signedIn = ref(false);
+type AuthMode = "login" | "register" | "recover";
+type AccountView = { username: string; canInvite: boolean; canGetRecoveryCode: boolean };
+type Point = ProjectView["canvas"]["nodes"][number]["position"];
+const authLabels = { login: "登录工作台", register: "接受邀请并注册", recover: "重设密码" };
+const mode = ref<AuthMode>("login");
+const account = ref<AccountView>();
 const agnesReady = ref(false);
 const busy = ref(false);
 const notice = ref("");
 const password = ref("");
+const username = ref("");
+const accessCode = ref("");
+const recoveryCode = ref("");
+const inviteCode = ref("");
 const projects = ref<Pick<ProjectView, "id" | "name">[]>([]);
 const project = ref<ProjectView>();
+const projectName = ref("");
+const draftPositions = ref(new Map<string, Point>());
+const dirty = computed(() => Boolean(project.value && (projectName.value !== project.value.name || draftPositions.value.size)));
 const importInput = ref<HTMLInputElement>();
 const imagePrompt = ref("");
 const videoPrompt = ref("");
@@ -99,7 +159,7 @@ const stateLabels: Record<JobState, string> = {
 const graphNodes = computed(() => project.value?.canvas.nodes.map(node => {
   const data = node.data as { label?: unknown; title?: unknown } | undefined;
   const title = data?.label ?? data?.title;
-  return { id: node.id, position: node.position, data: { label: typeof title === "string" && title.trim() ? title : node.type ?? "节点" } };
+  return { id: node.id, position: draftPositions.value.get(node.id) ?? node.position, data: { label: typeof title === "string" && title.trim() ? title : node.type ?? "节点" } };
 }) ?? []);
 const graphEdges = computed(() => project.value?.canvas.edges.map(({ id, source, target }) => ({ id, source, target })) ?? []);
 const importedAssets = computed(() => project.value?.assets.filter(asset => asset.mime !== "application/octet-stream" && !project.value?.jobs.some(job => job.assetId === asset.id)) ?? []);
@@ -108,11 +168,24 @@ let refreshing = false;
 
 function assetUrl(id: string) { return `/api/assets/${encodeURIComponent(id)}`; }
 
-async function request<T>(path: string, body?: object): Promise<T> {
-  const response = await fetch(`/api${path}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
-  const result = await response.json();
+function clearWorkspace() {
+  account.value = undefined;
+  project.value = undefined;
+  projects.value = [];
+  agnesReady.value = false;
+  projectName.value = "";
+  draftPositions.value.clear();
+  imagePrompt.value = "";
+  videoPrompt.value = "";
+  recoveryCode.value = "";
+  inviteCode.value = "";
+}
+
+async function request<T>(path: string, body?: object, method = "POST"): Promise<T> {
+  const response = await fetch(`/api${path}`, body ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401) signedIn.value = false;
+    if (response.status === 401 && account.value) clearWorkspace();
     throw new Error(result.message || "请求未完成，请重试");
   }
   return result;
@@ -128,10 +201,10 @@ async function run(action: () => Promise<void>) {
 }
 
 async function loadProjects() {
-  const result = await request<{ projects: typeof projects.value; agnesReady: boolean }>("/projects");
+  const result = await request<{ projects: typeof projects.value; agnesReady: boolean; account: AccountView }>("/projects");
   projects.value = result.projects;
   agnesReady.value = result.agnesReady;
-  signedIn.value = true;
+  account.value = result.account;
   const selected = new URLSearchParams(location.search).get("canvas");
   const id = result.projects.find(item => item.id === selected)?.id ?? result.projects[0]?.id;
   if (id) showProject(await request<ProjectView>(`/projects/${id}`));
@@ -139,6 +212,8 @@ async function loadProjects() {
 
 function showProject(value: ProjectView) {
   project.value = value;
+  projectName.value = value.name;
+  draftPositions.value.clear();
   imagePrompt.value = imageJob.value?.prompt ?? "";
   videoPrompt.value = videoJob.value?.prompt ?? "";
   const url = new URL(location.href);
@@ -146,40 +221,118 @@ function showProject(value: ProjectView) {
   history.replaceState(null, "", url);
 }
 
-function login() {
+function setMode(value: AuthMode) {
+  mode.value = value;
+  accessCode.value = "";
+  password.value = "";
+  recoveryCode.value = "";
+  notice.value = "";
+}
+
+function selectCode(event: FocusEvent) {
+  (event.target as HTMLInputElement).select();
+}
+
+function authenticate() {
   return run(async () => {
-    await request("/login", { password: password.value });
+    const credentials = { username: username.value, password: password.value };
+    if (mode.value === "login") {
+      await request("/login", credentials);
+      password.value = "";
+      await loadProjects();
+      return;
+    }
+    const result = await request<{ recoveryCode: string }>(`/${mode.value}`, { ...credentials, code: accessCode.value });
     password.value = "";
-    await loadProjects();
+    accessCode.value = "";
+    recoveryCode.value = result.recoveryCode;
   });
 }
 
 function logout() {
+  if (!canLeave()) return;
   return run(async () => {
     await request("/logout", {});
-    project.value = undefined;
-    projects.value = [];
-    signedIn.value = false;
+    clearWorkspace();
+    setMode("login");
   });
 }
 
-function openProject(id: string) {
-  return run(async () => showProject(await request<ProjectView>(`/projects/${encodeURIComponent(id)}`)));
+function invite() {
+  return run(async () => {
+    const result = await request<{ code: string }>("/invitations", {});
+    inviteCode.value = result.code;
+  });
+}
+
+function issueRecoveryCode() {
+  return run(async () => {
+    const current = account.value;
+    if (!current) return;
+    const result = await request<{ recoveryCode: string }>("/recoveryCode", {});
+    current.canGetRecoveryCode = false;
+    recoveryCode.value = result.recoveryCode;
+  });
+}
+
+function canLeave() {
+  return !dirty.value || window.confirm("当前画布有未保存的修改，确定离开吗？");
+}
+
+async function openProject(event: Event) {
+  const select = event.target as HTMLSelectElement;
+  const id = select.value;
+  select.value = project.value?.id ?? "";
+  if (!canLeave()) return;
+  await run(async () => showProject(await request<ProjectView>(`/projects/${encodeURIComponent(id)}`)));
+}
+
+async function addProject(name: string, canvas: object) {
+  const value = await request<ProjectView>("/projects", { name, canvas });
+  projects.value.unshift({ id: value.id, name: value.name });
+  showProject(value);
+}
+
+function createCanvas() {
+  if (!canLeave()) return;
+  return run(() => addProject("未命名画布", { toonflowCanvas: true, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }));
 }
 
 function importCanvas(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
-  if (!file) return;
+  if (!file || !canLeave()) return;
   return run(async () => {
     if (file.size > 29 * 1024 * 1024) throw new Error("画布导出文件超过 29 MB，请先移除大素材");
     let canvas: object;
     try { canvas = JSON.parse(await file.text()); }
     catch { throw new Error("文件不是有效的 JSON"); }
-    const value = await request<ProjectView>("/projects", { name: file.name.replace(/\.json$/i, ""), canvas });
-    projects.value.unshift({ id: value.id, name: value.name });
-    showProject(value);
+    await addProject(file.name.replace(/\.json$/i, ""), canvas);
+  });
+}
+
+function moveNodes(event: NodeDragEvent) {
+  const current = project.value;
+  if (!current) return;
+  for (const node of event.nodes) {
+    const saved = current.canvas.nodes.find(item => item.id === node.id)?.position;
+    if (saved?.x === node.position.x && saved?.y === node.position.y) draftPositions.value.delete(node.id);
+    else draftPositions.value.set(node.id, { x: node.position.x, y: node.position.y });
+  }
+}
+
+function saveProject() {
+  return run(async () => {
+    const current = project.value;
+    if (!current) return;
+    const positions = current.canvas.nodes.map(node => ({ id: node.id, position: draftPositions.value.get(node.id) ?? node.position }));
+    const updated = await request<ProjectView>(`/projects/${current.id}`, { name: projectName.value, revision: current.revision, positions }, "PUT");
+    const item = projects.value.find(value => value.id === updated.id);
+    if (item) item.name = updated.name;
+    project.value = updated;
+    projectName.value = updated.name;
+    draftPositions.value.clear();
   });
 }
 
@@ -193,25 +346,33 @@ function generate(kind: JobKind) {
 
 async function refreshJobs() {
   const current = project.value;
-  if (busy.value || refreshing || !signedIn.value || !current?.jobs.some(job => ["queued", "submitting", "running"].includes(job.state))) return;
+  if (busy.value || refreshing || !account.value || !current?.jobs.some(job => ["queued", "submitting", "running"].includes(job.state))) return;
   refreshing = true;
   try {
     const next = await request<ProjectView>(`/projects/${current.id}`);
-    if (!busy.value && project.value === current) project.value = next;
+    if (!busy.value && project.value === current) project.value = { ...current, jobs: next.jobs, assets: next.assets };
     if (notice.value === "查询任务暂时失败，稍后会继续查询") notice.value = "";
   } catch {
-    notice.value = signedIn.value ? "查询任务暂时失败，稍后会继续查询" : "登录已过期，请重新登录";
+    notice.value = account.value ? "查询任务暂时失败，稍后会继续查询" : "登录已过期，请重新登录";
   } finally {
     refreshing = false;
   }
 }
 
+function warnUnsaved(event: BeforeUnloadEvent) {
+  if (dirty.value) event.preventDefault();
+}
+
 onMounted(async () => {
+  window.addEventListener("beforeunload", warnUnsaved);
   try { await loadProjects(); }
-  catch (error) { if (signedIn.value) notice.value = error instanceof Error ? error.message : "画布读取失败"; }
+  catch (error) { if (account.value) notice.value = error instanceof Error ? error.message : "画布读取失败"; }
   refreshTimer = setInterval(() => void refreshJobs(), 4_000);
 });
-onUnmounted(() => clearInterval(refreshTimer));
+onUnmounted(() => {
+  clearInterval(refreshTimer);
+  window.removeEventListener("beforeunload", warnUnsaved);
+});
 </script>
 
 <style>
@@ -260,7 +421,8 @@ p, h1, h2, figure { margin: 0; }
   color: #effaf7;
 
   .wordmark { font-weight: 750; font-size: 1.4rem; letter-spacing: .08em; }
-  .quiet { margin-left: auto; border-color: #79a19a; background: transparent; }
+  .accountName { margin-left: auto; }
+  .quiet { border-color: #79a19a; background: transparent; }
 }
 .loginPage {
   display: grid;
@@ -269,12 +431,21 @@ p, h1, h2, figure { margin: 0; }
   padding: 24px;
 
   .loginForm {
-    width: min(100%, 350px);
+    width: min(100%, 420px);
     background: var(--paper);
     padding: 30px;
     border: 1px solid var(--line);
     display: grid;
     gap: 12px;
+
+    .fieldHint, .authLinks { font-size: .88rem; }
+    .authLinks {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+
+      button { background: transparent; color: var(--primary); padding-inline: 0; text-decoration: underline; }
+    }
   }
 }
 .workspace {
@@ -295,7 +466,20 @@ p, h1, h2, figure { margin: 0; }
       flex: 0 1 360px;
       font-size: .88rem;
     }
+    .projectActions { display: flex; flex-wrap: wrap; gap: 8px; }
   }
+  .accountTools {
+    margin-top: 12px;
+    width: min(100%, 520px);
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+
+    summary { cursor: pointer; }
+    .accountActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .codeField { display: grid; gap: 4px; margin-top: 8px; }
+  }
+  .saveBar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .emptyCanvas { padding: clamp(28px, 8vw, 96px) 18px; text-align: center; }
   .workArea {
     display: grid;
