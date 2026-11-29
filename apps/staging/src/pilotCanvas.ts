@@ -33,8 +33,21 @@ export type CanvasNode = CanvasDocument["nodes"][number];
 export type CanvasView = Pick<CanvasDocument, "toonflowCanvas" | "nodes" | "edges" | "viewport">;
 export type ProjectUpdate = { name: string; revision: number; canvas: CanvasView };
 export type JobKind = "image" | "video";
-export type JobState = "queued" | "submitting" | "running" | "complete" | "failed" | "unknown";
-export type JobView = { kind: JobKind; state: JobState; id: string; prompt: string; message: string | null; assetId: string | null };
+export type JobState = "queued" | "submitting" | "running" | "saving" | "complete" | "failed" | "rejected" | "cancelled" | "unknown";
+export type JobView = {
+  kind: JobKind; state: JobState; id: string; nodeId: string | null; prompt: string; message: string | null;
+  assetId: string | null; estimate: number; created: number; providerRef: string | null; submitCount: number;
+  chargeState: "legacy" | "held" | "estimated" | "confirmed" | "released";
+};
+export type JobRequest = { kind: JobKind; nodeId: string; afterJobId?: string; sourceAssetId?: string };
+export type GenerationQuota = { accountUsed: number; accountLimit: number; siteUsed: number; siteLimit: number; remaining: number };
+export type JobReview = JobView & { projectName: string; username: string; providerId: string | null; canResume: boolean };
+export const generationEstimate = { image: 10, video: 125 };
+export const activeJobStates: JobState[] = ["queued", "submitting", "running", "saving"];
+export const generationLabels: Record<JobState, string> = {
+  queued: "排队中", submitting: "正在提交", running: "生成中", saving: "保存中", complete: "已保存",
+  failed: "生成失败", rejected: "请求被拒绝", cancelled: "任务已取消", unknown: "待核对",
+};
 export type ProjectView = {
   id: string;
   name: string;
@@ -42,6 +55,7 @@ export type ProjectView = {
   canvas: CanvasView;
   assets: { id: string; path: string; mime: string }[];
   jobs: JobView[];
+  quota: GenerationQuota;
 };
 
 export const coreNodes = {
@@ -56,13 +70,49 @@ export function coreType(type?: string): CoreNode | undefined {
   return type && Object.hasOwn(coreNodes, type) ? type as CoreNode : undefined;
 }
 
-export function nodeMediaKind(type?: string) {
+export function nodeMediaKind(type?: string): JobKind | undefined {
   if (type === "remote-imageNode" || type === "remote-imageGenerationNode") return "image";
   if (type === "remote-videoNode" || type === "remote-videoGenerationNode") return "video";
 }
 
 export function normalNodeData(data: unknown) {
   return data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
+}
+
+export function canvasText(node: CanvasNode) {
+  const data = normalNodeData(node.data);
+  const value = node.type === "remote-textNode" ? data.textSnapshot ?? normalNodeData(normalNodeData(data.outputs).text).value : data.prompt;
+  return typeof value === "string" ? value : "";
+}
+
+export function linkedText(canvas: CanvasView, node: CanvasNode) {
+  const incoming = new Set(canvas.edges.filter(edge => edge.target === node.id).map(edge => edge.source));
+  return [...canvas.nodes.filter(item => incoming.has(item.id) && item.type === "remote-textNode").map(canvasText), canvasText(node)]
+    .map(value => value.trim()).filter(Boolean).join("\n\n");
+}
+
+export function canvasAsset(node: CanvasNode, assets: ProjectView["assets"]) {
+  const kind = nodeMediaKind(node.type);
+  if (!kind) return;
+  const data = normalNodeData(node.data);
+  const output = normalNodeData(normalNodeData(data.outputs)[kind]).value;
+  const path = normalNodeData(output).url ?? (typeof output === "string" ? output : undefined) ?? data[`${kind}Path`] ?? data.url ?? data.path;
+  return assets.find(asset => asset.mime.startsWith(`${kind}/`) && (typeof data.stagingAssetId === "string"
+    ? asset.id === data.stagingAssetId
+    : typeof path === "string" && normalizeAssetPath(asset.path) === normalizeAssetPath(path)));
+}
+
+export function bindNodeAsset(node: CanvasNode, kind: JobKind, asset: ProjectView["assets"][number]) {
+  const data = normalNodeData(node.data);
+  const outputs = normalNodeData(data.outputs);
+  const output = normalNodeData(outputs[kind]);
+  const value = { ...normalNodeData(output.value), url: asset.path, mimeType: asset.mime };
+  const paths = Object.fromEntries([`${kind}Path`, "url", "path"].filter(key => typeof data[key] === "string").map(key => [key, asset.path]));
+  return { ...data, ...paths, stagingAssetId: asset.id, outputs: { ...outputs, [kind]: { ...output, dataType: kind.toUpperCase(), value } } };
+}
+
+export function quotaUsd(milliUsd: number) {
+  return `$${(milliUsd / 1000).toFixed(3)}`;
 }
 
 export function normalizeAssetPath(path: string) {

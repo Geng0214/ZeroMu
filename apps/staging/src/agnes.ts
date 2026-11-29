@@ -35,27 +35,30 @@ export async function submitJob(kind: JobKind, prompt: string, firstFrame?: stri
   const { response, result } = await request(image ? "/v1/images/generations" : "/v1/videos", image
     ? { model: "agnes-image-2.5-flash", prompt, size: "1K", ratio: "16:9", extra_body: { response_format: "url" } }
     : { model: videoModel, prompt, mode: "keyframe", first_frame: firstFrame, seconds: "5", size: "720P" });
+  const header = response.headers.get("x-request-id") ?? response.headers.get("request-id");
+  const ref = header && /^[a-z0-9_.:-]{1,200}$/i.test(header) ? header : null;
   if (response.ok) {
-    if (image && result.data?.[0]?.url) return { url: result.data[0].url };
-    if (!image && result.video_id && /^[a-z0-9_-]{1,200}$/i.test(result.video_id)) return { id: result.video_id };
+    if (image && typeof result.data?.[0]?.url === "string") return { outcome: "accepted" as const, url: result.data[0].url, ref };
+    if (!image && result.video_id && /^[a-z0-9_-]{1,200}$/i.test(result.video_id)) return { outcome: "accepted" as const, id: result.video_id, ref };
   }
   if ([400, 401, 402, 403, 404, 422, 429].includes(response.status)) {
     const code = result.code ?? result.error?.code;
     const label = typeof code === "string" && /^[a-z0-9_.-]{1,96}$/i.test(code) ? ` ${code}` : "";
     const explanation = result.error?.message ?? result.detail ?? result.message;
     const detail = typeof explanation === "string" ? explanation.replace(/https?:\/\/\S+|\bsk-[a-z0-9_-]+/gi, "[已隐藏]").replace(/\s+/g, " ").trim().slice(0, 180) : "";
-    return { message: `Agnes 拒绝请求（HTTP ${response.status}${label}）${detail ? `，${detail}` : ""}` };
+    return { outcome: "rejected" as const, message: `Agnes 拒绝请求（HTTP ${response.status}${label}）${detail ? `，${detail}` : ""}`, ref };
   }
-  throw new Error("未确认 Agnes 接单状态");
+  return { outcome: "unknown" as const, message: `Agnes 未返回可确认的任务结果（HTTP ${response.status}）`, ref };
 }
 
 export async function queryVideo(id: string) {
   const search = new URLSearchParams({ video_id: id, model_name: videoModel });
   const { response, result } = await request(`/agnesapi?${search}`);
   if (!response.ok) throw new Error("暂时不能查询 Agnes 任务");
-  if (["failed", "canceled", "cancelled"].includes(result.status ?? "")) return { message: "Agnes 视频任务失败或被取消" };
+  if (result.status === "failed") return { terminal: "failed" as const };
+  if (result.status === "canceled" || result.status === "cancelled") return { terminal: "cancelled" as const };
   if (result.status !== "completed") return {};
-  return result.url ? { url: result.url } : { message: "Agnes 已完成任务但未返回媒体地址" };
+  return typeof result.url === "string" ? { url: result.url } : { missingUrl: true };
 }
 
 export async function downloadResult(url: string, kind: JobKind) {

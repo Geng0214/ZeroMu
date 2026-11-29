@@ -74,7 +74,7 @@
             </label>
             <label v-if="textField">
               {{ textField === "textSnapshot" ? "文本内容" : "生成提示词" }}
-              <textarea :value="nodeText(selectedNode)" :maxlength="textField === 'textSnapshot' ? 30000 : 1800" rows="4"
+              <textarea :value="canvasText(selectedNode)" :maxlength="textField === 'textSnapshot' ? 30000 : 1800" rows="4"
                 @input="editField(textField, $event)" />
             </label>
             <div v-if="selectedMediaKind" class="mediaFields">
@@ -100,6 +100,24 @@
                 <option v-for="node in connectableNodes" :key="node.id" :value="node.id">{{ nodeLabel(node) }}</option>
               </select>
             </label>
+            <div v-if="selectedMediaKind" class="generationControls">
+              <label v-if="selectedMediaKind === 'video'">
+                视频首帧
+                <select v-model="sourceAssetId">
+                  <option value="">使用连入的图片节点</option>
+                  <option v-for="asset in imageAssets" :key="asset.id" :value="asset.id">{{ fileName(asset.path) }}</option>
+                </select>
+              </label>
+              <p>{{ selectedMediaKind === "image" ? "1K · 1 张" : "720P · 5 秒" }}，目录价预占 {{ quotaUsd(generationEstimate[selectedMediaKind]) }}</p>
+              <p v-if="promptLength > 1800" class="editorError">节点和连入文本合计最多 1800 字。</p>
+              <p v-if="selectedJob" role="status">{{ generationLabels[selectedJob.state] }}{{ selectedJob.message ? `。 ${selectedJob.message}` : "" }}</p>
+              <div class="inspectorActions">
+                <button :disabled="!canGenerate" type="button" @click="startGeneration">
+                  {{ selectedJob ? "再次生成" : selectedMediaKind === "image" ? "生成图片" : "生成 5 秒视频" }}
+                </button>
+                <button v-if="selectedJob?.state === 'queued'" :disabled="starting" class="secondary" type="button" @click="cancelSelectedJob">取消排队</button>
+              </div>
+            </div>
           </template>
           <p v-else>{{ nodeLabel(selectedNode) }}（{{ selectedNode.type || "未指定类型" }}）的原始内容已保留。</p>
         </template>
@@ -122,8 +140,9 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
 import { Handle, Position, useVueFlow, VueFlow } from "@vue-flow/core";
 import type { Connection, EdgeMouseEvent, Node, NodeDragEvent, NodeMouseEvent } from "@vue-flow/core";
-import { coreNodes, coreType, maxUploadBytes, nodeMediaKind, normalNodeData, normalizeAssetPath } from "./pilotCanvas";
-import type { CanvasNode, CanvasView, CoreNode, ProjectUpdate, ProjectView } from "./pilotCanvas";
+import { activeJobStates, bindNodeAsset, canvasAsset, canvasText, coreNodes, coreType, generationEstimate, generationLabels,
+  linkedText, maxUploadBytes, nodeMediaKind, normalNodeData, quotaUsd } from "./pilotCanvas";
+import type { CanvasNode, CanvasView, CoreNode, JobRequest, ProjectUpdate, ProjectView } from "./pilotCanvas";
 
 type Asset = ProjectView["assets"][number];
 type MediaKind = NonNullable<ReturnType<typeof nodeMediaKind>>;
@@ -133,6 +152,9 @@ const props = defineProps<{
   saveProject: (id: string, update: ProjectUpdate) => Promise<ProjectView>;
   reloadProject: (id: string) => Promise<ProjectView>;
   uploadAsset: (id: string, kind: MediaKind, file: File) => Promise<Asset>;
+  agnesReady: boolean;
+  submitJob: (id: string, request: JobRequest) => Promise<void>;
+  cancelJob: (id: string, job: string) => Promise<void>;
 }>();
 
 const flow = useVueFlow({ id: props.project.id });
@@ -146,7 +168,9 @@ const selectedEdgeId = ref("");
 const newType = ref<CoreNode>("remote-textNode");
 const saving = ref(false);
 const uploading = ref(false);
+const starting = ref(false);
 const reloading = ref(false);
+const sourceAssetId = ref("");
 const editError = ref("");
 const saveError = ref("");
 const conflict = ref(false);
@@ -161,6 +185,7 @@ const saveStatus = computed(() => {
   return "已保存";
 });
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let saveTask: Promise<void> | undefined;
 let resetting = false;
 let disposed = false;
 
@@ -170,9 +195,22 @@ const selectedType = computed(() => coreType(selectedNode.value?.type));
 const selectedMediaKind = computed(() => nodeMediaKind(selectedType.value));
 const selectedAsset = computed(() => selectedNode.value && nodeAsset(selectedNode.value));
 const matchingAssets = computed(() => props.project.assets.filter(asset => asset.mime.startsWith(`${selectedMediaKind.value}/`)));
+const imageAssets = computed(() => props.project.assets.filter(asset => asset.mime.startsWith("image/")));
+const selectedJob = computed(() => props.project.jobs.findLast(job => job.nodeId === selectedNodeId.value));
+const promptLength = computed(() => selectedNode.value ? linkedText(canvas.value, selectedNode.value).length : 0);
+const canGenerate = computed(() => {
+  const node = selectedNode.value;
+  const kind = selectedMediaKind.value;
+  const job = selectedJob.value;
+  if (!props.agnesReady || !node || !kind || starting.value || uploading.value || conflict.value ||
+    !promptLength.value || promptLength.value > 1800 || props.project.quota.remaining < generationEstimate[kind]) return false;
+  if (job && (activeJobStates.includes(job.state) || job.state === "unknown" || job.chargeState === "held")) return false;
+  return kind === "image" || !!sourceAssetId.value || canvas.value.edges.some(edge => edge.target === node.id &&
+    canvas.value.nodes.some(item => item.id === edge.source && nodeAsset(item)?.mime.startsWith("image/")));
+});
 const textField = computed(() => {
   if (selectedType.value === "remote-textNode") return "textSnapshot";
-  if (selectedType.value?.includes("Generation")) return "prompt";
+  if (selectedMediaKind.value) return "prompt";
 });
 const connectableNodes = computed(() => canvas.value.nodes.filter(node => node.id !== selectedNodeId.value && coreType(node.type)));
 
@@ -187,25 +225,9 @@ function nodeLabel(node: CanvasNode) {
   return typeof label === "string" ? label : kind ? coreNodes[kind] : node.type || "未知节点";
 }
 
-function nodeText(node: CanvasNode) {
-  const data = normalNodeData(node.data);
-  const text = node.type === "remote-textNode"
-    ? data.textSnapshot ?? normalNodeData(normalNodeData(data.outputs).text).value
-    : data.prompt;
-  return typeof text === "string" ? text : "";
-}
-
 const mediaById = computed(() => new Map(props.project.assets.map(asset => [asset.id, asset])));
-const mediaByPath = computed(() => new Map(props.project.assets.map(asset => [normalizeAssetPath(asset.path), asset])));
 function nodeAsset(node: CanvasNode) {
-  const kind = nodeMediaKind(node.type);
-  if (!kind) return;
-  const data = normalNodeData(node.data);
-  const output = normalNodeData(normalNodeData(data.outputs)[kind]).value;
-  const path = normalNodeData(output).url ?? (typeof output === "string" ? output : undefined) ?? data[`${kind}Path`] ?? data.url ?? data.path;
-  const asset = typeof data.stagingAssetId === "string" ? mediaById.value.get(data.stagingAssetId) : undefined;
-  const resolved = asset ?? (typeof path === "string" ? mediaByPath.value.get(normalizeAssetPath(path)) : undefined);
-  if (resolved?.mime.startsWith(`${kind}/`)) return resolved;
+  return canvasAsset(node, props.project.assets);
 }
 
 function graphPorts(node: CanvasNode, direction: "source" | "target", edgePorts: (string | null)[]) {
@@ -231,7 +253,7 @@ const graphNodes = computed<Node[]>(() => {
       id: node.id, position: { ...node.position }, type: "stage", draggable: !!kind, connectable: !!kind,
       data: {
         label: nodeLabel(node), kind: kind ? coreNodes[kind] : "只读节点", editable: !!kind,
-        excerpt: nodeText(node).slice(0, 180), asset: nodeAsset(node),
+        excerpt: canvasText(node).slice(0, 180), asset: nodeAsset(node),
         inputs: graphPorts(node, "target", inputs.get(node.id) ?? []),
         outputs: graphPorts(node, "source", outputs.get(node.id) ?? []),
       },
@@ -253,6 +275,7 @@ function clearSelection() {
   selectedNodeId.value = "";
   selectedEdgeId.value = "";
   editError.value = "";
+  sourceAssetId.value = "";
 }
 
 function openNode(id: string) {
@@ -350,13 +373,7 @@ function editField(field: string, event: Event) {
 function attachAsset(id: string, kind: MediaKind, asset: Asset) {
   const node = canvas.value.nodes.find(node => node.id === id);
   if (!node) return;
-  const data = normalNodeData(node.data);
-  const outputs = normalNodeData(data.outputs);
-  const output = normalNodeData(outputs[kind]);
-  const value = { ...normalNodeData(output.value), url: asset.path, mimeType: asset.mime };
-  const updated = { ...outputs, [kind]: { ...output, dataType: kind.toUpperCase(), value } };
-  const paths = Object.fromEntries([`${kind}Path`, "url", "path"].filter(key => typeof data[key] === "string").map(key => [key, asset.path]));
-  changeNode(id, { ...paths, stagingAssetId: asset.id, outputs: updated });
+  changeNode(id, bindNodeAsset(node, kind, asset));
 }
 
 function chooseAsset(event: Event) {
@@ -394,22 +411,63 @@ watch([name, canvas], () => {
   queueSave();
 }, { flush: "sync" });
 
-async function saveDraft() {
-  if (!dirty.value || saving.value || conflict.value || !name.value.trim()) return;
+function saveDraft() {
+  if (saveTask) return saveTask;
+  if (!dirty.value || conflict.value || !name.value.trim()) return;
   const sequence = changed.value;
   saving.value = true;
   saveError.value = "";
-  try {
-    const result = await props.saveProject(props.project.id, { name: name.value, canvas: canvas.value, revision: revision.value });
+  saveTask = props.saveProject(props.project.id, { name: name.value, canvas: canvas.value, revision: revision.value }).then(result => {
     revision.value = result.revision;
     saved.value = sequence;
-  } catch (error) {
+  }).catch(error => {
     conflict.value = (error as { status?: number }).status === 409;
     saveError.value = error instanceof Error ? error.message : "自动保存失败，请重试";
-  } finally {
+  }).finally(() => {
+    saveTask = undefined;
     saving.value = false;
     if (!disposed && changed.value !== sequence) queueSave();
-  }
+    syncCleanCanvas();
+  });
+  return saveTask;
+}
+
+function syncCleanCanvas() {
+  if (dirty.value || saving.value || reloading.value || props.project.revision <= revision.value) return;
+  resetting = true;
+  revision.value = props.project.revision;
+  name.value = props.project.name;
+  canvas.value = props.project.canvas;
+  resetting = false;
+}
+watch(() => props.project.revision, syncCleanCanvas);
+
+async function startGeneration() {
+  const kind = selectedMediaKind.value;
+  const nodeId = selectedNodeId.value;
+  if (!canGenerate.value || !kind || !nodeId) return;
+  const input: JobRequest = { kind, nodeId, afterJobId: selectedJob.value?.id, sourceAssetId: kind === "video" ? sourceAssetId.value || undefined : undefined };
+  if (input.afterJobId && !window.confirm(`重新生成会另预占 ${quotaUsd(generationEstimate[kind])}。继续吗？`)) return;
+  starting.value = true;
+  editError.value = "";
+  try {
+    await saveDraft();
+    if (dirty.value && !saveError.value) await saveDraft();
+    if (dirty.value) throw new Error("请先保存当前画布修改，再生成");
+    await props.submitJob(props.project.id, input);
+  } catch (error) {
+    editError.value = error instanceof Error ? error.message : "提交未确认，请检查任务记录";
+  } finally { starting.value = false; }
+}
+
+async function cancelSelectedJob() {
+  const job = selectedJob.value;
+  if (!job || starting.value) return;
+  starting.value = true;
+  editError.value = "";
+  try { await props.cancelJob(props.project.id, job.id); }
+  catch (error) { editError.value = error instanceof Error ? error.message : "取消未完成"; }
+  finally { starting.value = false; }
 }
 
 async function reloadDraft() {
@@ -448,7 +506,7 @@ function downloadDraft() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-defineExpose({ hasUnsaved: () => dirty.value, hasPending: () => saving.value || uploading.value || reloading.value });
+defineExpose({ hasUnsaved: () => dirty.value, hasPending: () => saving.value || uploading.value || starting.value || reloading.value });
 onUnmounted(() => {
   disposed = true;
   clearTimeout(saveTimer);
@@ -519,6 +577,7 @@ onUnmounted(() => {
     .inspectorHeading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .inspectorActions { display: flex; flex-wrap: wrap; gap: 5px; }
     label, .mediaFields { display: grid; gap: 5px; min-width: 0; }
+    .generationControls { display: grid; gap: 7px; padding-top: 9px; border-top: 1px solid var(--line); font-size: .86rem; }
     textarea { resize: vertical; }
     img, video { display: block; width: min(100%, 520px); max-height: 260px; object-fit: contain; background: #eaf0eb; }
   }

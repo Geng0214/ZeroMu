@@ -65,6 +65,7 @@
         <input :value="recoveryCode" readonly @focus="selectCode" />
       </label>
     </details>
+    <jobReview v-if="account.canInvite" :load="loadReviews" :record="recordReview" />
     <p v-if="notice" class="notice" role="alert">{{ notice }}</p>
     <section v-if="pendingImport" class="importReview" aria-label="导入预览">
       <h2>导入 {{ pendingImport.name }}</h2>
@@ -80,25 +81,24 @@
       </div>
     </section>
     <div v-if="project" class="workArea">
-      <canvasEditor :key="project.id" ref="editor" :project="project" :saveProject="saveProject" :reloadProject="reloadProject" :uploadAsset="uploadAsset" />
+      <canvasEditor :key="project.id" ref="editor" :project="project" :saveProject="saveProject" :reloadProject="reloadProject"
+        :uploadAsset="uploadAsset" :agnesReady="agnesReady" :submitJob="submitJob" :cancelJob="cancelJob" />
       <aside class="workflow">
-        <p v-if="!agnesReady" class="notice">待配置 Agnes API 密钥，配置后即可提交真实任务。</p>
-        <form class="step" @submit.prevent="generate('image')">
-          <h2>1. 文生图</h2>
-          <label for="imagePrompt">图片提示词</label>
-          <textarea id="imagePrompt" v-model="imagePrompt" rows="3" maxlength="1800" :disabled="!!imageJob" required />
-          <button :disabled="busy || !agnesReady || !!imageJob || !imagePrompt.trim()" type="submit">生成图片</button>
-          <p v-if="imageJob" role="status">{{ stateLabels[imageJob.state] }}{{ imageJob.message ? `。 ${imageJob.message}` : "" }}</p>
-          <img v-if="imageJob?.assetId" :src="assetUrl(imageJob.assetId)" alt="已保存的生成图，也是下一步的视频首帧" />
-        </form>
-        <form class="step" @submit.prevent="generate('video')">
-          <h2>2. 用这张图生成视频</h2>
-          <label for="videoPrompt">视频动作提示词</label>
-          <textarea id="videoPrompt" v-model="videoPrompt" rows="3" maxlength="1800" :disabled="!!videoJob" required />
-          <button :disabled="busy || !agnesReady || imageJob?.state !== 'complete' || !!videoJob || !videoPrompt.trim()" type="submit">生成 5 秒视频</button>
-          <p v-if="videoJob" role="status">{{ stateLabels[videoJob.state] }}{{ videoJob.message ? `。 ${videoJob.message}` : "" }}</p>
-          <video v-if="videoJob?.assetId" :src="assetUrl(videoJob.assetId)" controls playsinline preload="metadata" />
-        </form>
+        <section class="step">
+          <h2>生成任务</h2>
+          <p>本月可用额度 {{ quotaUsd(project.quota.remaining) }}</p>
+          <p v-if="!agnesReady" class="notice">待配置 Agnes API 密钥。</p>
+          <p v-else-if="!project.jobs.length">选中图片或视频节点即可提交生成。</p>
+          <details v-for="job in jobHistory" :key="job.id" class="taskItem">
+            <summary>{{ job.kind === "image" ? "生图" : "图生视频" }} · {{ generationLabels[job.state] }}</summary>
+            <p>任务号 {{ job.id }}</p>
+            <p v-if="job.message">{{ job.message }}</p>
+            <p v-if="job.chargeState === 'held'">预占 {{ quotaUsd(job.estimate) }}</p>
+            <p v-if="job.chargeState === 'estimated'">额度按目录价计 {{ quotaUsd(job.estimate) }}，实际费用待核对。</p>
+            <img v-if="job.kind === 'image' && job.assetId" :src="assetUrl(job.assetId)" alt="已保存的生成图" loading="lazy" />
+            <video v-else-if="job.assetId" :src="assetUrl(job.assetId)" controls playsinline preload="none" />
+          </details>
+        </section>
         <details v-if="mediaAssets.length" class="importedMedia">
           <summary>画布素材</summary>
           <figure v-for="asset in mediaAssets" :key="asset.id">
@@ -123,8 +123,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import canvasEditor from "./canvasEditor.vue";
-import { canvasSchema, inspectCanvas } from "./pilotCanvas";
-import type { CanvasDocument, JobKind, JobState, ProjectUpdate, ProjectView } from "./pilotCanvas";
+import jobReview from "./jobReview.vue";
+import { activeJobStates, canvasSchema, generationLabels, inspectCanvas, quotaUsd } from "./pilotCanvas";
+import type { CanvasDocument, GenerationQuota, JobRequest, JobReview, ProjectUpdate, ProjectView } from "./pilotCanvas";
 
 type AuthMode = "login" | "register" | "recover";
 type AccountView = { username: string; canInvite: boolean; canGetRecoveryCode: boolean };
@@ -144,13 +145,7 @@ const project = ref<ProjectView>();
 const editor = ref<InstanceType<typeof canvasEditor>>();
 const importInput = ref<HTMLInputElement>();
 const pendingImport = ref<{ name: string; canvas: CanvasDocument; report: ReturnType<typeof inspectCanvas> }>();
-const imagePrompt = ref("");
-const videoPrompt = ref("");
-const imageJob = computed(() => project.value?.jobs.find(job => job.kind === "image"));
-const videoJob = computed(() => project.value?.jobs.find(job => job.kind === "video"));
-const stateLabels: Record<JobState, string> = {
-  queued: "排队中", submitting: "正在提交", running: "正在生成或保存", complete: "已保存", failed: "生成失败", unknown: "提交结果待核对",
-};
+const jobHistory = computed(() => [...(project.value?.jobs ?? [])].reverse());
 const projectReport = computed(() => project.value && inspectCanvas(project.value.canvas, project.value.assets.map(asset => asset.path)));
 const mediaAssets = computed(() => project.value?.assets.filter(asset => (asset.mime.startsWith("image/") || asset.mime.startsWith("video/")) &&
   !project.value?.jobs.some(job => job.assetId === asset.id)) ?? []);
@@ -165,8 +160,6 @@ function clearWorkspace() {
   projects.value = [];
   agnesReady.value = false;
   pendingImport.value = undefined;
-  imagePrompt.value = "";
-  videoPrompt.value = "";
   recoveryCode.value = "";
   inviteCode.value = "";
 }
@@ -205,8 +198,6 @@ async function loadProjects() {
 
 function showProject(value: ProjectView) {
   project.value = value;
-  imagePrompt.value = imageJob.value?.prompt ?? "";
-  videoPrompt.value = videoJob.value?.prompt ?? "";
   const url = new URL(location.href);
   url.searchParams.set("canvas", value.id);
   history.replaceState(null, "", url);
@@ -347,21 +338,36 @@ async function uploadAsset(id: string, kind: "image" | "video", file: File) {
   return asset;
 }
 
-function generate(kind: JobKind) {
-  return run(async () => {
-    const value = project.value;
-    if (!value) return;
-    setProjectResult(await request<ProjectView>(`/projects/${value.id}/jobs`, { kind, prompt: kind === "image" ? imagePrompt.value : videoPrompt.value }));
-  });
+async function submitJob(id: string, input: JobRequest) {
+  setProjectResult(await request<ProjectView>(`/projects/${id}/jobs`, input));
+}
+
+async function cancelJob(id: string, job: string) {
+  setProjectResult(await request<ProjectView>(`/projects/${id}/jobs/${job}/cancel`, {}));
+}
+
+type ReviewList = { jobs: JobReview[]; quota: GenerationQuota };
+function loadReviews() {
+  return request<ReviewList>("/generationReview");
+}
+
+async function recordReview(id: string, input: object) {
+  const result = await request<ReviewList>(`/generationReview/${id}`, input);
+  const current = project.value;
+  if (current) {
+    project.value = { ...current, quota: result.quota };
+    if (current.jobs.some(job => job.id === id)) await reloadProject(current.id);
+  }
+  return result;
 }
 
 async function refreshJobs() {
   const current = project.value;
-  if (busy.value || refreshing || !account.value || !current?.jobs.some(job => ["queued", "submitting", "running"].includes(job.state))) return;
+  if (busy.value || refreshing || !account.value || !current?.jobs.some(job => activeJobStates.includes(job.state))) return;
   refreshing = true;
   try {
     const next = await request<ProjectView>(`/projects/${current.id}`);
-    if (!busy.value && project.value === current) project.value = { ...current, jobs: next.jobs, assets: next.assets };
+    if (!busy.value && project.value === current) setProjectResult(next);
     if (notice.value === "查询任务暂时失败，稍后会继续查询") notice.value = "";
   } catch {
     notice.value = account.value ? "查询任务暂时失败，稍后会继续查询" : "登录已过期，请重新登录";
@@ -525,6 +531,7 @@ p, h1, h2, figure { margin: 0; }
         h2 { font-size: 1rem; }
         label, figcaption, p, li { font-size: .88rem; overflow-wrap: anywhere; }
         textarea { width: 100%; resize: vertical; }
+        .taskItem { padding-top: 8px; border-top: 1px solid var(--line); }
         img, video { display: block; width: 100%; max-height: 250px; object-fit: contain; background: #e9f1eb; }
         figure { margin-top: 10px; }
       }

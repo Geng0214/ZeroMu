@@ -5,9 +5,10 @@ import { dirname, resolve } from "node:path";
 import { mkdir, stat } from "@toonflow/file";
 import { z } from "zod";
 import { canvasSchema, maxUploadBytes, mediaType, nodeMediaKind, normalNodeData, normalizeAssetPath, position } from "./pilotCanvas";
-import type { CanvasDocument, JobKind, JobView, ProjectView } from "./pilotCanvas";
-import { agnesReady, downloadResult, queryVideo, submitJob } from "./agnes";
+import type { CanvasDocument, ProjectView } from "./pilotCanvas";
+import { agnesReady } from "./agnes";
 import { createAccounts } from "./accounts";
+import { createGeneration, generationRequest, reviewRequest } from "./generation";
 
 const port = Number(process.env.PORT ?? 5181);
 const origin = new URL(process.env.ZEROMU_STAGING_ORIGIN ?? process.env.RENDER_EXTERNAL_URL ?? `http://127.0.0.1:${port}`);
@@ -36,12 +37,13 @@ db.exec(`
 `);
 
 const accounts = await createAccounts(db, secure, process.env.ZEROMU_STAGING_PASSWORD);
+const generation = createGeneration(db, origin);
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 
-type StoredProject = Pick<ProjectView, "id" | "name" | "revision"> & { canvas: string };
-const ownedProject = db.query<StoredProject, [string, string]>("SELECT id, name, revision, canvas FROM projects WHERE id = ? AND ownerId = ?");
+type StoredProject = Pick<ProjectView, "id" | "name" | "revision"> & { canvas: string; ownerId: string };
+const ownedProject = db.query<StoredProject, [string, string]>("SELECT id, name, revision, canvas, ownerId FROM projects WHERE id = ? AND ownerId = ?");
 const projectAssets = db.query<ProjectView["assets"][number], [string]>("SELECT id, path, mime FROM assets WHERE project = ? ORDER BY rowid");
 
 function projectView(project: StoredProject): ProjectView {
@@ -61,7 +63,7 @@ function projectView(project: StoredProject): ProjectView {
   return {
     id, name, revision, canvas: { toonflowCanvas: true, nodes, edges, viewport },
     assets,
-    jobs: db.query<JobView, [string]>("SELECT id, kind, state, prompt, message, assetId FROM jobs WHERE project = ? ORDER BY rowid").all(id),
+    jobs: generation.list(id), quota: generation.quota(project.ownerId),
   };
 }
 
@@ -79,6 +81,12 @@ app.use((_req, res, next) => {
 app.get("/health", (_req, res) => {
   db.query("SELECT 1").get();
   res.json({ ok: true });
+});
+
+app.get("/api/frames/:token", (req, res) => {
+  const image = generation.frame(req.params.token);
+  if (!image) return res.sendStatus(404);
+  res.set("Content-Type", image.mime).send(Buffer.from(image.bytes));
 });
 
 app.use("/api", (req, res, next) => {
@@ -221,86 +229,36 @@ app.get("/api/assets/:id", (req, res) => {
 });
 
 app.post("/api/projects/:id/jobs", express.json({ limit: "8kb" }), (req, res) => {
-  const id = req.params.id;
-  const project = ownedProject.get(id, res.locals.accountId);
+  const project = ownedProject.get(req.params.id, res.locals.accountId);
   if (!project) return res.status(404).json({ message: "找不到画布" });
-  const input = z.object({ kind: z.enum(["image", "video"]), prompt: z.string().trim().min(1).max(1800) }).safeParse(req.body);
-  if (!input.success) return res.status(400).json({ message: "请输入 1–1800 字的提示词" });
-  if (!agnesReady) return res.status(503).json({ message: "服务器尚未配置 Agnes API 密钥" });
-  const { kind, prompt } = input.data;
-  if (kind === "video" && !db.query("SELECT 1 FROM jobs WHERE project = ? AND kind = 'image' AND state = 'complete'").get(id)) {
-    return res.status(409).json({ message: "请先生成首帧图片" });
-  }
-  // ACT: 每张验收画布只接受一笔生图和一笔视频。重复请求读取已记录的任务，避免试用阶段重复付费。
-  db.query("INSERT INTO jobs (id,project,kind,state,prompt,created) VALUES (?,?,?,'queued',?,?) ON CONFLICT(project,kind) DO NOTHING")
-    .run(crypto.randomUUID(), id, kind, prompt, Date.now());
-  res.status(202).json(projectView(project));
+  const input = generationRequest.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ message: "生成任务参数无效" });
+  const result = generation.enqueue(res.locals.accountId, projectView(project), input.data);
+  if ("status" in result) return res.status(result.status).json({ message: result.message });
+  res.status(202).json({ ...projectView(project), requestedJobId: result.id });
 });
 
-type WorkerJob = JobView & { project: string; providerId: string | null; created: number };
-const setState = db.query("UPDATE jobs SET state = ?, message = ? WHERE id = ?");
-db.query("UPDATE jobs SET state = 'unknown', message = '服务在提交时重启，请先核对账单和任务记录' WHERE state = 'submitting'").run();
+app.post("/api/projects/:id/jobs/:jobId/cancel", (req, res) => {
+  const project = ownedProject.get(req.params.id, res.locals.accountId);
+  if (!project) return res.status(404).json({ message: "找不到画布" });
+  const result = generation.cancel(project.id, req.params.jobId);
+  if ("status" in result) return res.status(result.status).json({ message: result.message });
+  res.json(projectView(project));
+});
 
-async function advance(job: WorkerJob) {
-  if (job.state === "queued") {
-    const reference = job.kind === "video" ? db.query<{ url: string }, [string]>(`
-      SELECT providerImages.url FROM jobs JOIN providerImages ON providerImages.job = jobs.id
-      WHERE jobs.project = ? AND jobs.kind = 'image' AND jobs.state = 'complete'`).get(job.project) : undefined;
-    if (job.kind === "video" && !reference) {
-      setState.run("failed", "找不到已保存的首帧图片", job.id);
-      return;
-    }
-    setState.run("submitting", null, job.id);
-    try {
-      const result = await submitJob(job.kind, job.prompt, reference?.url);
-      if (result.id) db.query("UPDATE jobs SET state = 'running', providerId = ? WHERE id = ?").run(result.id, job.id);
-      else if (result.url) {
-        const url = result.url;
-        db.transaction(() => {
-          db.query("INSERT INTO providerImages (job, url) VALUES (?, ?)").run(job.id, url);
-          setState.run("running", null, job.id);
-        })();
-      } else setState.run("failed", result.message ?? "Agnes 拒绝任务", job.id);
-    } catch {
-      setState.run("unknown", "未能确认 Agnes 是否接单，请先核对账单和任务记录", job.id);
-    }
-    return;
-  }
-  if ((job.kind === "video" && !job.providerId) || Date.now() - job.created > 2 * 60 * 60 * 1000) {
-    setState.run("unknown", "超过预发布查询时限，请按原任务核对", job.id);
-    return;
-  }
-  try {
-    const result: { url?: string; message?: string } = job.kind === "image"
-      ? { url: db.query<{ url: string }, [string]>("SELECT url FROM providerImages WHERE job = ?").get(job.id)?.url }
-      : await queryVideo(job.providerId!);
-    if (result.message) setState.run("failed", result.message, job.id);
-    if (!result.url) return;
-    const { bytes, mime } = await downloadResult(result.url, job.kind);
-    db.transaction(() => {
-      const assetId = crypto.randomUUID();
-      const suffix = mime.split("/")[1];
-      db.query("INSERT INTO assets VALUES (?, ?, ?, ?, ?)").run(assetId, job.project, `${job.kind === "image" ? "生成图片" : "生成视频"}.${suffix}`, mime, bytes);
-      db.query("UPDATE jobs SET state = 'complete', message = NULL, assetId = ? WHERE id = ?").run(assetId, job.id);
-    })();
-  } catch {
-    setState.run("running", "查询或取回媒体暂时失败，服务会继续检查原任务", job.id);
-  }
-}
+app.get("/api/generationReview", (_req, res) => {
+  if (!res.locals.account.canInvite) return res.sendStatus(404);
+  res.json({ jobs: generation.reviews(), quota: generation.quota(res.locals.accountId) });
+});
 
-let working = false;
-async function work() {
-  if (working || !agnesReady) return;
-  working = true;
-  try {
-    const jobs = db.query<WorkerJob, []>("SELECT * FROM jobs WHERE state IN ('queued', 'running') ORDER BY created").all();
-    for (const job of jobs) await advance(job);
-  } finally {
-    working = false;
-  }
-}
-setInterval(() => void work().catch(() => console.error("预发布任务处理失败")), 8_000).unref();
-
+app.post("/api/generationReview/:id", express.json({ limit: "3kb" }), (req, res) => {
+  if (!res.locals.account.canInvite) return res.sendStatus(404);
+  const input = reviewRequest.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ message: "请填写有效的核对记录" });
+  const result = generation.review(req.params.id, res.locals.accountId, input.data);
+  if ("status" in result) return res.status(result.status).json({ message: result.message });
+  res.json({ jobs: generation.reviews(), quota: generation.quota(res.locals.accountId) });
+});
 app.use("/api", (_req, res) => res.sendStatus(404));
 app.use(express.static(root));
 const handleError: ErrorRequestHandler = (cause, _req, res, _next) => {
