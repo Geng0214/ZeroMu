@@ -51,13 +51,13 @@ bun install
 # 首次开发或修改节点、工具后，构建并同步到 data/
 bun run dev:plugins
 
-# 同时启动 Web 与业务 Server
-bun run dev
+# 在浏览器中热更新桌面界面，并启动本机业务 Server
+bun run dev:local
 ```
 
 打开 `http://localhost:5173`，若该端口被占用，以 Vite 终端输出为准。业务 Server 监听 `3000`；Vite 将 `/api`、`/a2a`、`/mcp` 代理到 `127.0.0.1:3000`。启动失败时先检查端口占用，不要重复启动同一服务。
 
-`dev` 只启动 Web 和 Server，**不会自动执行 `dev:plugins`，也不会启动桌面窗口**。日常开发按需选择：
+根目录 `bun run dev` 默认启动桌面窗口。`dev:local` 使用本机浏览器，插件首次构建和更新由 `dev:plugins` 完成。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -68,7 +68,7 @@ bun run dev
 
 更新服务与业务 Server 相互独立，普通开发无需启动。涉及更新功能时再按 [更新服务说明](./apps/updateServer/readme.md) 使用 `bun run dev:updateServer`。
 
-### 桌面开发（按需）
+### 桌面开发
 
 桌面脚本支持 **Windows x64、macOS arm64 和 macOS x64**，需要在对应系统与架构上运行；当前不支持 Linux 桌面构建。
 
@@ -88,13 +88,13 @@ Apple Silicon 与 Intel Mac 都需要在各自的 Mac 上准备当前架构的�
 bun packages/startup/scripts/buildMac.ts
 ```
 
-完成对应平台准备后，启动桌面开发：
+完成对应平台准备后，使用默认入口启动桌面客户端：
 
 ```sh
-bun run dev:desktop
+bun run dev
 ```
 
-该命令会同步开发节点和工具、构建 Web 与 MCP，再启动桌面应用。桌面宿主复用业务 Server，并监听系统分配的本机端口，**不需要提前运行 `bun run dev`**。它使用构建后的 Web 页面，不是 Vite 热更新页面；修改 Web 后需重新构建再验证。
+该命令会同步开发节点和工具、构建 Web 与 MCP，再启动桌面应用。桌面宿主复用业务 Server，并监听系统分配的本机端口。它使用构建后的 Web 页面，不是 Vite 热更新页面；修改 Web 后需重新构建再验证。
 
 目录选择、原生保存、协议唤起和更新等行为必须在桌面宿主中验证，浏览器验证不能替代。安装包、SDK 准备和平台限制详见 [开发与构建指南](./docs/development.md)。
 
@@ -178,11 +178,12 @@ Intel Mac 则先安装兼容 SDK，并运行一次桌面开发或构建命令生
 | `bun run typecheck` | 完成对应环境准备后，检查各工作区类型；适合共享接口或跨包改动。 |
 | `bun run --cwd apps/web build` | 验证 Web 构建，输出到 `build/web/`。 |
 | `bun run --cwd apps/server build` | 构建 Server、MCP，并输出技能与提供方文件；不代替路由生成。 |
-| `bun run build` | 构建工具、Web、Server、MCP，并输出技能与提供方；**不包含节点、桌面构建或类型检查**。 |
+| `bun run build` | 构建当前平台桌面客户端，同 `bun run build:desktop`。 |
+| `bun run build:local` | 构建本机调试所需的节点、工具、界面和服务端。 |
 | `bun run build:desktop` | 构建当前平台桌面应用及随包资源，包含节点、工具、Web 与 MCP 构建。 |
 | `bun run package:desktop` | 重新构建并制作 Windows NSIS 安装包或 macOS DMG，需满足对应平台的打包要求。 |
 
-需要验证构建后的 Web 与独立 Server 时，首次仍先执行 `bun run dev:plugins`，再执行 `bun run build`、`bun run start:server`，访问 `http://localhost:3000`。独立 Server 不负责初始化节点；不能只复制 `build/` 就视作完整安装，也不要与开发 Server 同时占用 `3000`。
+需要验证构建后的 Web 与独立 Server 时，首次仍先执行 `bun run dev:plugins`，再执行 `bun run build:local`、`bun run start:server`，访问 `http://localhost:3000`。独立 Server 不负责初始化节点；不能只复制 `build/` 就视作完整安装，也不要与开发 Server 同时占用 `3000`。
 
 仅改文档时，检查内容、命令、链接和 Markdown 展示即可。代码改动按受影响范围进行类型检查、构建或实际操作验证，不要求每次都执行全部命令。
 

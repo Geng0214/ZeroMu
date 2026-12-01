@@ -31,7 +31,8 @@
     "packages/teams/*"
   ],
   "scripts": {
-    "dev": "bun run --filter '@toonflow/web' --filter '@toonflow/server' dev",
+    "dev": "bun run dev:desktop",
+    "dev:local": "bun run --filter '@toonflow/web' --filter '@toonflow/server' dev",
     "dev:web": "bun run --filter '@toonflow/web' dev",
     "dev:server": "bun run --filter '@toonflow/server' dev",
     "dev:desktop": "bun run --filter '@toonflow/desktop' dev",
@@ -44,7 +45,8 @@
     "start:web": "bun run --cwd apps/web preview --host localhost --port 5173 --strictPort",
     "start:local": "bun run --parallel --filter '@toonflow/server' --filter '@toonflow/web' start:local",
     "build:server": "bun apps/server/scripts/buildStandalone.ts",
-    "build": "bun run build:tools && bun run build:nodes && bun run --filter '@toonflow/web' --filter '@toonflow/server' build",
+    "build": "bun run build:desktop",
+    "build:local": "bun run build:tools && bun run build:nodes && bun run --filter '@toonflow/web' --filter '@toonflow/server' build",
     "build:nodes": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/nodes'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/nodes/*' build",
     "build:desktop": "bun run --filter '@toonflow/desktop' build",
     "build:mcp": "bun run --filter '@toonflow/mcp' build",

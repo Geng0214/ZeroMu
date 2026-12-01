@@ -10,11 +10,11 @@
 git clone https://github.com/Geng0214/ZeroMu.git
 cd ZeroMu
 bun install
-bun run dev:plugins
+bun run prepare:desktop
 bun run dev
 ```
 
-Web 默认 `http://localhost:5173`；开发服务代理本机业务 Server。`dev` 不自动构建节点/工具，首次启动或修改插件后单独运行 `dev:plugins`。实际已有目录名称不必改名。
+根目录 `bun run dev` 启动桌面客户端。需要在本机浏览器热更新界面时，先执行 `bun run dev:plugins`，再执行 `bun run dev:local`。Vite 默认使用 `http://localhost:5173` 并代理本机业务服务。macOS 的原生启动库准备步骤见[贡献指南](../CONTRIBUTING.md)。
 
 不监听源码的日常运行：
 
@@ -35,12 +35,12 @@ bun run start:local
 | `bun run dev:web` / `dev:server` | 单独启动对应开发服务 |
 | `bun run dev:plugins` | 构建插件并同步开发数据目录 |
 | `bun run build:nodes` / `build:tools` | 重建对应 `build/` 产物，不同步开发数据 |
-| `bun run build` | 构建工具、Web 和 Server 等常规产物 |
+| `bun run build:local` | 构建本机调试使用的工具、节点、界面与业务服务 |
 | `bun run build:server` | 构建含节点、工具、Web、Server 等的独立服务部署资源 |
 | `bun run start:server` | 运行已构建独立服务 |
 | `bun run prepare:desktop` | 准备桌面 SDK |
 | `bun run dev:desktop` | 启动桌面开发环境 |
-| `bun run build:desktop` / `package:desktop` | 构建当前平台桌面资源 / 安装包 |
+| `bun run build`（同 `build:desktop`） / `package:desktop` | 构建当前平台桌面资源 / 安装包 |
 | `bun run --cwd packages/i18n extract` | 手动抽取中文文案与索引，不自动翻译 |
 
 新增、移动、删除接口文件后，在 `apps/server` 执行 `bun run routes`；不手工维护 `src/router.ts`。路由约定、错误处理、统一文件入口及禁止新增测试文件的要求以 [AGENTS.md](../AGENTS.md) 为准。
