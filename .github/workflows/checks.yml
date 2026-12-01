@@ -19,7 +19,8 @@ jobs:
       - name: 准备桌面 SDK 类型声明
         run: bun run prepare:desktop
       - name: 全工作区类型检查
-        run: bun run typecheck
+        # Bun 1.4.3 的 --filter 在 Linux 会把 updateServer 当成 updateserver。
+        run: npm run typecheck --workspaces --if-present
       - name: 路由表与接口文件保持同步（新增接口会让整表重排，diff 大属预期）
         working-directory: apps/server
         run: |
@@ -34,7 +35,7 @@ jobs:
         # 两者都会随运行平台的 ICU/文件系统变化；直接 diff 文件会让第一次推送在 Linux 上莫名报红。
         # 这里把两份文件都解析后按键与数组内容规范化再比，抓的是"改了文案没重跑 extract"这种真漂移。
         run: |
-          bun run --filter '@toonflow/i18n' extract
+          bun run --cwd packages/i18n extract
           bun -e "
           const { execFileSync } = require('node:child_process');
           const { readFileSync } = require('@toonflow/file');
