@@ -51,7 +51,7 @@
     </el-card>
 
     <nav class="repositoryLinks" aria-label="项目信息">
-      <a class="repositoryLink" href="https://github.com/Geng0214/ZeroMu" target="_blank" rel="noopener noreferrer"><icon-brand-github class="repositoryIcon" :size="22" /><span class="repositoryTitle">零幕 · GitHub 项目</span><icon-external-link :size="16" /></a>
+      <a class="repositoryLink" href="https://github.com/Geng0214/ZeroMu-Desktop" target="_blank" rel="noopener noreferrer"><icon-brand-github class="repositoryIcon" :size="22" /><span class="repositoryTitle">零幕 · GitHub 项目</span><icon-external-link :size="16" /></a>
     </nav>
 
     <el-dialog v-model="resultVisible" title="版本更新" width="min(480px, 92vw)" alignCenter appendToBody>

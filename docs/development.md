@@ -7,8 +7,8 @@
 ## 源码启动
 
 ```powershell
-git clone https://github.com/Geng0214/ZeroMu.git
-cd ZeroMu
+git clone https://github.com/Geng0214/ZeroMu-Desktop.git
+cd ZeroMu-Desktop
 bun install
 bun run prepare:desktop
 bun run dev
@@ -103,7 +103,7 @@ Windows 桌面可从 `data/localMedia/config.json` 启动本地媒体渠道。�
 
 ## GitHub 与发布
 
-日常提交推送到自己的 `origin`；上游 `upstream` 仅用于同步开源基础。提交前查看差异，排除 `data/`、`work/`、`build/`、凭据、私有素材及证书。当前远程为 `Geng0214/ZeroMu`，本次文档整理不自动提交或推送。
+日常提交推送到自己的 `origin`；上游 `upstream` 仅用于同步开源基础。提交前查看差异，排除 `data/`、`work/`、`build/`、凭据、私有素材及证书。当前远程为 `Geng0214/ZeroMu-Desktop`，本次文档整理不自动提交或推送。
 
 普通分支推送不创建 Release。现有 [发布工作流](../.github/workflows/release.yml) 由手动运行或 `v*` 标签触发；[构建工作流](../.github/workflows/debug.yml) 用于产物验证。不要为了保存代码随意推送版本标签。
 

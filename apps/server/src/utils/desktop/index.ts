@@ -58,7 +58,7 @@ function getInstallFailure(local: Awaited<ReturnType<DesktopRuntime["updater"]["
     currentVersion: local.version,
     currentHash: local.hash,
     message,
-    downloadUrl: "https://github.com/Geng0214/ZeroMu/releases",
+    downloadUrl: "https://github.com/Geng0214/ZeroMu-Desktop/releases",
   };
 }
 

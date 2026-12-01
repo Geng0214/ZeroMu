@@ -10,13 +10,13 @@
     }
   ],
   "license": "MIT",
-  "homepage": "https://github.com/Geng0214/ZeroMu#readme",
+  "homepage": "https://github.com/Geng0214/ZeroMu-Desktop#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Geng0214/ZeroMu.git"
+    "url": "git+https://github.com/Geng0214/ZeroMu-Desktop.git"
   },
   "bugs": {
-    "url": "https://github.com/Geng0214/ZeroMu/issues"
+    "url": "https://github.com/Geng0214/ZeroMu-Desktop/issues"
   },
   "type": "module",
   "packageManager": "bun@1.4.3",
